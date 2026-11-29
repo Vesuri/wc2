@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -139,6 +140,66 @@ def pad(texts: dict[str, list[str]], stats: Counter) -> None:
     stats["alignment missed"] = off
 
 
+UNSIZED = re.compile(r"^\t(b(?:ra|eq|ne|lt|gt|le|ge|cc|cs|hi|ls|mi|pl|vc|vs))\s+([\w.]+)\s*(;.*)?$")
+LISTED = re.compile(r"^[0-9A-F]{2}:[0-9A-F]{8} ([0-9A-F]+)\s+(\d+): ")
+SUFFIX = {2: ".s", 4: ".w", 6: ".l"}
+
+
+def sync_only_gap(lines: list[str], k: int, target: str) -> bool:
+    """Only sync-image blocks, labels and comments lie between line k and `target`'s
+    label, and at least one block: production branches to the next line there."""
+    j, sync = k + 1, False
+    while j < len(lines):
+        x = lines[j].strip()
+        if x == "ifd WC2_SYNC":
+            while j < len(lines) and lines[j].strip() != "endif":
+                j += 1
+            j, sync = j + 1, True
+            continue
+        if not emit.skippable(lines[j]):
+            return False
+        if emit.LABEL_ONLY.match(lines[j]) and lines[j].split(":")[0] == target:
+            return sync
+        j += 1
+    return False
+
+
+def sync_sizes(texts: dict[str, list[str]], modules: list[str], stats: Counter) -> None:
+    """Give each unsized branch of the module texts the size vasm chooses for it in
+    the sync image, so production assembles with fixed branch sizes: vasm 1.9 can run
+    out of passes sizing the production image (SUPERTM.DRV and WC2.EXE with the R6
+    copies, 2026-11-28), while the sync image converges. Production removes only
+    sync-image code (`ifd WC2_SYNC`), so its distances are no longer and each size
+    stays in range; the sync image assembles as vasm sized it. Left unsized: a branch
+    vasm dropped (no bytes) and one whose gap is sync-only (production: next line)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for f, lines in texts.items():
+            (Path(tmp) / f).write_text("\n".join(lines) + "\n")
+        subprocess.run([VASM, "-quiet", "-m68020", "-Felf", "-x", "-nowarn=62", "-DWC2_SYNC=1",
+                        "-L", "p.lst", "-Lnf", "-o", "p.o", "program.s"], cwd=tmp, check=True)
+        size, src = {}, None
+        with open(Path(tmp) / "p.lst") as lst:
+            for x in lst:
+                if x.startswith("Source: "):
+                    src = x[len("Source: "):].strip().strip('"')
+                    continue
+                m = LISTED.match(x)
+                if m and src in modules:
+                    size[(src, int(m.group(2)) - 1)] = len(m.group(1)) // 2
+    for f in modules:
+        lines = texts[f]
+        for k, x in enumerate(lines):
+            m = UNSIZED.match(x)
+            if not m:
+                continue
+            n = size.get((f, k))
+            if n not in SUFFIX or sync_only_gap(lines, k, m.group(2)):
+                stats["branch left to vasm"] += 1
+                continue
+            lines[k] = f"\t{m.group(1)}{SUFFIX[n]} {m.group(2)}" + (f"\t{m.group(3)}" if m.group(3) else "")
+            stats["branch sized from the sync image"] += 1
+
+
 def write(out: Path, file: str, module: str, body: bytes) -> None:
     (out / file).write_bytes(header(module, body) + body)
 
@@ -169,6 +230,9 @@ def generate(out: Path, program: emit.Program | None = None) -> tuple[dict[str, 
     texts["support.s"] = support.HELPERS.rstrip("\n").split("\n")
     texts["program.s"] = (support.equates() + prog.program_text(files)).rstrip("\n").split("\n")
     pads = Counter()
+    sync_sizes(texts, files[:-1], pads)
+    print(f"branches sized from the sync image {pads['branch sized from the sync image']}, "
+          f"left to vasm {pads['branch left to vasm']}")
     pad(texts, pads)
     total.update(pads)
     for f in files[:-1]:

@@ -23,7 +23,7 @@ strings, D15 memory, D16 self-modified code, D10 sound at the end); speed-plan
 | `translator/cfg.py` | recursive descent from `annotations/` seeds over a scope of modules; CS along flow; self-modified regions recorded, not decoded, each listed form's successors followed. WC2 (port-plan P3): code ranges root, overlays and driver entries, stub entries as seeds and as far targets, `noreturn.csv`; `image.X86_SCOPE` is decoded and lifted, `image.SCOPE` generated |
 | `translator/ir.py`, `sem.py` | IR ops; lifting of every decoded instruction |
 | `translator/interp.py` | host IR interpreter (the semantics under test) |
-| `translator/gen.py` | `make gen`: `build/gen/<module>.ir` with hash header; coverage report (G6); sizes the R8 alignment pads by assembling the program (vasm) |
+| `translator/gen.py` | `make gen`: `build/gen/<module>.ir` with hash header; coverage report (G6); sizes the R8 alignment pads by assembling the program (vasm); gives every unsized branch the size vasm chose in the sync image (`sync_sizes`: production, which only lacks the `ifd WC2_SYNC` code, assembles with fixed sizes; vasm 1.9 could run out of passes sizing it) |
 | `translator/check.py` | G1 header/digest/regeneration check, G2 lint |
 | `translator/lower.py` | one decoded instruction -> 68020 text under the register contract (templates per op family; the IR stays the semantic reference) |
 | `translator/flags.py` | flag demand: per-instruction store set and CCR fusion with the next reader, or one past plain instructions |
