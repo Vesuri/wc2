@@ -106,6 +106,12 @@ P7.7 steps (open-work 34; MEASURED, the image of each commit):
 |---|---|---|---|
 | C1 | changed-block conversion (D19, `Wc2.cpp` `finishDisplayUpdate`, the Wing Commander slave's `flight_render.s` method): inside the marked rows each 32-pixel block is compared with the bitmap's history (64,000 bytes of Fast RAM a bitmap) and only changed blocks convert, one Kalms call per run in a row or per wholly changed band; in the fight window 1,546 of 88,707 marked blocks changed (1.7%, counters `amiga_c2p_blocks`/`amiga_c2p_changed` over 60 visits, gdb); `amiga/display_audit.sh` 40 of 40 captures ok, plant `BLOCK_HISTORY` 40 of 40 caught | A/B, 3 interleaved profiled runs an arm against W2: visit medians 100, 120, 100 → 80, 80, 80 ms (not overlapping); drawn medians 160, 120, 160 → 150, 160, 160 ms (overlapping: W2's second run drew every visit); window fields 253, 253 → 231, 232, 234 where every other visit drew; outside the first hunk (the c2p) 17.60% → 0.83% of the profile, `finishDisplayUpdate` 0.36% → 4.64%, `present` 2.95% → 3.12% | not run: Amiga platform only (D5) |
 
+P7.8 steps (open-work 35; MEASURED, the image of each commit):
+
+| Step | Change | Meter |
+|---|---|---|
+| G1 | BP regions (R6) chosen for WC2 (`annotations/bp-regions.csv`, `tools/bp_regions.py` over the m4 and m5f windows' label executions summed, W3's meter runs): 148 components, 171 BP writes, 14,729 instructions copied; static generated code +197,054 bytes; 156 SUPERTM.DRV branches sized `.l`; the production image assembles with the sync image's branch sizes (6497051) | m4 −0.65% (369.54 M → 367.13 M), m5f −0.73% (391.46 M → 388.62 M): generated only, executed bytes −6.05 M / −7.47 M, loop bytes +5.63 M / +7.10 M, taken +7.4 K / +7.5 K; lockstep 0 problems. The meter's guest-instruction warning (m4 −28,335, m5f −27,185) is its alias blind spot: every lost execution is a copy label sharing its address with the next (a `jmp` to the next instruction emitted as no code), checked label by label |
+
 ## 2. Hard rules
 
 Breaking any of these voids the step, whatever it measures.

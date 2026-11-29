@@ -172,7 +172,7 @@ SHARDS = forms.0/8 forms.1/8 forms.2/8 forms.3/8 forms.4/8 forms.5/8 forms.6/8 f
 	blocks.0/2 blocks.1/2 space.0/1 boundary.0/1
 # Unit tests (docs/upstream.md lists the deferred ones); test_load_image needs ref/.
 UNIT_TESTS = test_align test_align_convergence test_amiga_input test_block_boundary \
-	test_byteorder_entries test_carry_entries test_compact test_cost_meter \
+	test_byteorder_entries test_carry_entries test_compact test_copy_audit test_cost_meter \
 	test_display_queue test_dosbox_retf test_fixture_inputs test_fm_allocation \
 	test_fm_cache test_fm_envelope test_fm_phase test_fm_quality test_fm_render \
 	test_gate_runner test_helper_branches test_hunk_size test_joystick_cli \

@@ -157,12 +157,14 @@ def poll_stub(lab: str, ip: int, cs: str, always: bool = False, loop: bool = Fal
 RM = "__ret_mismatch"
 RMF = "__ret_far_mismatch"
 NEAR = 96  # estimated bytes within which bne.s is chosen (real 0.69-1.18x; reach 126)
+FAR = 24000  # estimated bytes within which .w is chosen (real at most 1.18x; reach 32767)
 SIZED = ".?"  # a guarded copy's branch (R6), sized at the end of module_text (same rule)
 
 
 def size_branches(lines: list[str]) -> None:
     """Resolve SIZED branches to .s within NEAR estimated bytes of their label,
-    else .w (vasm runs out of passes relaxing them itself)."""
+    .w within FAR, else .l (vasm runs out of passes relaxing them itself; a
+    copy can lie more than 32 KB from its exact code)."""
     at, pos = {}, [0]
     for x in lines:
         if not x.startswith("\t"):
@@ -171,7 +173,7 @@ def size_branches(lines: list[str]) -> None:
     for k, x in enumerate(lines):
         if SIZED + " " in x:
             dist = abs(pos[at[x.split()[-1]]] - pos[k])
-            lines[k] = x.replace(SIZED, ".s" if dist <= NEAR else ".w")
+            lines[k] = x.replace(SIZED, ".s" if dist <= NEAR else ".w" if dist <= FAR else ".l")
 
 
 UNCONDITIONAL = re.compile(r"^\t(bra\S*|jmp|rts|rte)(\s|$)")
@@ -326,6 +328,20 @@ def est_bytes(line: str) -> int:
     if op.split(".")[0] in ("jsr", "jmp", "bra", "bsr") or op[0] == "b" and "." not in op:
         n = max(n, 4)
     return n
+
+
+# Lowering counters gen.py audits (tests/audit.csv). A guarded copy (R6) lowers guest
+# instructions the exact code lowers too: its counts stay out of the totals, and a copy
+# may hold no audited event its exact instruction lacks ("guarded copy audit excess").
+LOWER_AUDITED = ("spill", "full-flag materialization", "PF store", "AF store", "dispatcher exit",
+                 "stop_unknown site")
+
+
+def copy_audit_excess(exact: dict, copies: dict) -> int:
+    """Audited events in copies beyond their exact instruction's: `exact` maps
+    (mod, off) and `copies` (mod, off, comp) to Counters of LOWER_AUDITED."""
+    return sum(max(0, n - exact.get(k[:2], Counter())[c])
+               for k, st in copies.items() for c, n in st.items())
 
 
 def copy_label(mod: str, off: int) -> str:
@@ -619,6 +635,8 @@ class Program:
         self.live_out: dict = {}
         self.fused_jumps: dict = {}    # conditional label -> removed direct JMP
         self.ccr_only: dict = {}    # label -> live flags only the CCR holds there (R14d)
+        self.audit_exact: dict = {}  # (mod, off) -> LOWER_AUDITED events in the exact code
+        self.audit_copies: dict = {}  # (mod, off, comp) -> the same in a guarded copy
         self.ret_of: dict = {}
         self.returns()
         for n, site, targets in self.calls:   # `push cs; call near`: its callee returns far
@@ -1357,7 +1375,13 @@ class Program:
             stubs += lw.cold
             if lw.ccr_only:
                 self.ccr_only[lab(mod, o)] = set(lw.ccr_only)
-            stats.update(lw.stats)
+            audited = Counter({c: lw.stats[c] for c in LOWER_AUDITED if lw.stats[c]})
+            if comp is None:
+                self.audit_exact[(mod, o)] = audited
+                stats.update(lw.stats)
+            else:
+                self.audit_copies[(mod, o, comp)] = audited
+                stats.update(lw.stats - audited)
             f = self.fall.get((mod, o))
             if comp is None and (mod, o) in self.guard_at:
                 k = self.guard_at[(mod, o)]
@@ -1642,6 +1666,9 @@ class Program:
         drop_next_branches(lines, stats)
         align(lines, self.align, stats)
         size_branches(lines)
+        mine = {k: v for k, v in self.audit_copies.items() if k[0] == mod}
+        stats["guarded copy audit excess"] += copy_audit_excess(self.audit_exact, mine)
+        stats["audited events in guarded copies"] += sum(sum(v.values()) for v in mine.values())
         stats["guest instructions"] += len(u.insns)
         stats["68k lines"] += sum(1 for x in lines if x.startswith("\t"))
         return lines, stats

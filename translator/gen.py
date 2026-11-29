@@ -261,8 +261,7 @@ def generate(out: Path, program: emit.Program | None = None) -> tuple[dict[str, 
     return units, total, per
 
 
-AUDITED = ("spill", "full-flag materialization", "PF store", "AF store", "dispatcher exit",
-           "stop_unknown site")
+AUDITED = (*emit.LOWER_AUDITED, "guarded copy audit excess")
 
 
 def audit(total: Counter, per: dict[str, Counter]) -> int:
@@ -280,6 +279,8 @@ def audit(total: Counter, per: dict[str, Counter]) -> int:
         mark = "FAIL" if got > want else "ok" if got == want else "below (update tests/audit.csv)"
         bad += got > want
         print(f"audit {c:28} {got:7} expected {want:7} {mark}: {why}")
+    print(f"guarded copies (R6) {total['guarded copy']}: {total['audited events in guarded copies']} "
+          "audited events, outside the totals above, each matched in the exact code")
     return bad
 
 

@@ -108,7 +108,10 @@ diffs directly); relocated words in instructions are emitted as
   exits, BP writes, poll stubs and divide-error retries. Entries, those
   return points and where a copy run falls into the exact code are leaders (a
   guard clobbers the CCR; the run passes start afresh there). Tools that hook an
-  instruction's label (host run) hook its copy too.
+  instruction's label (host run) hook its copy too. The guards' and exits'
+  branches are sized by estimate (`emit.size_branches`): `.s` within 96
+  bytes, `.w` within 24,000, else `.l` (a copy can lie more than 32 KB from
+  its exact code: SUPERTM.DRV, 156 branches).
 - Flags (D6): a setter stores the defined flags live after it (`flags.py`,
   global liveness in `emit.py`). The next instruction reads the CCR directly
   when it is not a leader, reads only flags the setter's 68k op holds with
@@ -603,6 +606,10 @@ caller's DS where the I2 analysis cannot see it; host runs check, I3) and `irq-s
 - Audits (`make gen`): spills, full-flag materializations, PF/AF stores,
   dispatcher exits, `stop_unknown` sites against `tests/audit.csv` (above
   expected fails), plus flag stores/merges/loads and return checks; HLE count.
+  The audited counts are the exact code's: a guarded copy (R6) lowers the same
+  guest instructions again and adds no audited event its exact instruction
+  lacks (`guarded copy audit excess`, expected 0; `emit.copy_audit_excess`,
+  `tests/test_copy_audit.py`).
 
 ## Sound (D10)
 
