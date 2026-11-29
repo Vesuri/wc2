@@ -388,5 +388,27 @@ class LongArithmetic(unittest.TestCase):
                     self.assertEqual(f[1] + f[2], 4)  # raw byte accounting survives
 
 
+
+class SumRuns(unittest.TestCase):
+    def run_of(self, elf, n):
+        return {"labels": {"R_00100": {"execs": n, "cycles": 2.0 * n}},
+                "instruction_counts": [["R_00100", 0, "nop", "", n]],
+                "taken_counts": [["R_00100", 2, "bra.s", "x", 1]],
+                "targets": {"R_00100+0": n}, "guest_instructions": n,
+                "meta": {"milestone": f"m{n}", "elf": elf}, "static": {"generated": 4}}
+
+    def test_sum(self):
+        s = M.sum_runs([self.run_of("a.elf", 3), self.run_of("a.elf", 5)])
+        self.assertEqual(s["labels"]["R_00100"], {"execs": 8, "cycles": 16.0})
+        self.assertEqual(s["instruction_counts"], [["R_00100", 0, "nop", "", 8]])
+        self.assertEqual(s["taken_counts"], [["R_00100", 2, "bra.s", "x", 2]])
+        self.assertEqual((s["targets"], s["guest_instructions"]), ({"R_00100+0": 8}, 8))
+        self.assertEqual(s["meta"]["milestone"], "m3+m5")
+
+    def test_other_image_refused(self):
+        with self.assertRaises(SystemExit):
+            M.sum_runs([self.run_of("a.elf", 3), self.run_of("b.elf", 5)])
+
+
 if __name__ == "__main__":
     unittest.main()

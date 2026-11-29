@@ -3,6 +3,7 @@
 
   cost_meter.py [MILESTONE] [--out JSON]
   cost_meter.py --compare A.json B.json
+  cost_meter.py --sum A.json B.json ... --out SUM.json
   cost_meter.py --calibrate CAPTURE ELF [--write]
   cost_meter.py --plant-check BASE_JSON --label L [--nops N]
 
@@ -29,7 +30,10 @@ their model cycles.
 Calibrate: fit the weights (non-negative least squares) on an FS-UAE capture
 (tools/profile_report.py format) of the Amiga ELF of the same build: per-PC
 cycles against per-PC executions times features, taken counts from the
-capture's PC sequence. Compare: per class and per x86 form. Plant check: NOPs
+capture's PC sequence. Compare: per class and per x86 form. Sum: the execution
+counts of runs of one image (the same `meta.elf` and static sizes; refused
+otherwise) added, for the profile-chosen annotations over several windows
+(`labels`, `instruction_counts`, `taken_counts`, `targets`). Plant check: NOPs
 (flag-neutral) at one generated label must add exactly their instructions and bytes
 per execution, and their cost.
 """
@@ -734,6 +738,29 @@ def calibrate(capture: Path, elf: Path, objdump: str, write: bool) -> None:
         print(f"wrote {MODEL.relative_to(REPO)}")
 
 
+def sum_runs(runs: list[dict]) -> dict:
+    """The execution counts of meter runs of one image added (see --sum)."""
+    first = runs[0]
+    for r in runs[1:]:
+        if r["meta"]["elf"] != first["meta"]["elf"] or r["static"] != first["static"]:
+            raise SystemExit("--sum: the runs are of different images")
+    labels = defaultdict(Counter)
+    rows = {k: Counter() for k in ("instruction_counts", "taken_counts")}
+    into = Counter()
+    for r in runs:
+        for lab, c in r["labels"].items():
+            labels[lab].update(c)
+        for k in rows:
+            for lab, off, op, arg, n in r[k]:
+                rows[k][(lab, off, op, arg)] += n
+        into.update(r["targets"])
+    return {"labels": {k: dict(v) for k, v in labels.items()},
+            **{k: [[*key, n] for key, n in v.items()] for k, v in rows.items()},
+            "targets": dict(into), "guest_instructions": sum(r["guest_instructions"] for r in runs),
+            "meta": {"milestone": "+".join(r["meta"]["milestone"] for r in runs),
+                     "elf": first["meta"]["elf"]}, "static": first["static"]}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("milestone", nargs="?", default="m4")
@@ -743,6 +770,7 @@ def main(argv=None) -> int:
     ap.add_argument("--calibrate", nargs=2, type=Path, metavar=("CAPTURE", "ELF"))
     ap.add_argument("--write", action="store_true", help="with --calibrate: write cost_model.json")
     ap.add_argument("--compare", nargs=2, type=Path, metavar=("A", "B"))
+    ap.add_argument("--sum", nargs="+", type=Path, metavar="RUN", help="with --out: runs summed")
     ap.add_argument("--plant-check", type=Path, metavar="BASE_JSON",
                     help="meter the base's image with --nops NOPs at --label against BASE_JSON")
     ap.add_argument("--label", help="with --plant-check: the planted label")
@@ -751,6 +779,11 @@ def main(argv=None) -> int:
     if args.compare:
         a, b = (json.loads(p.read_text()) for p in args.compare)
         print(compare(a, b))
+        return 0
+    if args.sum:
+        if not args.out:
+            raise SystemExit("--sum needs --out")
+        args.out.write_text(json.dumps(sum_runs([json.loads(p.read_text()) for p in args.sum])))
         return 0
     if args.plant_check:
         if not args.label:

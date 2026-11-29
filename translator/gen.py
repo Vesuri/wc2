@@ -248,10 +248,12 @@ def generate(out: Path, program: emit.Program | None = None) -> tuple[dict[str, 
     # the sync instructions emitted under rt_irq_hold (irq.Proof.check_atomic)
     (out / HOLD).write_text("module,offset\n" + "".join(f"{m},0x{o:05x}\n" for m, o in sorted(prog.held)))
     # R27 sites for tools/outline_sites.py: jcc, its fall-through range, target,
-    # the instruction after whose run the range goes
+    # the instruction after whose run the range goes. Not a site: a jcc R32 fused
+    # over the jump after it (emit.fuse_jumps; it branches elsewhere then)
     (out / OUTLINE).write_text("label,first,last,target,ends,place,outlined\n" + "".join(
         f"{lab},{a},{b},{t},{int(e)},{pl},{int(on)}\n"
-        for lab, (a, b, t, e, pl, on) in sorted(prog.outline_sites.items())))
+        for lab, (a, b, t, e, pl, on) in sorted(prog.outline_sites.items())
+        if lab not in prog.fused_jumps))
     if proof is not None:
         # I2: the IRQ0 handler's footprint and every main-code access classified
         # against it (translator/irq.py); a violation fails generation

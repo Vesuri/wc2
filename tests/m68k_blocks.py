@@ -987,7 +987,12 @@ def main(argv=None, on_batch=None) -> int:
             elif stop == "T_RET":
                 mip = info["d7"]
                 mcs = info["d7.l"] >> 16 if last.op in ("retf", "iret") else cs
-                live = p.ret_live_of((mod, run[-1])) if last.op != "iret" else set()
+                if last.op == "iret":
+                    pass
+                elif (mod, run[-1]) in p.ret_of:
+                    live = p.ret_live_of((mod, run[-1]))
+                else:   # e.g. an outlined range (R27) that fell through to a return
+                    diffs.append(f"returned from a run ending in {last.op}")
                 exits["ret"] += 1
             elif stop in ("rt_dispatch_near", "rt_dispatch_far"):
                 mip = info["d7"]
