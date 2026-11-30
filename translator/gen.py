@@ -121,8 +121,8 @@ def pad(texts: dict[str, list[str]], stats: Counter) -> None:
         for _ in range(PAD_ROUNDS):
             for f, lines in texts.items():
                 (Path(tmp) / f).write_text("\n".join(lines) + "\n")
-            subprocess.run([VASM, "-quiet", "-m68020", "-Felf", "-x", "-nowarn=62", "-o", "p.o",
-                            "program.s"], cwd=tmp, check=True)
+            if widen_out_of_range(texts, tmp, stats):
+                continue
             at = symbols((Path(tmp) / "p.o").read_bytes())
             shift, off = 0, 0
             for f, k, r in sorted(marks, key=lambda m: at[label[m[:2]]]):
@@ -140,6 +140,35 @@ def pad(texts: dict[str, list[str]], stats: Counter) -> None:
     stats["alignment missed"] = off
 
 
+OUT_OF_RANGE = re.compile(r'^error 2029 in line (\d+) of "([^"]+)": branch destination out of range')
+WIDER = {".s": ".w", ".w": ".l"}
+
+
+def widen_out_of_range(texts: dict[str, list[str]], tmp: str, stats: Counter) -> bool:
+    """Assemble the production image in tmp; widen each sized branch vasm reports out
+    of range (the pads grew the gap past the sync image's size) one step. True when
+    one was widened (assemble again); a failure of any other kind raises."""
+    r = subprocess.run([VASM, "-quiet", "-m68020", "-Felf", "-x", "-nowarn=62", "-o", "p.o",
+                        "program.s"], cwd=tmp, capture_output=True, text=True)
+    if r.returncode == 0:
+        return False
+    hits = [OUT_OF_RANGE.match(x) for x in r.stdout.splitlines() + r.stderr.splitlines()]
+    hits = [h for h in hits if h]
+    widened = 0
+    for h in hits:
+        lines, k = texts.get(h.group(2)), int(h.group(1)) - 1
+        m = SIZED.match(lines[k]) if lines is not None and k < len(lines) else None
+        if m and m.group(2) in WIDER:
+            lines[k] = f"\t{m.group(1)}{WIDER[m.group(2)]}{m.group(3)}"
+            widened += 1
+    if not hits or widened != len(hits):
+        sys.stderr.write(r.stdout + r.stderr)
+        raise subprocess.CalledProcessError(r.returncode, r.args)
+    stats["branch widened across a pad"] += widened
+    return True
+
+
+SIZED = re.compile(r"^\t(b(?:ra|eq|ne|lt|gt|le|ge|cc|cs|hi|ls|mi|pl|vc|vs))(\.[sw])(\s.*)$")
 UNSIZED = re.compile(r"^\t(b(?:ra|eq|ne|lt|gt|le|ge|cc|cs|hi|ls|mi|pl|vc|vs))\s+([\w.]+)\s*(;.*)?$")
 LISTED = re.compile(r"^[0-9A-F]{2}:[0-9A-F]{8} ([0-9A-F]+)\s+(\d+): ")
 SUFFIX = {2: ".s", 4: ".w", 6: ".l"}
@@ -234,6 +263,9 @@ def generate(out: Path, program: emit.Program | None = None) -> tuple[dict[str, 
     print(f"branches sized from the sync image {pads['branch sized from the sync image']}, "
           f"left to vasm {pads['branch left to vasm']}")
     pad(texts, pads)
+    if pads["aligned label"]:
+        print(f"aligned labels {pads['aligned label']}, missed {pads['alignment missed']}; "
+              f"branches widened across a pad {pads['branch widened across a pad']}")
     total.update(pads)
     for f in files[:-1]:
         write(out, f, f.removesuffix(".s"), ("\n".join(texts[f]) + "\n").encode())
