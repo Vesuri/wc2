@@ -62,6 +62,14 @@ def form(text: str) -> str:
     return prefix + op + " " + ", ".join(ops)
 
 
+def stub_kind(name: str) -> str:
+    """An out-of-line stub's kind from its label's suffix (X_gx0 -> "out of line _gx"):
+    it has no x86 comment of its own; "?" for any other name."""
+    g = P.GUEST.fullmatch(name)
+    kind = re.sub(r"\d+$", "", g[3]) if g else ""
+    return f"out of line {kind}" if kind else "?"
+
+
 def static_counts(gen: Path) -> tuple[dict, dict]:
     """label -> x86 text, and label -> 68k instructions up to the next label."""
     text, count = {}, Counter()
@@ -359,7 +367,7 @@ def main():
     for name in lab_cycles.keys() | entries.keys():
         c = lab_cycles[name]
         t = text.get(name)
-        f = form(t) if t else ("walk" if "_walk" in name else "?")
+        f = form(t) if t else ("walk" if "_walk" in name else stub_kind(name))
         n = entries.get(name, 0)
         fcyc[f] += c
         fexec[f] += n

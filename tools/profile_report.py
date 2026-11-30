@@ -37,7 +37,7 @@ GUEST = re.compile(rf"^({_TAGS})_([0-9A-F]{{5}})(\w*)$")
 # (R31, reuse.stack_runs), string direction join, or the return from a cold
 # section: rr (rf), er (ex), et (es) (lower.py; X-Wing 0d20bcd), dfend; not dfback,
 # which starts the DF=1 body in the cold section, its own location
-INSIDE = re.compile(r"_(np|sr\d+|hr\d+|pr\d+|gr\d+|kr\d+|rr\d+|er\d+|et\d+|dfend|"
+INSIDE = re.compile(r"_(np|sr\d+|hr\d+|pr\d+|gr\d+|kr\d+|dr\d+|dz\d+|rr\d+|er\d+|et\d+|dfend|"
                     r"dispatchend)$")
 # return-check trampolines (translator/emit.py mismatch_stub): generated code
 TRAMPOLINE = re.compile(rf"^({_TAGS})_rm\d+$")
