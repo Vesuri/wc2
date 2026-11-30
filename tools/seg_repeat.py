@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Choose the segment loads that compare first (speed-plan R30).
 
-  seg_repeat.py [--milestone M] [--min CYCLES] [--write]
+  seg_repeat.py [--milestone M ...] [--min CYCLES] [--write]
 
-Census on the meter window (host run of `make host`'s build with the
-reference's interrupts, as tools/host_census.py): per guest instruction that
+Census on the meter windows of the milestones, summed (default m4 and m5f; the
+lockstep run of `make host`'s build, cost_meter.windowed, as tools/host_census.py;
+a lockstep problem refuses the result): per guest instruction that
 writes ES, DS or SS (mov, les, lds, pop), its executions and how often the new
 value equals the one the segment holds (G_xS at its label and at the next),
 its R6 `_bp` copy counted with it. Priced with the cost model: a repeat skips
@@ -17,9 +18,11 @@ to annotations/seg-repeat.csv. The choice never affects correctness
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -27,8 +30,7 @@ sys.path.insert(0, str(REPO / "tests"))
 sys.path.insert(0, str(REPO / "tools"))
 sys.path.insert(0, str(REPO))
 import cost_meter as M  # noqa: E402
-import host_run  # noqa: E402
-from host_run import TOP, Host, U, image, milestone_script, reference_inputs  # noqa: E402
+from host_run import TOP, U  # noqa: E402
 
 OUT = REPO / "annotations/seg-repeat.csv"
 GUEST = re.compile(r"^([A-Z]+_[0-9A-F]{5}(?:_bp)?):\s*; [0-9A-F]{4}:[0-9A-F]{4} (.*)$")
@@ -57,50 +59,65 @@ def sites(gen: Path) -> dict:
     return out
 
 
-def census(milestone: str, found: dict, timeout: int) -> tuple[Counter, Counter, str]:
-    script = milestone_script(milestone)
-    trace = REPO / f"tmp/pc-runs/ref-{milestone}/trace"
-    script["irqs"], script["releases"] = reference_inputs(trace)
-    h = Host(image.M.REF, None)
-    state, hooks = dict(open=False), []
+def census(milestones: list, found: dict, timeout: int) -> tuple[Counter, Counter, str]:
+    """Executions and repeats per site over the milestones' meter windows, summed;
+    one process a milestone, at most WC2_JOBS."""
+    execs, same, stopped = Counter(), Counter(), []
+    jobs = min(len(milestones), int(os.environ.get("WC2_JOBS", "1")))
+    with ProcessPoolExecutor(jobs) as pool:
+        for e, s, st in pool.map(census_one, milestones, [found] * len(milestones),
+                                 [timeout] * len(milestones)):
+            execs.update(e)
+            same.update(s)
+            stopped.append(st)
+    return execs, same, ", ".join(stopped)
 
-    def code(addr, fn):
-        cb = U.CODE_CB(fn)
-        hooks.append(cb)
-        h.e.hook_range(U.HOOK_CODE, cb, addr, addr)
 
-    def snap(e, addr, size, user):
-        if h.step >= 1:
-            state["open"] = True
+def census_one(milestone: str, found: dict, timeout: int) -> tuple[Counter, Counter, str]:
+    execs, same = Counter(), Counter()
+    state, hooks, pending = dict(open=False), [], {}
 
-    code(h.syms[script["snapshots"][0][0]], snap)
-    pending, execs, same = {}, Counter(), Counter()
-    for lab, (seg, nxt, _, _) in found.items():
-        if lab not in h.syms or nxt not in h.syms:
-            continue
-        slot = TOP + SLOT[seg]
+    def attach(h):
+        def code(addr, fn):
+            cb = U.CODE_CB(fn)
+            hooks.append(cb)
+            h.e.hook_range(U.HOOK_CODE, cb, addr, addr)
 
-        def enter(e, addr, size, user, lab=lab, slot=slot):
-            if state["open"]:
-                pending[lab] = h.mem(slot, 2)
+        for lab, (seg, nxt, _, _) in found.items():
+            if lab not in h.syms or nxt not in h.syms:
+                continue
+            slot = TOP + SLOT[seg]
 
-        def leave(e, addr, size, user, lab=lab, slot=slot):
-            if state["open"] and lab in pending:
-                execs[lab] += 1
-                same[lab] += pending.pop(lab) == h.mem(slot, 2)
-        code(h.syms[lab], enter)
-        code(h.syms[nxt], leave)
-    h.run(script, timeout)
-    return execs, same, h.stopped_at
+            def enter(e, addr, size, user, lab=lab, slot=slot):
+                if state["open"]:
+                    pending[lab] = h.mem(slot, 2)
+
+            def leave(e, addr, size, user, lab=lab, slot=slot):
+                if state["open"] and lab in pending:
+                    execs[lab] += 1
+                    same[lab] += pending.pop(lab) == h.mem(slot, 2)
+            code(h.syms[lab], enter)
+            code(h.syms[nxt], leave)
+
+    def gate(inside):
+        state["open"] = inside
+        if not inside:
+            pending.clear()
+
+    h, _, problems, _ = M.windowed(milestone, timeout, attach, gate)
+    if problems:
+        raise RuntimeError(f"{milestone}: census run failed: {problems[:5]}")
+    return execs, same, f"{milestone} {h.stopped_at}"
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--milestone", default="m4-demo-frames")
+    ap.add_argument("--milestone", action="append", help="meter milestones, summed (default m4 and m5f)")
     ap.add_argument("--min", type=float, default=1000, help="least model cycles saved per site")
-    ap.add_argument("--timeout", type=int, default=2400)
+    ap.add_argument("--timeout", type=int, default=14400)
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args(argv)
+    args.milestone = args.milestone or ["m4", "m5f"]
     found = sites(REPO / "build/gen")
     execs, same, stopped = census(args.milestone, found, args.timeout)
     c = M.load_model()
@@ -120,7 +137,7 @@ def main(argv=None) -> int:
         row[3] += k * (kept - added) - (n - k) * changed
     rows = [(lab, seg, n, k, round(save)) for lab, (seg, n, k, save) in per.items() if save >= args.min]
     total = sum(r[4] for r in rows)
-    print(f"{args.milestone}: stopped at {stopped}; segment loads {len(found)}, executed "
+    print(f"{'+'.join(args.milestone)}: stopped at {stopped}; segment loads {len(found)}, executed "
           f"{len(execs)}, {sum(execs.values()):,} executions, {sum(same.values()):,} repeats; "
           f"chosen {len(rows)} (>= {args.min:g} each): {total:,} model cycles")
     for lab, seg, n, k, save in sorted(rows, key=lambda r: -r[4])[:12]:
