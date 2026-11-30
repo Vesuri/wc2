@@ -97,3 +97,4 @@ Guardrails for SWOTL (feed into `architecture.md`/`phases.md`):
 48. **Record per milestone: executed addresses and block entries, direct/indirect edges, interrupt number with registers, port events, code-region writes, file events, framebuffer/state hashes; normalise addresses to load segment.** *SL reference-contract.md*
 49. **Two CPU personalities when the binary probes the CPU** — SL ran 286 (primary) and 386. *SL reference-contract.md*
 50. **Instrument the reference emulator by patch, kept in-repo** — SL `tools/patches/dosbox-x-slicks-*.patch` (trace, interrupts, ports, memory, primitive arguments). *SL tools/patches*
+51. **A speed step's gates run the production image on a route of its own, not only the meter's windows** — WC2 P7.8 S1: a compare-first segment load that skipped the EMS copy passed the host lockstep, the meters and every plant on m4 and m5f, and stopped the Amiga fight fixture. *WC2 speed-plan.md P7.8 S2*

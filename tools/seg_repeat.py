@@ -12,8 +12,9 @@ its R6 `_bp` copy counted with it. Priced with the cost model: a repeat skips
 the zero-extension, the G_xS store, the cell-cache check (where the site has
 one) and the base, for one compare and an untaken word branch; a change adds
 those and two taken word branches. Sites saving at least --min model cycles go
-to annotations/seg-repeat.csv. The choice never affects correctness
-(lower.putseg_repeat).
+to annotations/seg-repeat.csv. A load with the EMS check (its `_es` stub) is
+no site: lower.putseg_repeat keeps it whole. The choice never affects
+correctness (lower.putseg_repeat).
 """
 from __future__ import annotations
 
@@ -47,13 +48,14 @@ def sites(gen: Path) -> dict:
     for s in sorted(gen.glob("*.s")):
         text = s.read_text()
         checked = set(re.findall(r"^(\w+)_sx\d+:", text, re.M))
+        ems = set(re.findall(r"^(\w+)_es\d+:", text, re.M))     # lower.ems_checked
         prev = None
         for line in text.splitlines():
             m = GUEST.match(line)
             if m:
                 if prev:
                     out[prev[0]] = (prev[1], m.group(1), prev[2], prev[0] in checked)
-                w = WRITES.match(m.group(2))
+                w = WRITES.match(m.group(2)) if m.group(1) not in ems else None
                 prev = [m.group(1), w.group(1) or (w.group(3) + "s" if w.group(3) else w.group(4)),
                         w.group(2) in DATA_REGS] if w else None
     return out

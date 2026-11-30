@@ -373,7 +373,7 @@ class Lowering:
             self.at(back)
             self.cold += [f"{cold}:", "\tjsr smc_expose", f"\tbra {back}"]
             self.stats["segment check (cell cache)"] += 1
-        if self.c.ems and s in ("ds", "ss") and not (s == "ds" and self.c.ems_ds):
+        if self.ems_checked(s):
             # EMS model: DS and SS accesses are not guarded, so a load whose
             # window may meet the frame has its pages copied in (rt_ems_seg);
             # listed code guards its DS accesses instead (ems-ds.csv); a
@@ -392,12 +392,26 @@ class Lowering:
         self.e(f"lea -$7fff(a6),{SEGBASE[s]}")
         self.e(f"suba.l {src},{SEGBASE[s]}")
 
+    def ems_checked(self, s: str) -> bool:
+        """The load of `s` copies frame pages in when its window meets the frame
+        (putseg: rt_ems_seg, rt_ems_restore)."""
+        return bool(self.c.ems) and s in ("ds", "ss") and not (s == "ds" and self.c.ems_ds)
+
     def putseg_repeat(self, s: str, src: str, clean: bool, value: str | None = None) -> None:
         """R30 (annotations/seg-repeat.csv): a load of the value the segment holds
         changes nothing (its base and the cell caches follow the value, D3), so
         compare first; the store, the cell-cache check and the base go out of
         line. `value`: a guest register holding the new value, copied into `src`
-        there."""
+        there. Not where the load has the EMS check: a repeat there still brings
+        pages in (DS back from listed code, ems-ds.csv, whose guarded accesses
+        leave them in the store), so the load stays whole."""
+        if self.ems_checked(s):
+            if value:
+                self.e(f"moveq #0,{src}")
+                self.e(f"move.w {value},{src}")
+            self.putseg(s, src, clean or bool(value))
+            self.stats["segment load not compared first (EMS check)"] += 1
+            return
         k = sum(1 for x in self.cold if x.startswith(f"{self.c.label}_gx"))
         cold, back = f"{self.c.label}_gx{k}", f"{self.c.label}_gr{k}"
         self.e(f"cmp.w {SEGSLOT[s]}(a6),{value or src}")
