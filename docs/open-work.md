@@ -7,8 +7,17 @@ Items are in work order; numbers are identifiers and are not reused.
 ## P7: performance (port-plan P7, the CD32 WC1 as the inspiration)
 
 35. The other translator steps (P7.8): the profile-chosen annotations regenerated from
-    the flight windows, then the forms `lowering_cost.py` ranks. Acceptance per step: the
-    meter's change; the differentials, guards and sabotages.
+    the flight windows (done: G1, O1, S1 with S2's fix; A1 measured, not taken), then the
+    forms `lowering_cost.py` ranks on S2's fight fixture capture (MEASURED, 100 fields;
+    speed-plan P7.8). The owner's choice (2026-11-30): take (A) the EMS DS guard on string
+    instructions and LODS in listed code (its out-of-line paths about 4%, `rt_ems_ds`
+    4.89%) and (B) REP's fixed setup at short counts (REP MOVSW 3.34% at 300 cycles an
+    execution, REP MOVSB 1.75%, REP STOSW 1.04%, REP STOSB 0.55%; X-Wing's item 12 has
+    it too), then item 36. Measured candidates not taken: the compare loop at
+    `cmp r16, m16[disp]` 3.19% with `jg` 2.04% (about 700 K executions each; for item
+    37), `push r16` 2.28%, `pop r16` 1.64%, `rcl r16, imm` 2.23%. Acceptance per step:
+    the meter's change; the differentials, guards and sabotages; the fight fixture on the
+    production image.
 36. Checkpoint (P7.9): frames on the 68030 model against the bar; the native
     candidates re-ranked. Acceptance: the figures in speed-plan §1.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
