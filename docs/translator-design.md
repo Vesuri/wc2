@@ -442,8 +442,8 @@ caller's DS where the I2 analysis cannot see it; host runs check, I3) and `irq-s
   compares each 32-pixel block with its persistent frame and passes only the
   changed blocks to `plat_present` (D19, [amiga-arch](amiga-arch.md)); a blank
   is taken only by a frame passed on. Amiga (machine taken over, `Swotl.cpp`): an 8-plane copper
-  display (framework `CopperList`/`Bitmap`), Kalms `c2p1x1_8_c5_bm` per
-  run of changed blocks (one call per wholly changed band) into the
+  display (framework `CopperList`/`Bitmap`), Kalms `c2p1x1_8_c5_030_2` reading
+  the VGA window in place (`c2p_vga_030.s`, X-Wing `9d3b303`) per run of changed blocks (one call per wholly changed band) into the
   inactive bitmap. Both bitmaps retain dirty rows since their own last
   conversion. A pending frame is withdrawn before reuse; updates can
   coalesce without waiting. Each bitmap has a complete

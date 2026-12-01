@@ -1076,7 +1076,8 @@ class Host:
         elif n == "plat_present":
             self.presents += 1
             shown = bytearray(64000)
-            frame = self.mem(args[0], 64000)
+            # the window (platform.h): pixel o at args[0] - o, read in guest order
+            frame = self.mem(args[0] - 63999, 64000)[::-1]
             for k in range(args[2]):
                 x0, y0, x1, y1 = struct.unpack(">4H", self.mem(args[1] + 8 * k, 8))
                 for y in range(y0, y1):

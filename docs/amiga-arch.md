@@ -91,10 +91,14 @@ by `Disable`/`Enable` (L20).
 
 - **Mode.** 320×200, eight non-interleaved planes, 40-byte rows; the framework
   programs AGA wide fetches and DIW `$38..$ff`. Plane allocations are 8-byte aligned.
-- **Surfaces.** Translated drawing writes guest VGA memory. The runtime snapshots
-  published dirty rectangles into persistent chunky storage with 32 bytes of C2P
-  lookahead; the platform alone converts to bitplanes.
-- **Conversion.** Kalms `c2p1x1_8_c5_bm`. The runtime presents only the 32-pixel blocks
+- **Surfaces.** Translated drawing writes guest VGA memory. The runtime compares the
+  marked rows' blocks with its history (`raw`) and passes on the window itself; the
+  platform alone converts to bitplanes, reading guest VGA memory in place during
+  `plat_present` (guest code stopped). For the pointer sprite the guest's pointer is
+  masked in VGA memory around those conversions and put back before the present
+  returns (`rt_pointer_mask`, `rt_pointer_unmask`).
+- **Conversion.** Kalms `c2p1x1_8_c5_030_2` reading the reversed window
+  (`c2p_vga_030.s`, X-Wing `9d3b303`). The runtime presents only the 32-pixel blocks
   of the marked rows whose pixels differ from its persistent frame (D19, `video.c`
   `present`); `DisplayQueue` keeps, per bitmap and row, a mask of the blocks changed
   since that bitmap's own conversion, so each bitmap converts exactly what it lacks: one

@@ -172,7 +172,7 @@ them here. Structure for this port: [amiga-arch.md](amiga-arch.md). Elsewhere:
 ## E. C2P, buffering and frame pacing
 
 38. **Full rows: Kalms `c2p1x1_8_c5_bm`** (width multiple of 32, x multiple of 8). It reads 32
-    bytes past the source: allocate +32 bytes. — *SL `docs/rendering.md`,
+    bytes past the source: allocate +32 bytes. WC2 no longer uses it: X-Wing's `c2p_vga_030` reads the reversed VGA window itself (P7.7 C2). — *SL `docs/rendering.md`,
     `c2p1x1_8_c5_bm.s`; git:9018da5 SL `docs/display-corruption-investigation.md`*
 39. **Dirty rectangles: SL's 16-pixel `c2p16_interleaved`** storing only final plane words;
     sparse pixels by per-pixel `BFINS`. 8-pixel and hybrid C2P gave no gain in game. — *SL

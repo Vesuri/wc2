@@ -6,27 +6,17 @@ Items are in work order; numbers are identifiers and are not reused.
 
 ## P7: performance (port-plan P7, the CD32 WC1 as the inspiration)
 
-39. The present's chunky copies (P7.7 follow-up, owner question 2026-12-01). The runtime
-    holds two copies besides guest VGA memory (`video.c` `present`): `raw`, the
-    compare's history in guest order (D19, W3), and `frame`, the changed blocks
-    byte-swapped into forward order with the pointer masked in, which the c2p reads.
-    Candidate: X-Wing's `c2p_vga_030.s` (Kalms' `c2p1x1_8_c5_030_2` reading the reversed
-    VGA window, the byte order flipped in its merge network; uncommitted in X-Wing on
-    2026-12-01: take it from its commit with its `test_c2p_vga.py` and plants). It fits
-    `Wc2::finishDisplayUpdate`'s runs and the synchronous conversion in `plat_present`,
-    and drops `frame` and the byte swap; `raw` stays (D19's history). WC2's own parts:
-    `rt_pointer_mask` masks the guest's pointer out of `frame` for the sprite, so the
-    pointer's blocks convert from a small scratch copy in the window's layout; the host
-    check (`host_run.py` `plat_present`) reads the window's order. The VGA marks that
-    bound the compare (`vram_span`, `rt_vram_mark`: 6–9.5% of the fight at the P7.9
-    checkpoint, MEASURED, the largest runtime cost) are the chain's other price. Also measure whether
-    flight draws into a guest RAM buffer that is then copied into A000h (TM.DRV writes
-    all 251 A000h pages and reads them 22 M times, `external-surface.md`; REP MOVSW is
-    3.34% of the fight profile, its sites not yet traced to A000h). If it does, that copy
-    is game logic: removing it is item 37's (owner authorization) or an owner decision.
-    Acceptance: the copy chain stated as MEASURED; a step only with the fight fixture
-    A/B, `amiga/display_audit.sh`, `tests/test_display_queue.py` and the host
-    present checks green.
+39. Whether flight draws offscreen before A000h (P7.7 follow-up, owner question 2026-12-01).
+    The present's own chain is settled (P7.7 C2, speed-plan): the game's pixels are in guest
+    VGA memory, `raw` is the compare's copy (D19) and the c2p reads the window into the
+    bitplanes, with no copy between. The VGA marks that bound the compare (`vram_span`,
+    `rt_vram_mark`: 6–9.5% of the fight at the P7.9 checkpoint, MEASURED, the largest
+    runtime cost) are the chain's other price. Open: measure whether flight draws into a
+    guest RAM buffer that is then copied into A000h (TM.DRV writes all 251 A000h pages and
+    reads them 22 M times, `external-surface.md`; REP MOVSW is 3.34% of the fight profile,
+    its sites not yet traced to A000h). If it does, that copy is game logic: removing it is
+    item 37's (owner authorization) or an owner decision. Acceptance: the A000h writes'
+    sources in the fight window stated as MEASURED.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.

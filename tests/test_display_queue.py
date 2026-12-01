@@ -88,7 +88,8 @@ extern uint8_t rt_frame_cap;
 extern volatile uint8_t rt_irq0_running, rt_irq_mask;
 struct rt_pointer { uint16_t masked_x0, masked_y0, masked_x1, masked_y1; };
 extern struct rt_pointer rt_pointer;
-void rt_pointer_mask(uint8_t *frame);
+void rt_pointer_mask(void);
+void rt_pointer_unmask(void);
 void rt_video_refresh(void);
 void rt_video_frame(void);
 void rt_int10(void);
@@ -100,7 +101,7 @@ VIDEO_PLATFORM = r'''
 #pragma once
 #include <stdint.h>
 struct plat_rect { uint16_t x0, y0, x1, y1; };
-void plat_present(const uint8_t *frame, const struct plat_rect *rects, int32_t n);
+void plat_present(const uint8_t *window, const struct plat_rect *rects, int32_t n);
 void plat_palette(const uint8_t *dac);
 void plat_service(void);
 '''
@@ -123,7 +124,8 @@ volatile uint32_t rt_irq0_runs, rt_irq0_bios;
 uint32_t rt_pit_divisor = 65536;    /* 18 deliveries a second */
 volatile uint8_t rt_irq0_running, rt_irq_mask;
 struct rt_pointer rt_pointer;
-void rt_pointer_mask(uint8_t *frame) {}
+void rt_pointer_mask(void) {}
+void rt_pointer_unmask(void) {}
 static uint8_t shown[64000], stored[64000];   /* stored: by a driver since the last present */
 /* a driver stored pixels the display does not show (stores that rewrite a
  * pixel's value owe nothing) */
@@ -165,7 +167,7 @@ uint8_t *rt_span(uint32_t a, uint32_t n)
     spanning = 0;
     return rt_guest - a - n + 1;
 }
-void plat_present(const uint8_t *frame, const struct plat_rect *r, int32_t n)
+void plat_present(const uint8_t *window, const struct plat_rect *r, int32_t n)
 {
     assert(!display && !driving);   /* inside a display update or a driver call */
     if (framed()) {
@@ -178,7 +180,8 @@ void plat_present(const uint8_t *frame, const struct plat_rect *r, int32_t n)
     display = 1;
     for (int32_t k = 0; k < n; ++k)
         for (unsigned y = r[k].y0; y < r[k].y1; ++y)
-            memcpy(shown + y * 320 + r[k].x0, frame + y * 320 + r[k].x0, r[k].x1 - r[k].x0);
+            for (int x = r[k].x0; x < r[k].x1; ++x)   /* the window reversed: pixel o at window - o */
+                shown[y * 320 + x] = window[-(long)(y * 320 + x)];
     ++presents;
     poll_owed = blanked = 0;
     memset(stored, 0, sizeof stored);

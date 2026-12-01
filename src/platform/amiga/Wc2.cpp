@@ -70,7 +70,9 @@ struct DisplayState {
     uint32_t colours[2][1 + 256 * 3 + 1];
     uint32_t rgb[256], currentRGB[256];
     uint8_t dac[768];
-    const uint8_t* frame;
+    // The guest's VGA window (platform.h, plat_present), set by the first present:
+    // setPalette converts only blocks a present marked, so never before it.
+    const uint8_t* window;
     uint32_t serial;
     volatile uint32_t queuedSerial;
     // Main-thread validity belongs to each physical copper list/colour table.
@@ -542,20 +544,12 @@ void Wc2::setPalette(const uint8_t* dac)
     finishDisplayUpdate(back);
 }
 
-// Kalms c2p (c2p1x1_8_c5_bm.s): d0/d1 chunky width (a multiple of 32) and
-// height, d2/d3 screen offset (x a multiple of 8), a0 contiguous chunky
-// pixels, a1 BitMap; saves d2-d7/a2-a6.
-static void c2p(const void* chunky, int32_t w, int32_t h, int32_t x, int32_t y, struct BitMap* bitmap)
-{
-    register int32_t d0 __asm("d0") = w;
-    register int32_t d1 __asm("d1") = h;
-    register int32_t d2 __asm("d2") = x;
-    register int32_t d3 __asm("d3") = y;
-    register const void* a0 __asm("a0") = chunky;
-    register struct BitMap* a1 __asm("a1") = bitmap;
-    __asm volatile("jsr c2p1x1_8_c5_bm" : "+r"(d0), "+r"(d1), "+r"(a0), "+r"(a1)
-                   : "r"(d2), "r"(d3) : "cc", "memory");
-}
+// Kalms' c2p1x1_8_c5_030_2 converting straight from the guest's VGA window
+// (c2p_vga_030.s, X-Wing 9d3b303): top one past the run's first pixel, each next
+// row SCREEN_WIDTH lower; width a multiple of 32; the destination in plane 0,
+// word-aligned, the planes PLANE_BYTES apart.
+extern "C" void c2p_vga_030(const uint8_t* top, uint8_t* destination, uint32_t width,
+                            uint32_t rows);
 
 void Wc2::finishDisplayUpdate(uint16_t back)
 {
@@ -575,8 +569,8 @@ void Wc2::finishDisplayUpdate(uint16_t back)
             if (!(mask & (1u << k))) { ++k; continue; }
             uint16_t e = k + 1;
             while (e < BLOCKS_PER_ROW && (mask & (1u << e))) ++e;
-            c2p(display->frame + y * SCREEN_WIDTH + k * 32, (e - k) * 32, end - y, k * 32, y,
-                &display->bm[back]);
+            c2p_vga_030(display->window - (y * SCREEN_WIDTH + k * 32) + 1,
+                        display->screen[back] + y * (SCREEN_WIDTH / 8) + k * 4, (e - k) * 32, end - y);
             amiga_c2p_blocks += (uint32_t)(e - k) * (end - y);
             k = e;
         }
@@ -593,10 +587,10 @@ void Wc2::finishDisplayUpdate(uint16_t back)
     Enable();
 }
 
-void Wc2::present(const uint8_t* frame, const struct plat_rect* rects, int32_t n)
+void Wc2::present(const uint8_t* window, const struct plat_rect* rects, int32_t n)
 {
     uint16_t back = beginDisplayUpdate();
-    display->frame = frame;
+    display->window = window;
     for (int32_t k = 0; k < n; ++k) {
         const struct plat_rect* r = &rects[k];
         display->queue.mark(r->x0, r->y0, r->x1, r->y1);
@@ -607,10 +601,10 @@ void Wc2::present(const uint8_t* frame, const struct plat_rect* rects, int32_t n
 extern "C" volatile uint32_t amiga_presents;
 volatile uint32_t amiga_presents = 0;   // plat_present calls: the guest's published frames
 
-extern "C" void plat_present(const uint8_t* frame, const struct plat_rect* rects, int32_t n)
+extern "C" void plat_present(const uint8_t* window, const struct plat_rect* rects, int32_t n)
 {
     ++amiga_presents;
-    if (Wc2::application) Wc2::application->present(frame, rects, n);
+    if (Wc2::application) Wc2::application->present(window, rects, n);
 }
 
 extern "C" void plat_palette(const uint8_t* dac)

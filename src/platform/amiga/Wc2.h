@@ -34,7 +34,7 @@ public:
     void endIO();
 
     void setPalette(const uint8_t* dac);
-    void present(const uint8_t* frame, const struct plat_rect* rects, int32_t n);
+    void present(const uint8_t* window, const struct plat_rect* rects, int32_t n);
 
     // The display and I/O windows (set by the constructor); the VERTB
     // handler's owner (set at the takeover).

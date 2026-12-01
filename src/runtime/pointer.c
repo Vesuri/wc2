@@ -1,8 +1,9 @@
 /* Hardware-sprite pointer (docs/pointer-plan.md): while the guest's software
  * pointer is complete in VGA memory at a present, its opaque pixels are
- * replaced in the presented frame by the save buffer's (what the guest's hide
- * restores) and rt_pointer describes it for the platform's sprites; otherwise
- * the frame is VGA memory as it is. Only for a platform that shows the sprites
+ * replaced in VGA memory by the save buffer's (what the guest's hide restores)
+ * for the platform's conversion only, put back before the present returns
+ * (rt_pointer_unmask), and rt_pointer describes it for the platform's sprites;
+ * otherwise the conversion reads VGA memory as it is. Only for a platform that shows the sprites
  * (rt_pointer_sprite). Guest addresses: annotations/pointer.csv, the DGROUP
  * offsets in pointer_guest (gen), DGROUP from the tracker's exit (HLE
  * pointer_tracked).
@@ -45,6 +46,16 @@ static volatile struct {
     uint8_t tracked;            /* an exit has been seen */
 } lead;
 static int16_t lead_x, lead_y;  /* rt_pointer_lead's last result */
+/* The pointer's pixels rt_pointer_mask replaced in VGA memory, as they were. */
+static uint8_t under[RT_POINTER_SIZE * RT_POINTER_SIZE];
+static uint8_t masked;
+
+/* Not guest stores: VGA memory itself, no EMS frame or write record (wr8); the
+ * guest runs only after rt_pointer_unmask has put every pixel back. */
+static inline uint8_t *vga(int16_t x, int16_t y)
+{
+    return rt_guest - (0xa0000u + (uint32_t)(y * 320 + x));
+}
 
 static uint16_t word(uint16_t name)
 {
@@ -58,7 +69,7 @@ static int on_screen(int16_t x, int16_t y)
 
 static void adopt(int16_t x, int16_t y);
 
-void rt_pointer_mask(uint8_t *frame)
+void rt_pointer_mask(void)
 {
     rt_pointer.shown = 0;
     if (!rt_pointer_sprite || !rt_pointer_ds) {
@@ -101,7 +112,9 @@ void rt_pointer_mask(uint8_t *frame)
             uint8_t p = rd8(image + (uint32_t)(r * w + c));
             rt_pointer.pixels[r * RT_POINTER_SIZE + c] = p;
             if (p != POINTER_TRANSPARENT && on_screen(x0 + c, y0 + r)) {
-                frame[(y0 + r) * 320 + x0 + c] = rd8(buffer + (uint32_t)(r * w + c));
+                uint8_t *v = vga((int16_t)(x0 + c), (int16_t)(y0 + r));
+                under[r * RT_POINTER_SIZE + c] = *v;
+                *v = rd8(buffer + (uint32_t)(r * w + c));
             }
         }
     }
@@ -118,8 +131,26 @@ void rt_pointer_mask(uint8_t *frame)
     rt_pointer.hot_x = (int8_t)word(POINTER_HOT_X);
     rt_pointer.hot_y = (int8_t)word(POINTER_HOT_Y);
     rt_pointer.shown = 1;
+    masked = 1;
     rt_pointer_field = rt_fields;
     adopt((int16_t)word(POINTER_X), (int16_t)word(POINTER_Y));
+}
+
+/* VGA memory as rt_pointer_mask found it. */
+void rt_pointer_unmask(void)
+{
+    if (!masked) {
+        return;
+    }
+    masked = 0;
+    for (int16_t r = 0; r < rt_pointer.h; ++r) {
+        for (int16_t c = 0; c < rt_pointer.w; ++c) {
+            if (rt_pointer.pixels[r * RT_POINTER_SIZE + c] != POINTER_TRANSPARENT &&
+                    on_screen((int16_t)(rt_pointer.x + c), (int16_t)(rt_pointer.y + r))) {
+                *vga((int16_t)(rt_pointer.x + c), (int16_t)(rt_pointer.y + r)) = under[r * RT_POINTER_SIZE + c];
+            }
+        }
+    }
 }
 
 static int16_t advance(int16_t p, int16_t m, int16_t limit, uint16_t min, uint16_t end)

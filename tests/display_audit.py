@@ -8,7 +8,8 @@ pointer sprites over it (tests/amiga_sprites.py) must equal the snapshot once
 the sprite is shown (it follows a state held for a field). Palette: the
 guest DAC, entry F9h holding the stolen colour.
 Planes: bit k of a pixel in plane k, MSB first, BytesPerRow from the log;
-the chunky dump is reversed (guest RAM lies reversed below rt_guest).
+the chunky dump (taken before the pointer's mask) and the frame dump (the
+window at plat_present, masked) are reversed (guest RAM lies reversed below rt_guest).
 
   display_audit.py tmp/display-audit GDB_LOG
 """
@@ -46,7 +47,7 @@ def main() -> int:
         if len(want) != 64000 or any(len(p) != int(bpr) * 200 for p in planes):
             raise ValueError("short display capture")
         got = shown(planes, int(bpr))
-        frame = (d / f"{k:02d}-frame.bin").read_bytes()
+        frame = (d / f"{k:02d}-frame.bin").read_bytes()[::-1]   # the window, reversed as guest RAM
         pointer = (d / f"{k:02d}-pointer.bin").read_bytes()
         sprites = (d / f"{k:02d}-sprites.bin").read_bytes()
         dac = bytearray((d / f"{k:02d}-dac.bin").read_bytes())

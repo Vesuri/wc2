@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Pointer mask and visibility (docs/pointer-plan.md P3), src/runtime/pointer.c in
 the host image: rt_pointer_mask on guest pointer states built in DGROUP and VGA
-memory as the guest's show leaves them, each against the expected result, and
-rt_pointer_visible on field sequences. The reference fixtures never show the
+memory as the guest's show leaves them, each against the expected result (VGA
+memory masked for the present's conversion), then rt_pointer_unmask (VGA memory
+as the guest left it), and rt_pointer_visible on field sequences. The reference fixtures never show the
 crosshair (FRONTEND+06E31 unexecuted); the fixtures' presents are checked by
 tests/host_run.py.
 
@@ -30,6 +31,7 @@ it holds at two blanks in a row. Plants (pointer.c rebuilt):
   serial      the lead computed while a write is open
   ratio       the platform's vertical counts doubled whatever rt_mickeys_y
   adopt       a shown pointer away from the last exit not adopted
+  restore     the unmask leaves a masked pixel
 """
 import argparse
 import os
@@ -57,6 +59,8 @@ PLANTS = {
     "discard": ("        if (reads < 2) {", "        if (reads < 3) {"),
     "serial": ("if (!(serial & 1) && lead.tracked)", "if (lead.tracked)"),
     "ratio": ("rt_mickey_y + rt_mickeys_y * dy", "rt_mickey_y + 2 * dy"),
+    "restore": ("                *vga((int16_t)(rt_pointer.x + c), (int16_t)(rt_pointer.y + r)) = under[r * RT_POINTER_SIZE + c];",
+                "                if (r) *vga((int16_t)(rt_pointer.x + c), (int16_t)(rt_pointer.y + r)) = under[r * RT_POINTER_SIZE + c];"),
     "adopt": ("    if (lead.x != x || lead.y != y) {\n        consume", "    if (0 && (lead.x != x || lead.y != y)) {\n        consume"),
 }
 
@@ -132,16 +136,21 @@ class Model:
             edit(screen)
         self.gw(DS * 16 + H.POINTER["buffer"], saved)
         self.gw(0xA0000, screen)
-        h.e.write(FRAME, bytes(screen))
         h.e.write(h.syms["rt_pointer_ds"], struct.pack(">H", ds))
         h.e.write(h.syms["rt_pointer_sprite"], bytes([sprite]))
         h.e.write(h.syms["rt_pointer"], b"\0" * H.POINTER_BYTES)
         return screen, saved
 
+    def vga(self):
+        return self.h.mem(H.TOP - 0xA0000 - 63999, 64000)[::-1]
+
     def mask(self):
-        self.call("rt_pointer_mask", FRAME)
+        """rt_pointer's state and VGA memory as masked, then the unmask."""
+        self.call("rt_pointer_mask")
         got = self.h.mem(self.h.syms["rt_pointer"], H.POINTER_BYTES)
-        return got, self.h.mem(FRAME, 64000)
+        masked = self.vga()
+        self.call("rt_pointer_unmask")
+        return got, masked
 
 
 def expect_shown(m, shape, x, y, other, box):
@@ -170,6 +179,8 @@ def expect_shown(m, shape, x, y, other, box):
         problems.append("frame is not VGA memory with the save buffer under the pointer")
     if bytes(composite) != bytes(screen):
         problems.append("frame + sprite is not VGA memory")
+    if m.vga() != bytes(screen):
+        problems.append("VGA memory not put back after the present")
     return problems
 
 
@@ -177,7 +188,8 @@ def expect_hidden(m, shape, x, y, **kw):
     screen, _ = m.setup(shape, x, y, **kw)
     got, frame = m.mask()
     problems = [] if got[0] == 0 else ["shown"]
-    return problems + ([] if frame == bytes(screen) else ["frame changed"])
+    problems += [] if frame == bytes(screen) else ["frame changed"]
+    return problems + ([] if m.vga() == bytes(screen) else ["VGA memory changed"])
 
 
 def rule(p, m, limit, lo, end):

@@ -369,7 +369,8 @@ extern struct rt_pointer rt_pointer;
 extern uint32_t rt_pointer_field;    /* rt_fields at the last present with `shown` */
 extern uint16_t rt_pointer_ds;       /* DGROUP, from the tracker's exit (HLE pointer_tracked); 0 before */
 extern uint8_t rt_pointer_sprite;    /* set by a platform that shows the pointer as sprites */
-void rt_pointer_mask(uint8_t *frame);
+void rt_pointer_mask(void);       /* the pointer masked in VGA memory for a present's conversion */
+void rt_pointer_unmask(void);     /* ... and put back before the present returns */
 /* Lead (pointer.c): AX=0Bh's motion (input.c), the tracker's exit (HLE
  * pointer_tracked; rt_pointer_predicted: valid, x, y the lead predicted for it,
  * for tests/host_run.py), and at the vertical blank the guest position with

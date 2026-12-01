@@ -115,9 +115,10 @@ static uint8_t dac_index, dac_component;  /* rt_dac_out, rt_dac_in */
 static uint8_t dac_changed;      /* port writes not yet shown (present) */
 static volatile uint8_t busy;    /* the main thread presents or sets the video mode or DAC */
 static struct plat_rect rects[1001];   /* up to 5 runs of blocks a row, the pointer's */
-/* Persistent guest-order pixels, plus 32 bytes of Kalms C2P lookahead; raw:
- * the same longs as guest memory holds them (byte-swapped), for the compare. */
-static uint32_t frame[16000 + 8], raw[16000];
+/* The pixels the last presents passed on, the longs as guest memory holds
+ * them, for the compare (D19); the platform converts from VGA memory itself
+ * (plat_present). */
+static uint32_t raw[16000];
 
 /* The display path's memory accesses stay inside busy (a compiler barrier on
  * each side). */
@@ -147,24 +148,21 @@ static void vram_all(void)
     rt_vram_bottom = 200;
 }
 
-/* Row r's 32-pixel blocks in [x0, x1) whose guest pixels differ from the
- * frame, copied into it, as a mask of the row's blocks (bit k: x 32k). Guest
- * memory is reversed at a long-aligned TOP + 1 (runtime.h): each long,
- * byte-swapped, is four pixels in guest order, the span's first long the
- * row's last four pixels. The comparison is with `raw`, the frame's longs
- * as guest memory held them, so only changed blocks are swapped. */
+/* Row r's 32-pixel blocks in [x0, x1) whose guest pixels differ from `raw`,
+ * copied into it, as a mask of the row's blocks (bit k: x 32k). Guest memory
+ * is reversed at a long-aligned TOP + 1 (runtime.h): the span's first long is
+ * the row's last four pixels. */
 static uint16_t changed_blocks(int r, uint16_t x0, uint16_t x1)
 {
     uint32_t o = (uint32_t)r * 320u + x0;
     const uint32_t *s = (const uint32_t *)rt_span(0xa0000 + o, (uint32_t)(x1 - x0));
-    uint32_t *d = frame + (o + x1 - x0) / 4, *h = raw + (o + x1 - x0) / 4;
+    uint32_t *h = raw + (o + x1 - x0) / 4;
     uint16_t mask = 0;
-    for (int k = x1 / 32 - 1; k >= x0 / 32; --k, s += 8, d -= 8, h -= 8) {
+    for (int k = x1 / 32 - 1; k >= x0 / 32; --k, s += 8, h -= 8) {
         for (int i = 0; i < 8; ++i) {
             if (s[i] != h[-1 - i]) {
                 for (; i < 8; ++i) {
                     h[-1 - i] = s[i];
-                    d[-1 - i] = __builtin_bswap32(s[i]);
                 }
                 mask |= (uint16_t)(1u << k);
             }
@@ -178,10 +176,6 @@ static uint16_t changed_blocks(int r, uint16_t x0, uint16_t x1)
  * blocks merged; the marks are cleared. Outside mode 13h nothing is shown. */
 static void present(void)
 {
-    if (dac_changed) {
-        dac_changed = 0;
-        plat_palette(rt_dac);
-    }
     int32_t n = 0, first = 0;
     /* The pointer masked at the last present: from VGA memory again (pointer.c). */
     for (uint16_t y = rt_pointer.masked_y0; y < rt_pointer.masked_y1; ++y) {
@@ -237,19 +231,27 @@ static void present(void)
     published = 0;
     ready = 0;
     if (marked) {
-        /* The pointer's pixels masked in the frame: shown wherever they are. */
-        rt_pointer_mask((uint8_t *)frame);
+        /* The pointer's pixels masked in VGA memory for the conversions below
+         * (the palette's included: it converts the blocks a bitmap lacks),
+         * shown wherever they are; put back before the guest runs. */
+        rt_pointer_mask();
         if (rt_pointer.masked_y1) {
             rects[n++] = (struct plat_rect){(uint16_t)(rt_pointer.masked_x0 & ~31), rt_pointer.masked_y0,
                                             (uint16_t)((rt_pointer.masked_x1 + 31) & ~31), rt_pointer.masked_y1};
         }
     }
+    if (dac_changed) {
+        dac_changed = 0;
+        plat_palette(rt_dac);
+    }
     if (n) {
         /* the blank is taken only by a frame shown: with no block changed, a
-         * later publication may still show in it */
+         * later publication may still show in it; the window as it is: pixel o
+         * at the host address of pixel 0 minus o (runtime.h) */
         rt_present_due = 0;
-        plat_present((const uint8_t *)frame, rects, n);
+        plat_present(rt_span(0xa0000, 64000) + 63999, rects, n);
     }
+    rt_pointer_unmask();
 }
 
 #ifdef WC2_REPLAY

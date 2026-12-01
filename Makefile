@@ -171,7 +171,7 @@ X86_SHARDS = forms.0/8 forms.1/8 forms.2/8 forms.3/8 forms.4/8 forms.5/8 forms.6
 SHARDS = forms.0/8 forms.1/8 forms.2/8 forms.3/8 forms.4/8 forms.5/8 forms.6/8 forms.7/8 \
 	blocks.0/2 blocks.1/2 space.0/1 boundary.0/1
 # Unit tests (docs/upstream.md lists the deferred ones); test_load_image needs ref/.
-UNIT_TESTS = test_align test_align_convergence test_amiga_input test_block_boundary \
+UNIT_TESTS = test_align test_align_convergence test_amiga_input test_block_boundary test_c2p_vga \
 	test_byteorder_entries test_carry_entries test_compact test_copy_audit test_cost_meter \
 	test_display_queue test_dosbox_retf test_fixture_inputs test_fm_allocation \
 	test_fm_cache test_fm_envelope test_fm_phase test_fm_quality test_fm_render \
@@ -196,7 +196,7 @@ test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 test-sabotage: gen-check
-	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input
+	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga
 
 t-lint:
 	$(call RUN,lint,$(PYTHON) -m translator.check lint)
@@ -229,6 +229,8 @@ t-sab-opl:
 	$(call RUN,sabotage-opl,$(PYTHON) tests/test_opl_delay.py --sabotage)
 t-sab-input:
 	$(call RUN,sabotage-input,$(PYTHON) tests/test_amiga_input.py --sabotage)
+t-sab-c2p-vga:
+	$(call RUN,sabotage-c2p-vga,$(PYTHON) tests/test_c2p_vga.py --sabotage)
 
 # Host image: the generated program and the runtime for tests/host_run.py (P5).
 AMIGA_TOOLCHAIN ?= $(HOME)/.local/opt

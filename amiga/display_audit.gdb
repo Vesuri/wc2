@@ -1,7 +1,10 @@
 # Queued-display audit. Filled in by display_audit.sh; @OUT@ is relative
-# to amiga/. Expected pixels are captured from guest RAM at plat_present,
-# never from the converted bitmap, with the presented frame and the pointer
-# state (rt_pointer) for the sprites; palette-only queues keep that snapshot.
+# to amiga/. Expected pixels are captured from guest RAM at rt_pointer_mask's
+# entry (before the pointer is masked in VGA memory for the conversion; every
+# plat_present follows one), never from the converted bitmap; the presented
+# frame is the window at plat_present (reversed: pixel o at the argument
+# minus o), with the pointer state (rt_pointer) for the sprites; palette-only
+# queues keep that snapshot.
 set pagination off
 set confirm off
 set $n = 0
@@ -16,25 +19,32 @@ commands
   detach
   quit 1
 end
+break *rt_pointer_mask
+commands
+  silent
+  if $n + 1 >= $last + 20
+    set $g = *(unsigned char **)&rt_guest - 0xa0000
+    dump binary memory @OUT@/latest.bin $g-63999 $g+1
+  end
+  continue
+end
 break *plat_present
 commands
   silent
   set $n = $n + 1
   if $n >= $last + 20
-    set $g = *(unsigned char **)&rt_guest - 0xa0000
-    dump binary memory @OUT@/latest.bin $g-63999 $g+1
     set $f = *(char **)($sp+4)
-    dump binary memory @OUT@/latest-frame.bin $f $f+64000
+    dump binary memory @OUT@/latest-frame.bin $f-63999 $f+1
     set $pt = (char *)amiga_pointer_state
     dump binary memory @OUT@/latest-pointer.bin $pt $pt+amiga_pointer_bytes
   end
   continue
 end
-break *c2p1x1_8_c5_bm
+break *c2p_vga_030
 commands
   silent
-  set $target = (struct BitMap *)$a1
-  if $target->Planes[0] == amiga_bitmap.Planes[0]
+  set $target = *(unsigned char **)($sp+8)
+  if $target >= (unsigned char *)amiga_bitmap.Planes[0] && $target < (unsigned char *)amiga_bitmap.Planes[0] + 8000
     printf "DISPLAY_AUDIT writing shown bitmap\n"
     detach
     quit 1
