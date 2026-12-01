@@ -610,7 +610,10 @@ class Lowering:
         the lowest of its operands through the segment (ES:DI, [SI] in its
         segment) and the bytes from there to the last one's end (its size times
         CX, REP, CX 0: one element, plus the distance between the two), or 0
-        with DF set: the whole window. So the base is plain only while the
+        with DF set: the whole window; one element through one operand
+        (LODS, STOS, SCAS, a MOVS or CMPS operand alone in the segment, no REP)
+        passes its own bytes, as an operand's access does, and checks the cache
+        inline whatever DF is (X-Wing b44568b). So the base is plain only while the
         segment is below D001h; every access at or above runs right after its
         guard (a label: no formation carries over it, reuse.py). Keeps every
         other register, X, and the CCR where flags enter in it. Elsewhere DS
@@ -625,6 +628,7 @@ class Lowering:
                                  ("a5", seg == "es" and i.op in ("movs", "cmps", "stos", "scas")))
                  if on]
         string = bool(index)
+        single = string and not i.rep and len(index) == 1   # its bytes at the index (X-Wing b44568b)
         xlat = i.op == "xlat" and (i.seg or "ds") == seg
         if not mems and not string and not xlat:
             return
@@ -641,7 +645,53 @@ class Lowering:
         if keep:
             self.out.append("\tmove.w (sp)+,ccr")
         hot, x_cf, self.out = self.out, self.x_cf, [f"{cold}:"]
-        self.e("move.w ccr,-(sp)")
+        reg = "a1" if seg == "es" else "a3"
+        cache = f"rt_ems_cache_{seg}"
+        if not keep:                      # X (the hot path saved a live CCR)
+            self.e("move.w ccr,-(sp)")
+        if not string or single:
+            # X-Wing b5dda4c, b44568b: the one-entry cache's hit inline (rt_entry.s
+            # EMS_GUARD, ems.c rt_ems_cache_es/ds): the same segment and the
+            # access's bytes within the cached offsets give the cached base;
+            # a miss enters EMS_GUARD past its own cache check; d6 untouched.
+            n = i.width // 8 if single else 1 if xlat else max(1, mems[0].width // 8)   # far: 4
+            self.e("move.l d7,-(sp)")
+            if single:
+                self.e("moveq #0,d7")
+                self.e(f"move.w {index[0]},d7")
+            elif xlat:
+                self.e("moveq #0,d7")
+                self.e("move.b d0,d7")
+                self.e("add.w d3,d7")
+            else:
+                self.offset_d7_zx(mems[0])
+            self.e(f"movea.w {SEGSLOT[seg]}(a6),{reg}")
+            self.e(f"cmpa.w {cache},{reg}")
+            self.e(f"bne.s {cold}m")
+            self.e(f"cmp.w {cache}+2,d7")
+            self.e(f"bcs.s {cold}m")
+            self.e(f"addq.l #{n},d7")
+            self.e(f"cmp.l {cache}+4,d7")
+            self.e(f"bhi.s {cold}s")
+            self.e(f"movea.l {cache}+8,{reg}")
+            self.e(f"bra.s {cold}d")
+            self.out.append(f"{cold}s:")
+            self.e(f"subq.l #{n},d7")
+            self.out.append(f"{cold}m:")
+            self.e("move.l d6,-(sp)")
+            self.e(f"moveq #{n},d6")
+            self.e(f"jsr {'rt_ems_es_miss' if seg == 'es' else 'rt_ems_ds_miss'}")
+            self.e("move.l (sp)+,d6")
+            self.out.append(f"{cold}d:")
+            self.e("move.l (sp)+,d7")
+            if not keep:
+                self.e("move.w (sp)+,ccr")
+            self.e(f"bra {back}")
+            self.cold += self.out
+            self.out, self.x_cf = hot, x_cf
+            self.stats["EMS guard" if seg == "es" else "EMS DS guard"] += 1
+            self.stats["EMS guard cache inline"] += 1
+            return
         self.e("movem.l d6-d7,-(sp)")
         if string:
             # d7 the lowest offset, d6 the bytes from it: one operand's size
@@ -672,18 +722,10 @@ class Lowering:
             else:
                 self.e(f"addq.l #{w},d6")
             self.out.append(f"{cold}w:")
-        elif xlat:
-            self.e("moveq #0,d7")
-            self.e("move.b d0,d7")
-            self.e("add.w d3,d7")
-            self.e("moveq #1,d6")
-        else:
-            m = mems[0]
-            self.offset_d7(m)
-            self.e(f"moveq #{max(1, m.width // 8)},d6")   # a far pointer: 4
         self.e(f"jsr {'rt_ems_es' if seg == 'es' else 'rt_ems_ds'}")
         self.e("movem.l (sp)+,d6-d7")
-        self.e("move.w (sp)+,ccr")
+        if not keep:
+            self.e("move.w (sp)+,ccr")
         self.e(f"bra {back}")
         self.cold += self.out
         self.out, self.x_cf = hot, x_cf
@@ -1495,6 +1537,22 @@ class Lowering:
             self.e(f"move.l #{hx(m.disp)},d7")
             return
         self.getreg(regs[0], "d7")
+        if len(regs) == 2:
+            self.e(f"add.w {GREG[regs[1]]},d7")
+        if m.disp:
+            self.e(f"add.w #{hx(m.disp)},d7")
+
+    def offset_d7_zx(self, m: Mem) -> None:
+        """d7 := the operand's offset, zero-extended (word arithmetic keeps the
+        upper word clear; X-Wing b5dda4c)."""
+        regs = [x for x in (m.base, m.index) if x]
+        if not regs:
+            self.e(f"move.l #{hx(m.disp & 0xFFFF)},d7")
+            return
+        self.e("moveq #0,d7")
+        self.e(f"move.w {GREG[regs[0]]},d7")
+        if regs[0] in MIRROR:
+            self.e("eori.w #$7fff,d7")
         if len(regs) == 2:
             self.e(f"add.w {GREG[regs[1]]},d7")
         if m.disp:

@@ -249,7 +249,12 @@ diffs directly); relocated words in instructions are emitted as
     per segment register (`rt_ems_cache_es/ds`: the segment, the offsets of the frame
     page the last displaced access lay in, the base; X-Wing `4c50051`) answers a
     repeat; every refresh empties it, and an interrupt's handler puts it back with
-    the frame pages (`rt_ems_irq_leave`), or leaves it empty after a changed mapping;
+    the frame pages (`rt_ems_irq_leave`), or leaves it empty after a changed mapping.
+    The out-of-line path checks it inline for an operand's access and for one string
+    element through one operand (LODS, STOS, SCAS, a MOVS or CMPS operand alone in
+    its segment, no REP: its own bytes, whatever DF is) and calls `rt_ems_es_miss` /
+    `rt_ems_ds_miss` only on a miss; any other string calls `rt_ems_es` / `rt_ems_ds`,
+    which check it themselves (X-Wing `b5dda4c`, `b44568b`);
   - a string instruction passes the lowest of its operands through the segment and
     the bytes to the last one's end (size times CX, plus the SI-DI distance; 0 with DF
     set: the whole window), and lods/xlat with ES: are guarded; an access across frame

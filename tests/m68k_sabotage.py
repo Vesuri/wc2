@@ -659,6 +659,9 @@ SABOTAGE = [
      "\tjsr rt_ems_ds\n\tmoveq #0,d7\n\tmove.w G_DS(a6),d7\n\tlsl.l #4,d7\n"
      "\tlea -$7fff(a6),a3\n\tsuba.l d7,a3"), "boundary"),
     ("EMS string guard ignores CX", ems_string_one, "boundary"),
+    ("EMS inline cache hit ignores the segment", sub(r"^\tbne\.s (\w+_[ed]x\d+m)$", "\tnop"), "boundary"),
+    ("EMS inline cache hit ignores the first offset", sub(r"^\tbcs\.s (\w+_[ed]x\d+m)$", "\tnop"), "boundary"),
+    ("EMS inline cache hit ignores the end", sub(r"^\tbhi\.s (\w+_[ed]x\d+s)$", "\tnop"), "boundary"),
     ("EMS restore copies in as any DS load", sub(r"^\tjsr rt_ems_restore$", "\tjsr rt_ems_seg"), "boundary"),
     ("TOP off by one", top_off_by_one, "boundary"),
     ("word at its byte address", word_at_byte_address, "boundary"),
