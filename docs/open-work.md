@@ -24,9 +24,14 @@ Items are in work order; numbers are identifiers and are not reused.
     holds two copies besides guest VGA memory (`video.c` `present`): `raw`, the
     compare's history in guest order (D19, W3), and `frame`, the changed blocks
     byte-swapped into forward order with the pointer masked in, which the c2p reads.
-    Candidate: a c2p that reads guest order (reversed memory, the long order and the
-    pixels within a long flipped in its merge network) from `raw`, dropping `frame` and
-    the byte swap, with the pointer's pixels handled elsewhere. Also measure whether
+    Candidate: X-Wing's `c2p_vga_030.s` (Kalms' `c2p1x1_8_c5_030_2` reading the reversed
+    VGA window, the byte order flipped in its merge network; uncommitted in X-Wing on
+    2026-12-01: take it from its commit with its `test_c2p_vga.py` and plants). It fits
+    `Wc2::finishDisplayUpdate`'s runs and the synchronous conversion in `plat_present`,
+    and drops `frame` and the byte swap; `raw` stays (D19's history). WC2's own parts:
+    `rt_pointer_mask` masks the guest's pointer out of `frame` for the sprite, so the
+    pointer's blocks convert from a small scratch copy in the window's layout; the host
+    check (`host_run.py` `plat_present`) reads the window's order. Also measure whether
     flight draws into a guest RAM buffer that is then copied into A000h (TM.DRV writes
     all 251 A000h pages and reads them 22 M times, `external-surface.md`; REP MOVSW is
     3.34% of the fight profile, its sites not yet traced to A000h). If it does, that copy
