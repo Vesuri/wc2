@@ -6,12 +6,6 @@ Items are in work order; numbers are identifiers and are not reused.
 
 ## P7: performance (port-plan P7, the CD32 WC1 as the inspiration)
 
-36. Checkpoint (P7.9): frames on the 68030 model against the bar; the native
-    candidates re-ranked. Item 35's steps are in speed-plan P7.8 (G1, O1, S1, S2, H1,
-    R1; A1 not taken); its ranked forms not taken (S2's fight capture, MEASURED): the
-    compare loop at `cmp r16, m16[disp]` 3.19% with `jg` 2.04% (about 700 K executions
-    each; for item 37), `push r16` 2.28%, `pop r16` 1.64%, `rcl r16, imm` 2.23%.
-    Acceptance: the figures in speed-plan §1.
 39. The present's chunky copies (P7.7 follow-up, owner question 2026-12-01). The runtime
     holds two copies besides guest VGA memory (`video.c` `present`): `raw`, the
     compare's history in guest order (D19, W3), and `frame`, the changed blocks
@@ -23,7 +17,9 @@ Items are in work order; numbers are identifiers and are not reused.
     and drops `frame` and the byte swap; `raw` stays (D19's history). WC2's own parts:
     `rt_pointer_mask` masks the guest's pointer out of `frame` for the sprite, so the
     pointer's blocks convert from a small scratch copy in the window's layout; the host
-    check (`host_run.py` `plat_present`) reads the window's order. Also measure whether
+    check (`host_run.py` `plat_present`) reads the window's order. The VGA marks that
+    bound the compare (`vram_span`, `rt_vram_mark`: 6–9.5% of the fight at the P7.9
+    checkpoint, MEASURED, the largest runtime cost) are the chain's other price. Also measure whether
     flight draws into a guest RAM buffer that is then copied into A000h (TM.DRV writes
     all 251 A000h pages and reads them 22 M times, `external-surface.md`; REP MOVSW is
     3.34% of the fight profile, its sites not yet traced to A000h). If it does, that copy

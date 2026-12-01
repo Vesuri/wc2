@@ -39,7 +39,30 @@ WC2's own (P7.3, 2026-11-25, MEASURED unless marked); SWOTL's §1 history is at 
   fps runs the world 1.5× fast. The nav range readout uses the 3D maths module's
   approximate magnitude (`0E9B:040D`, WC1 `R:077E:0461`). With Nav 1 31° off the nose it
   fell 23.33 km a frame, so it calibrates only when flying straight at the point.
-- **Where it stands** (50 MHz 68030 model, the frames fixtures, 60 visits of the flight
+- **Checkpoint** (P7.9, 2026-12-01, MEASURED: `tools/ab_runs.py flight`, 3 interleaved
+  profiled runs an arm of each scene, HEAD `20179c2` against S2 `9d9255c`; 60 visits of
+  `R_0813C` from the mark, a 100-field profile each). A run falls in one of two modes:
+  every second visit draws nothing (visits 40–100 ms, drawn frames 140 ms apart, the
+  undrawn visits short enough that the limiter `WC2.EXE+10636` waits, 4–8% of the
+  profile), or every visit draws (100 ms apart, no limiter wait). What picks the mode is
+  not known.
+
+  | Scene | Arm | Visit medians | Drawn-frame medians | Runs drawing every visit |
+  |---|---|---|---|---|
+  | quiet flight | S2 | 60, 80, 80 ms | 140, 140, 140 ms | 0 of 3 |
+  | quiet flight | HEAD | 80, 80, 100 ms | 140, 140, 100 ms | 1 of 3 |
+  | the Nav 1 fight | S2 | 80, 60, 80 ms | 140, 140, 140 ms | 0 of 3 |
+  | the Nav 1 fight | HEAD | 100, 80, 60 ms | 100, 140, 140 ms | 1 of 3 |
+
+  Against the bar (a drawn frame every 100 ms): met in the runs that draw every visit,
+  1.4× in the others. The ranges overlap: no frame claim for H1 and R1 against S2.
+  HEAD's profile (fight, the 3 runs): generated code 64–68%, runtime and platform
+  29–30% (was 29–32% and about two thirds at P7.3); the largest runtime costs are
+  the VGA marks (`vram_span` 3.9–5.9%, `rt_vram_mark` 2.3–3.6%), `present` 4.2–7.3%,
+  `fm_field` 1.9%, the DS guard (`rt_ems_ds` and `rt_ems_ds_miss` 1.0–2.9%, 4.9% at S2).
+  Meter at HEAD: m4 363.60 M (−14.4% from P7.3's 424.9 M), m5f 382.39 M (−14.3% from
+  446.0 M). The native candidates re-ranked: §9.
+- **Where it stood at P7.3** (50 MHz 68030 model, the frames fixtures, 60 visits of the flight
   frame label `R_0813C`, P7.2's two runs and P7.3's third, each with a 100-field profile):
 
   | Scene | A visit to `R_0813C` | Between frames that drew | Objects a drawn frame |
@@ -50,7 +73,7 @@ WC2's own (P7.3, 2026-11-25, MEASURED unless marked); SWOTL's §1 history is at 
   Every other visit draws no object on the model, every visit in the reference: the
   picture rate is the drawn frames' (3.3–3.6 a second against 15). That the game drops a
   late frame's drawing is INFERRED.
-- **Meter** (the host lockstep windows, model cycles; perf-method "Baseline"): m4 424.9 M
+- **Meter at P7.3** (the host lockstep windows, model cycles; perf-method "Baseline"): m4 424.9 M
   over 49 frames (7.14 M a frame without poll tests), m5f 446.0 M (7.68 M).
 
 Where a visit's time goes (the profiles' cycle shares over the window's visits: fight 12
@@ -478,7 +501,26 @@ items left.
 
 ## 9. Gap
 
-WC2's own (P7.3, 2026-11-25, MEASURED); SWOTL's §9 is at its `658fc60`. Against the
+At the P7.9 checkpoint (2026-12-01, MEASURED, §1): a drawn frame every 100 ms in the runs
+that draw every visit, every 140 ms in the others (1.4×). Generated code is now about two
+thirds of the profile, so the native candidates lead. Their self shares at HEAD
+(`20179c2`; the means of 3 runs a scene, each run's 100-field profile; calls a run):
+
+| Routine | Fight | Quiet | Calls a run (fight) | PC WC1 (§9 at P7.3) |
+|---|---:|---:|---:|---|
+| the 3D maths module R:0E9B (`+0E9B4`, `+0EA42`, `+0ECEE`, `+0EBF8`, `+0EDBD`, `+0ED8E`) | 18.2% | 19.8% | 2,400–3,700 (`+0E9B4`) | R:077E, identical bytes or same code |
+| `TM.DRV+00E93` (sprite blit) | 7.5% | 6.1% | 350–500 | no shared entry |
+| `SUPERTM.DRV+07460` (span-list copy) and `+074D2` | 7.0% | 5.3% | 11–21 | PC WC1's `SUPERTM.DRV`, identical |
+| `SUPERTM.DRV+01A5B` | — | 3.8% | 2,200–3,700 (quiet) | identical |
+| `TM.DRV+02C07` | 3.4% | 2.1% | 270–750 | no shared entry |
+| `WC2.EXE+0C5F2`, `+0364A`, `+0C35F` | 2.9% | 3.5% | 1,300–2,500 | O:110B+0924 same code; none; O:110B+0568 0.923 |
+| `STRAX.DRV+0129B` (FM) | 1.0% | 1.1% | 520–540 | 1 of 3 entries shared |
+
+The limiter's wait (`WC2.EXE+10636`, 3.5% fight, 5.3% quiet) is idle time, not a
+candidate. Of the runtime: the VGA marks (`vram_span`, `rt_vram_mark`) 6–9.5% of the
+fight are the largest, then `present` 4–7%.
+
+WC2's own at P7.3 (2026-11-25, MEASURED); SWOTL's §9 is at its `658fc60`. Against the
 bar's 100 ms a drawn frame (D16) the model draws one every 280 ms (quiet) and 300 ms
 (fight): 2.8× and 3.0×. A visit costs 154–167 ms of work and every second one draws,
 so the gap to 100 ms a visit is 1.5–1.7× (§1). The PC's default 66.7 ms would be 4.2× and
