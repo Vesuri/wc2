@@ -196,7 +196,7 @@ test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 test-sabotage: gen-check
-	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl
+	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input
 
 t-lint:
 	$(call RUN,lint,$(PYTHON) -m translator.check lint)
@@ -227,6 +227,8 @@ t-sab-irq:
 	$(call RUN,sabotage-irq,$(PYTHON) tests/test_irq_footprint.py --sabotage)
 t-sab-opl:
 	$(call RUN,sabotage-opl,$(PYTHON) tests/test_opl_delay.py --sabotage)
+t-sab-input:
+	$(call RUN,sabotage-input,$(PYTHON) tests/test_amiga_input.py --sabotage)
 
 # Host image: the generated program and the runtime for tests/host_run.py (P5).
 AMIGA_TOOLCHAIN ?= $(HOME)/.local/opt
