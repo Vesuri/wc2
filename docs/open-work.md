@@ -20,6 +20,20 @@ Items are in work order; numbers are identifiers and are not reused.
     production image.
 36. Checkpoint (P7.9): frames on the 68030 model against the bar; the native
     candidates re-ranked. Acceptance: the figures in speed-plan §1.
+39. The present's chunky copies (P7.7 follow-up, owner question 2026-12-01). The runtime
+    holds two copies besides guest VGA memory (`video.c` `present`): `raw`, the
+    compare's history in guest order (D19, W3), and `frame`, the changed blocks
+    byte-swapped into forward order with the pointer masked in, which the c2p reads.
+    Candidate: a c2p that reads guest order (reversed memory, the long order and the
+    pixels within a long flipped in its merge network) from `raw`, dropping `frame` and
+    the byte swap, with the pointer's pixels handled elsewhere. Also measure whether
+    flight draws into a guest RAM buffer that is then copied into A000h (TM.DRV writes
+    all 251 A000h pages and reads them 22 M times, `external-surface.md`; REP MOVSW is
+    3.34% of the fight profile, its sites not yet traced to A000h). If it does, that copy
+    is game logic: removing it is item 37's (owner authorization) or an owner decision.
+    Acceptance: the copy chain stated as MEASURED; a step only with the fight fixture
+    A/B, `amiga/display_audit.sh`, `tests/test_display_queue.py` and the host
+    present checks green.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.
