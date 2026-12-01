@@ -551,6 +551,7 @@ def boundary(h: Harness) -> None:
     bp_data_cases(h)
     string_compare_cases(h)
     string_copy_cases(h)
+    string_short_cases(h)
     carry_setup_cases(h)
     far_call_push_cases(h)
     seg_repeat_cases(h)
@@ -681,6 +682,21 @@ def string_copy_cases(h):
             h.case(b"\xf3\xa5", "b:copy-movsw-edge",
                    overrides={"regs": {"cx": cx, "si": off, "di": 0x100,
                                        "ds": 0x6000, "es": 0x5000}, "flags": {"DF": 0}})
+
+
+def string_short_cases(h):
+    """REP MOVSB and REP STOSB at counts on both sides of lower.REP_SHORT (the
+    element body at 1-3, the fast path above), SI and DI at every offset mod 4."""
+    for cx in range(1, 7):
+        for k in range(4):
+            si, di = 0x100 + k, 0x300 + (k + cx) % 4
+            h.case(b"\xf3\xa4", "b:short-movsb",
+                   overrides={"regs": {"cx": cx, "si": si, "di": di, "ds": 0x5000, "es": 0x6000},
+                              "flags": {"DF": 0},
+                              "mem": [(0x50000 + si, bytes(h.rng.randrange(256) for _ in range(cx)))]})
+            h.case(b"\xf3\xaa", "b:short-stosb",
+                   overrides={"regs": {"cx": cx, "di": di, "es": 0x6000, "ax": h.rng.randrange(0x10000)},
+                              "flags": {"DF": 0}})
 
 
 def bp_data_cases(h):

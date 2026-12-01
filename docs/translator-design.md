@@ -133,8 +133,11 @@ diffs directly); relocated words in instructions are emitted as
   recomputed. REP STOSW and REPE CMPSW move or compare two words per
   `move.l`/`cmp.l` (speed-plan R12: an odd element alone, a mismatching
   long's guest-first word first), eight longs per pass (R24: STOSW stores
-  a first word to long-align; R26). Checked by the boundary corpus (guard and
-  stop edges, overlap) and sabotage plants.
+  a first word to long-align; R26). REP MOVS and REP STOS with CX at most
+  `REP_SHORT` (3) run the element body instead: below the fast path's fixed
+  cost (break-even about 3.6 elements for REP MOVSW, DERIVED from the emitted
+  code; X-Wing `b44568b`). Checked by the boundary corpus (guard and stop
+  edges, overlap, short counts) and sabotage plants.
 - Calls (D1): the guest stack stays byte-exact; a guest call is `jsr` and
   returns with `rts`. Near returns carry IP in d7.w; RETF and IRET carry
   CS:IP in d7.l (R33). RETF pops one long after a word SP step guarded by

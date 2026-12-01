@@ -1879,7 +1879,8 @@ class Lowering:
     def string_fast(self, src: str | None, slow: str, end: str) -> None:
         """REP with DF = 0 and CX != 0 (D11): taken when no SI/DI range reaches
         10000h (offset + size * CX < 10000h: no access wraps and SI/DI end
-        without wrapping), else `slow` (the element body).
+        without wrapping) and, for MOVS and STOS, CX is above REP_SHORT, else
+        `slow` (the element body).
         SI/DI are host pointers in the loop (base + 8000h - offset: just above
         the element, which forward order meets descending) and offsets again
         after it; the loop goes element by element in the x86 order
@@ -1890,6 +1891,14 @@ class Lowering:
         op, w = i.op, i.width
         sz, n = SZ[w], w // 8
         uses_si = op in ("movs", "cmps")
+        if op in ("movs", "stos"):
+            # A short count runs the element body: below the fast path's fixed cost
+            # (REP MOVSW about 34 instructions and 2 per element against the body's
+            # 11: break-even 3.6 elements, DERIVED from the emitted code; X-Wing
+            # b44568b: 3.6 to 5 over MOVSW, STOSW, STOSB).
+            self.e(f"cmp.w #{REP_SHORT},d1")
+            self.e(f"bls {slow}")
+            self.stats["string short count"] += 1
         self.e("moveq #0,d7")
         self.e("move.w d1,d7")
         if n == 2:
@@ -2541,6 +2550,7 @@ def reads(i: Insn, program: bool = False) -> set:
 
 
 STRING_OPS = ("movs", "cmps", "stos", "lods", "scas")
+REP_SHORT = 3   # lower.string_fast: REP MOVS/STOS counts up to this run the element body
 DEST_WRITERS = ("mov", "add", "adc", "sub", "sbb", "and", "or", "xor", "inc", "dec", "neg", "not",
                 "rol", "ror", "rcl", "rcr", "shl", "shr", "sar", "pop")
 
