@@ -24,8 +24,9 @@ do not authorize a native routine (port-plan P7.11, [native-compute.md](native-c
   1.01 M (DERIVED); a frame that draws is two visits.
 - CD32 costs: the Wing Commander project's `docs/internals.md`, "Phase 11b rendering costs:
   D1". That is the 50 MHz 68030 model with MMU and `CACHE DCACHE`, running its C3
-  diagnostic release build (the owner's patches), over one steady Nav 1 window of 639
-  pictures. Figures are mean / p95 ms of inclusive elapsed time per picture.
+  diagnostic release build (the owner's timing, prediction and conversion patches), over one
+  steady Nav 1 window of 639 pictures. That build patches none of the drawing routines named
+  here, so D1 times the original CD32 code ("The owner's slave", below). Figures are mean / p95 ms of inclusive elapsed time per picture.
   The 14 MHz 68020 figures are from its "Representative flight costs": the original slave,
   with PC buckets by address range.
 - Tools: `tools/wc1_counterparts.py` matches functions; `tools/wc1_span.py` (new) compares
@@ -202,7 +203,7 @@ Every entry-table word of both drivers. Basis:
   interface; that is not a code match, and equal pixels are not established for any row.
   INFERRED is a role likeness. "None found" means that no called routine in `E:2cbd8`–`32600`
   does it, by reading (INFERRED; game code was not searched).
-  Costs: D1, 68030, steady flight, mean / p95 ms a picture.
+  Costs: D1, 68030, steady flight, mean / p95 ms a picture, of the original CD32 routine.
 
 | Entry | WC2 | What it does (DERIVED by reading) | Sites | PC WC1 | CD32 | CD32 cost |
 |---|---|---|---|---|---|---|
@@ -240,6 +241,30 @@ same code with `cs:` data moved (T1, T7), and 4 are WC1 routines that WC2 replac
 T17, T22, T25); all MEASURED. CD32: 8 DERIVED (T1, T11, T12, T13, T15, T18, T19, S3), 7 INFERRED
 (T3, T6, T7, T20, T21, S1, S4), 9 none (T2, T4, T5, T8, T9, T10, T14, S2, S5), 4 not applicable.
 No reference trace ran T2, T19, T20 and T21, and T16–T18, T22 and T25 have no call site.
+
+### The owner's slave
+
+What the Wing Commander project's slave does to each CD32 routine above, from its sources
+(`src/`, the hook lists in `tools/variants/` and `tools/ocs_memory_build.py`) and its
+`docs/internals.md` (DERIVED by reading; costs MEASURED there). The D1 profile predates
+every patch below (that project's git history; view clear and composition came with its D3
+gate, the rotation and glyph fixes after it). D3's same-size native-path control measures
+the native clear at 0.514 / 0.514, as D1, and the native composition at 3.843 / 3.855
+(D1: 3.800 / 3.854), on the 030 model. Costs are mean / p95 ms a picture, inclusive, on that project's models (030: MMU, `CACHE DCACHE`;
+040: cycle-exact, `NoMMU`), not hardware. "Enhanced" is the buffered enhanced English
+installer. OCS addresses are `O:`. The rows not listed (T3, T6, T11, T13, T15, T18–T21,
+S3) keep the original routine: no patch or hook in the slave touches them or their callees.
+The rows with no CD32 counterpart have nothing to patch.
+S3's callees `E:2dc9c` and `E:2e08e` are shared with the rotated renderer, but its hooks
+sit at the renderer's own call sites.
+
+| Entry | CD32 routine | Slave | Cost of the patched code |
+|---|---|---|---|
+| T1 | `E:2fd6a` glyph | patched, both release builds, every mode (UR10, `src/release.s` fix list): the glyph-row dispatch's `$0D` case `E:2ff7e` now draws x1 and branches (`E:2ff82`, `bra.s E:2ff5e`) to the `$09` case, so x3 is drawn; originally it repeated `$0C`. OCS: `O:30804` (guarded `WORDS`). Correctness only | none measured; D1's 0 / 0 is the original |
+| T7 | `E:2efe8` plain image | kept. Callers changed: `src/cinematic_background.s` wraps the X argument at four call sites (`E:1de20`, `1de3c`, `1df50`, `1df6c`; OCS `O:1d0f2`…, renderer `O:2f9a6`); `effect_order` (enhanced, at the call `E:294f0` to the object dispatch `E:2ca3e`) reorders equal-depth intro ties in the draw list. A diagnostic RTS at `E:2efe8` (`src/drawing_ceiling.s`, VERIFY fixtures only) | the RTS arm: zero whole-intro gain, 3,351 publications in 152.66 s both ways (030 MMU, original limiter active); not a zero drawing cost |
+| T12 | `E:31cd6` clear | replaced at one call site, enhanced (`src/view_regions.s` `view_clear`, call `E:0306`): zero colour, 320-wide row-table surface, rows within 0..199: 32-byte row stores; everything else and all other callers go to `E:31cd6`. A blanket RTS at `E:31cd6` (diagnostic) is invalid: title loading failed, `E:2cd00` clearing past its buffer from bounds the skipped clear left | 030 steady 0.510 / 0.510 (native 0.514); 040 held turn 0.172 / 0.165 (native 0.734 / 0.713) |
+| S1 | `E:2ec98` scaled, `E:2d746` rotated | `E:2ec98` kept. `E:2d746` patched, enhanced, CD32 English and German (`src/rotation.s`, 13 hooks `E:2d7d6`–`2e7c4`): tables, shears and Bresenham start at the phase that centres them on the hotspot; the clip test's box widened by 2 px (`E:2d7fe`, around `E:30722`); the visible-source rectangle (`E:2d85c` around `E:2e130`) gets a margin of 4; the clipped path takes its phases from the unclipped geometry. OCS: the same 13 sites on `O:2d0de`. The title logo (`src/timing_intro.s`) passes fractional scale and angle to both, native code unchanged | CD32 not measured ("which has not been measured"); OCS `a1200-fast` call profile, TrainSim details: the hooks' multiply and centring about 0.2% of the time together |
+| S4 | `E:2cf0a` composition | replaced at its call site, enhanced, cached 020/030 selection only (`view_compose`, call `E:0c4c`): the same 14-byte span records from `E:2cc36`, byte heads and tails kept, longwords batched by `movem`; 040/060 and uncached keep `E:2cf0a`. `E:2cc36` kept; its two calls (`E:1784c`, `E:1bd2e`) are wrapped by `mouse_scan` (`src/mouse.s`), both release builds, which copies the aperture's key pixels into the pointer mask first | 030 steady 3.425 / 3.438 (native 3.843 / 3.855, −0.418); 040 held turn: native retained (2.937 / 3.259) |
 
 ## Geometry and vector helpers (`R:0BD7`)
 
@@ -290,6 +315,8 @@ stand:
   equal pixels are established for none. "None found" (T2, T4, T5, T8–T10, T14, S2, S5)
   covers the drawing library only; WC1's game code may do these inline. The PC WC1 roles of
   T16, T17 and T22 are INFERRED from their set-up code, and what S2's pass is for is not known.
+- The slave's patched rotated renderer and glyph rows have no CD32 cost; its view clear and
+  composition were priced only on the 030 steady and 040 held-turn windows.
 - `+0DE57` ↔ `E:2a086`: the per-slot fields were not mapped.
 - The CD32's costs for the scaled and rotated images and the glyphs exist only on the
   68040 model in a held turn. The 68030 steady window did not run them.
