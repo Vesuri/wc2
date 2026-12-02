@@ -517,6 +517,17 @@ thirds of the profile, so the native candidates lead. Their self shares at HEAD
 | `WC2.EXE+0C5F2`, `+0364A`, `+0C35F` | 2.9% | 3.5% | 1,300–2,500 | O:110B+0924 same code; none; O:110B+0568 0.923 |
 | `STRAX.DRV+0129B` (FM) | 1.0% | 1.1% | 520–540 | 1 of 3 entries shared |
 
+The view's copies (MEASURED 2026-12-02, `tools/host_census.py m5f --vram --strops --segs`,
+50 frames of the fight window): flight draws the view into a guest RAM buffer at segment
+9458h (`SUPERTM.DRV`'s REP string site `+015DC`, between entries 2 and 1, stores with ES
+9458h in each of its 8 most frequent DS values, 2,164 of its 3,293 runs; the rest not
+listed), and entry 4's REP MOVSW `+074BE` copies its spans to A000h (DS 9458h, ES A000h in
+all 20,150 runs: 88% of the bytes written to A000h, 27.8 KB a frame); `TM.DRV` writes the
+rest straight to A000h (`+00EA5` 7.6%, `+02CA4` 1.2%, `+01984` 0.9%). The present then
+compares A000h with `raw` and the c2p reads A000h itself (P7.7 C2): the runtime adds no
+copy. Entry 4's copy is the game's (PC WC1's code, identical): removing it is a native
+routine's (open-work 37) or an owner decision.
+
 The limiter's wait (`WC2.EXE+10636`, 3.5% fight, 5.3% quiet) is idle time, not a
 candidate. Of the runtime: the VGA marks (`vram_span`, `rt_vram_mark`) 6–9.5% of the
 fight are the largest, then `present` 4–7%.

@@ -4,7 +4,7 @@ counts, never timing): the meter's run and window (tools/cost_meter.py windowed(
 the milestone's lockstep check from boot); any lockstep problem refuses the result.
 
   host_census.py MILESTONE [--labels L ...] [--strops] [--vram] [--frame LABEL]
-                [--whole]
+                [--segs L ...] [--whole]
 
 --labels  executions of each generated label
 --strops  elements processed by each `rep`/`repe`/`repne` string instruction
@@ -12,6 +12,8 @@ the milestone's lockstep check from boot); any lockstep problem refuses the resu
           per frame; top counts
 --vram    bytes written to A0000h-AFFFFh by guest instruction label, and
           rows (320 bytes) written per frame
+--segs    the guest's DS and ES at each label (a string instruction's source and
+          destination segments), executions per pair
 --whole   count from the program entry instead of the window
 --frame   label that runs once per frame (default R_0813C, the flight frame label)
 """
@@ -25,7 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from host_run import REPO, TOP, U  # noqa: E402
+from host_run import REPO, STATE, TOP, U  # noqa: E402
 import cost_meter  # noqa: E402
 
 LABEL = re.compile(r"^[A-Z]+_[0-9A-F]{5}$")
@@ -55,6 +57,7 @@ def main():
     ap.add_argument("--labels", nargs="*", default=[])
     ap.add_argument("--strops", action="store_true")
     ap.add_argument("--vram", action="store_true")
+    ap.add_argument("--segs", nargs="*", default=[])
     ap.add_argument("--frame", default="R_0813C")
     ap.add_argument("--whole", action="store_true")
     ap.add_argument("--timeout", type=int, default=7200)
@@ -65,6 +68,7 @@ def main():
     counts = Counter()
     cx, execs, elems, hist = {}, Counter(), Counter(), {}
     writers = Counter()
+    segs = {lab: Counter() for lab in args.segs}
     hooks = []              # keep the ctypes callbacks alive
 
     def attach(h):
@@ -84,6 +88,13 @@ def main():
                 if state["open"]:
                     counts[lab] += 1
             code(h.syms[lab], hit)
+
+        for lab in args.segs:
+            def seg(e, addr, size, user, lab=lab):
+                if state["open"]:
+                    st = h.mem(STATE, 6)    # G_DS +1, G_ES +5 (check_capture)
+                    segs[lab][(int.from_bytes(st[0:2], "big"), int.from_bytes(st[4:6], "big"))] += 1
+            code(h.syms[lab], seg)
 
         if args.strops:
             for op, nxt in string_ops(REPO / "build/gen").items():
@@ -128,6 +139,8 @@ def main():
     print(f"{args.milestone}: stopped at {h.stopped_at} ({seconds} s); {state['frames']} frames ({args.frame})")
     for lab in args.labels:
         print(f"{lab} {counts[lab]} ({counts[lab] / f:.1f} per frame)")
+    for lab in args.segs:
+        print(f"{lab} DS, ES: " + ", ".join(f"{d:04X}h, {x:04X}h {n}" for (d, x), n in segs[lab].most_common(8)))
     for op in sorted(execs, key=lambda o: -elems[o]):
         print(f"{op}: {execs[op]} runs ({execs[op] / f:.0f}/frame), {elems[op]} elements "
               f"({elems[op] / f:.0f}/frame, {elems[op] / execs[op]:.1f}/run); "

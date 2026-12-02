@@ -147,8 +147,9 @@ per visit (fight); the CD32 cost is per picture (68030, steady flight).
   tables, using `rep movsw` at `+074BE` (88% of flight's VRAM bytes, P7.3). It is called
   once per drawn frame, from `WC2.EXE+040E8` in the frame code. That is the CD32's cockpit
   and view composition `E:2cf0a`, which copies the view's spans through the cockpit
-  aperture map built by `E:2cc36` (INFERRED: WC2's span list was not traced to the
-  cockpit). WC2's entry 4 costs 6.69 ms own and 9.94 ms inclusive per drawn frame. The
+  aperture map built by `E:2cc36`. Its source is the view buffer at 9458h, which `+015DC`
+  draws into, and its destination A000h (MEASURED, speed-plan §9 "The view's copies"); that
+  the span list is the cockpit's aperture is INFERRED (not traced). WC2's entry 4 costs 6.69 ms own and 9.94 ms inclusive per drawn frame. The
   CD32 composition costs 3.800 ms per picture (steady 68030), and 2.9 ms on the 68040
   model.
 - PC WC1's `SUPERTM.DRV` holds WC2's two entries byte-identically (SHA-256,
