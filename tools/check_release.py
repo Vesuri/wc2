@@ -5,8 +5,7 @@ From Secret Weapons of the Luftwaffe's tools/check_release.py (docs/upstream.md)
     python3 tools/check_release.py dist [--exe amiga/out/Wc2-release.exe]
     python3 tools/check_release.py --notes   # the newest ReadMe entry, for GitHub
 
-Both archives (package_release.archive_names): the full one with the Wc2 executable,
-the whdload.de one without it; dist/Wc2 must equal the executable. Every member is
+The archive (package_release.archive_names), with the Wc2 executable. Every member is
 decoded independently with Lhasa (`lha pq`) and must equal its build output. No member
 may equal an original (package_release.ORIGINAL_HASHES) or hold any 64-byte block of the
 original installed files (ref/WING2, local: WC2.EXE, the drivers and every GAMEDAT file),
@@ -146,11 +145,10 @@ def main():
     full = members(args.exe)
     version = (ROOT / 'VERSION').read_text().strip()
     assert b'$VER: Wc2 ' + version.encode() + b' (' + DATE.encode() + b')' in full['Wc2'], 'version: Wc2'
-    assert (args.dist / 'Wc2').read_bytes() == full['Wc2'], 'dist/Wc2 differs from the release executable'
     blocks = original_blocks()
     for name, omitted in archive_names(version):
         check_archive(args.dist / name, {k: v for k, v in full.items() if k not in omitted}, blocks)
-    print('PASS: dist/Wc2 is the release executable')
+    print(f'PASS: {", ".join(n for n, _ in archive_names(version))}')
 
 
 if __name__ == '__main__':

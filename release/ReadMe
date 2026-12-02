@@ -96,14 +96,6 @@
  unpacks the files as the original installer does. The installed game takes
  17 MB; the install needs 32 MB free while it runs, 42 MB from PC floppies.
 
- The game executable "Wc2" is not part of the install archive on the
- WHDLoad WWW-Page. Download it from the matching release at
-
- https://github.com/Vesuri/wc2/releases
-
- and the installer will ask for it. The full release archive there already
- includes it.
-
  To update, select the same parent drawer and choose Keep. Use existing (the
  default) keeps the installed game files; Replace installs them again from the
  disks. Saved games are kept either way.

@@ -11,8 +11,8 @@ the last mode's installed WC2 drawer to DIR.
 Modes: fresh (images), files (the disks' files in one drawer), floppies (the PC0: loop:
 each "insert disk" request is answered by assigning PC0: to that disk's files, as
 Workbench 2.04 has no CrossDOS), keep (Use existing), replace (Replace over a damaged
-install), remove, bad-disks (a corrupted image), no-exe (no Wc2 beside the script, as
-the whdload.de archive: asked for), wrong-exe (a 0.0 Wc2 beside it: getversion refuses
+install), remove, bad-disks (a corrupted image), no-exe (no Wc2 beside the script:
+asked for), wrong-exe (a 0.0 Wc2 beside it: getversion refuses
 it, asked for). WC2InstallData runs on the emulated 68030; installed game files must
 equal the original installer's tree without the DOS programs; saved games must survive
 Keep and Replace, and a refused source must leave the install as it was.

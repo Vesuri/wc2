@@ -433,9 +433,10 @@ test-install-data: install-data
 
 # Release (docs/release.md): committed sources only, never a diagnostic build. A clean
 # release image, slave and helper, the allowlisted package and its independent check:
-# $(RELEASE_DIR)/WC2-<version>.lha, WC2-<version>-whdload.lha (no Wc2) and Wc2.
+# $(RELEASE_DIR)/WC2-<version>.lha.
 # The tag (lightweight, the version, pushed) is the owner's; github-release publishes the
 # tagged HEAD as a normal release marked latest, as X-Wing's 0.1 and the WHDLoad project's.
+# GitHub gets the archive and its .sha256 (owner, 2026-12-02: no loose Wc2).
 RELEASE_DIR ?= dist
 RELEASE_VERSION = $$(cat VERSION)
 RELEASE_DATE = $$(sed -n "s/^DATE = '\(.*\)'/\1/p" tools/check_release.py)
@@ -459,7 +460,7 @@ github-release: release-check
 	$(PYTHON) tools/check_release.py --notes > build/release-notes.md
 	v=$(RELEASE_VERSION) && cd $(RELEASE_DIR) && shasum -a 256 WC2-$$v.lha > WC2-$$v.lha.sha256
 	gh release create $(RELEASE_VERSION) $(RELEASE_DIR)/WC2-$(RELEASE_VERSION).lha \
-		$(RELEASE_DIR)/WC2-$(RELEASE_VERSION).lha.sha256 $(RELEASE_DIR)/Wc2 \
+		$(RELEASE_DIR)/WC2-$(RELEASE_VERSION).lha.sha256 \
 		--title "Wing Commander II $(RELEASE_VERSION) ($(RELEASE_DATE))" --latest \
 		--notes-file build/release-notes.md --verify-tag
 

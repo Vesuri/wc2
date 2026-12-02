@@ -29,13 +29,13 @@
    (if (and (exists "WHDCOMMON:kick40068.A4000") (exists "WHDCOMMON:kick40068.A4000.RTB")) (set #kick-ready 1))))
 (if (= #kick-ready 0)
   (message "WHDLoad needs a Kickstart 3.1 image and matching .RTB file in Devs:Kickstarts or WHDCOMMON: before playing. See ReadMe for supported image names." (all)))
-;The game executable: beside the script (the full archive) or asked for (the
-;whdload.de archive does not include it); getversion (its $VER:, version * 65536
+;The game executable: beside the script (the release archive) or asked for (a
+;drawer without it); getversion (its $VER:, version * 65536
 ;+ revision) must be exactly this release's.
 (set #exe (tackon #source "Wc2"))
 (set #exe-prompt
   (cat ("Select the Wing Commander II %ld.%ld executable \"Wc2\".\n\n" #exe-version #exe-revision)
-    "It is not included in this install archive. Download it from the matching release at\n" #exe-url))
+    "It is not beside this Install script. It is in the WC2 Install drawer of the matching release archive at\n" #exe-url))
 (set #exe-valid 0)
 (while (= #exe-valid 0)
   (if (= (exists #exe) 1)

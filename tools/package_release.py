@@ -4,9 +4,9 @@ From Secret Weapons of the Luftwaffe's tools/package_release.py (docs/upstream.m
 
     python3 tools/package_release.py amiga/out/Wc2-release.exe dist
 
-  dist/WC2-<version>.lha          full release (GitHub), with the Wc2 executable
-  dist/WC2-<version>-whdload.lha  for whdload.de: no Wc2 executable; Install asks for it
-  dist/Wc2                        the executable, published beside the full archive
+  dist/WC2-<version>.lha          the release (GitHub), with the Wc2 executable
+
+No whdload.de archive without Wc2 and no loose Wc2 (owner, 2026-12-02: SWOTL's, not needed).
 
 Members are refused when their SHA-256 is an original's: every hash in
 reference/archives.sha256, disk-images.sha256, disk-files.sha256 and install.sha256.
@@ -23,12 +23,11 @@ ORIGINAL_HASHES = {line.split()[0] for name in ('archives', 'disk-images', 'disk
 PREFIX = 'WC2 Install'
 STAMP = release.dos_stamp(2026, 11, 19)
 ICONS = ROOT / 'release/icons'
-WHDLOAD_DE_OMITS = ('Wc2',)
 
 
 def archive_names(version):
-    """(archive name, omitted members) for the full and the whdload.de archive."""
-    return ((f'WC2-{version}.lha', ()), (f'WC2-{version}-whdload.lha', WHDLOAD_DE_OMITS))
+    """(archive name, omitted members): the one archive, with every member."""
+    return ((f'WC2-{version}.lha', ()),)
 
 
 def installer_icon(game=False):
@@ -64,9 +63,6 @@ def main():
         archive = release.write(args.output_directory / name,
                                 release.archive(PREFIX, contents, release.template_icon(ICONS, 'drawer.info.b64'), STAMP))
         print(f'{archive}: {len(contents)} drawer contents plus drawer icon, {archive.stat().st_size} bytes')
-    executable = args.output_directory / 'Wc2'
-    executable.write_bytes(files['Wc2'])
-    print(f'{executable}: the release executable, {executable.stat().st_size} bytes')
 
 
 if __name__ == '__main__':

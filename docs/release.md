@@ -40,9 +40,10 @@ level-0 LH5, fixed DOS stamp, sorted members after the drawer icon):
 
 | File | Contents |
 |---|---|
-| `WC2-<version>.lha` | the full release (GitHub) |
-| `WC2-<version>-whdload.lha` | for whdload.de: without `Wc2`; Install asks for it |
-| `Wc2` | the executable, published beside the full archive |
+| `WC2-<version>.lha` | the release (GitHub, with its `.sha256`) |
+
+No whdload.de archive without `Wc2` and no loose `Wc2` (owner, 2026-12-02): SWOTL's, not
+needed here. Install still asks for `Wc2` when it is not beside the script.
 
 ```text
 WC2 Install.info
