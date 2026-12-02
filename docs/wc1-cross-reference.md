@@ -54,7 +54,7 @@ per visit (fight); the CD32 cost is per picture (68030, steady flight).
 | `+0C5F2` `R:0BD7:0882` dot product | `O:110B+0924`, exact (MEASURED) | `E:2b8d8` (DERIVED) | 2.57 ms incl. | not measured |
 | `+0C35F` `R:0BD7:05EF` vector difference | `O:110B+0568`, 0.923 (MEASURED) | `E:2b7d6` (DERIVED) | 0.64 ms | not measured |
 | `TM.DRV+00E93` run-length image drawer | WC1 `TM.DRV+00E9A`, identical bytes through `+011BD` (MEASURED, `tools/wc1_driver_diff.py`) | plain image `E:2efe8`, for draw classes 2 and 4 only (INFERRED) | 15.55 ms incl. | object bitmap 0.144 / 0.165 |
-| `TM.DRV+02C07` entry 1: glyph by character code, two-colour remap | WC1 `TM.DRV+04939`, the same code with its `cs:` state moved (MEASURED, `tools/wc1_driver_diff.py`) | glyphs `E:2fd6a` (INFERRED) | 2.82 ms incl. | 0 / 0 in steady flight |
+| `TM.DRV+02C07` entry 1: glyph by character code, two-colour remap | WC1 `TM.DRV+04939`, the same code with its `cs:` state moved (MEASURED, `tools/wc1_driver_diff.py`) | glyphs `E:2fd6a`, the same interface (DERIVED) | 2.82 ms incl. | 0 / 0 in steady flight |
 | `STRAX.DRV` FM entries | 1 of 3 entries shared (MEASURED) | none: the CD32 plays Paula music | 3.44% own | — |
 | `+0364A` far block copy (`rep movsw`) | none (best 0.135) | not sought (library copy) | 3.21% incl. | — |
 | `+15831` the drivers' memory callback | none | none (no EMS on the CD32) | 6.59% incl. | — |
@@ -138,7 +138,7 @@ per visit (fight); the CD32 cost is per picture (68030, steady flight).
   The other classes go to scaled `E:2ec98` (size ≥ 5, clamped to 2000h) or to rotated
   `E:2d746` (DERIVED). The match of draw pass to `E:2ca3e` rests on structure. That
   `SUPERTM.DRV` entry 1 is the scaled/rotated pair, and `TM.DRV+00E93` the plain image,
-  is INFERRED. `TM.DRV+00E93` has 76 listed call sites in `annotations/indirect.csv`, mostly outside the object pass (cockpit, HUD, menus), so only
+  is INFERRED. `TM.DRV+00E93` has 125 listed call sites in `annotations/indirect.csv`, 76 executed, mostly outside the object pass (cockpit, HUD, menus), so only
   part of its 15.55 ms is object drawing.
 - **`SUPERTM.DRV` entries** (MEASURED from the entry table; DERIVED by reading). Entry 1 is
   `+015F5`, entry 2 `+0153E`, entry 3 `+014F8` and entry 4 `+07460`. Entry 4 is not a
@@ -171,6 +171,73 @@ per visit (fight); the CD32 cost is per picture (68030, steady flight).
   limiter active (its `docs/internals.md`, "Bitmap-drawing ceiling"), so its cost was
   never priced. The algorithm is the same; the data form is not, so the CD32 code is not
   drop-in.
+
+## TM.DRV and SUPERTM.DRV entries
+
+Every entry-table word of both drivers. Basis:
+
+- **Tables (MEASURED).** A word is entry-relative: the file offset is the word + 0Ch in WC2
+  (entry 0 at `+000C`) and + 14h in PC WC1's `TM.DRV` (its container has four entries).
+  `TM.DRV` words 1–25 (23–24 are the callback `cs:[2Eh]`), slots per `annotations/driver-slots.csv`.
+  `SUPERTM.DRV` words 1–5, callback at `cs:[0Ch]`. The loader `WC2.EXE+56733..5676A`
+  copies them to DF16h, DF1Ah, DF1Eh, DF22h and DF2Ah (DERIVED). So the noise fill
+  `+74D2` is table word 5, and DF26h belongs to `TM.DRV` word 22.
+- **Sites.** The far calls through the entry's slot listed in `annotations/indirect.csv`, with
+  the number executed in the traces in brackets (MEASURED). "None" means the slot is only
+  written by the loader in the generated listing (DERIVED).
+- **PC WC1.** `tools/wc1_driver_diff.py` (MEASURED). WC1 moves entries 7–12 by +7 and the
+  rest by +1D32h (WC1 inserts 7,467 B at `+1A4B..3775`). "Identical" means the entry's
+  bytes lie inside an identical run of 32 B or more. Entry 7 differs from WC1 in 10 single
+  bytes, each 52h against 51h; at `+11BE` it is the low byte of the colour word `cs:1152h`
+  (WC1 `cs:1151h`), which the code patches.
+  Entry 1 differs in 27 two-byte `cs:` state addresses (`2AEFh..2BF9h` against `4819h..4923h`).
+  `SUPERTM.DRV` entry 0 and its table are WC1's, byte for byte.
+- **CD32.** The CD32 drawing library is compiled C with 68k leaf routines (the Wing Commander
+  project's rotation notes). It keeps a surface descriptor: a row table at +0, buffer +4, buffer
+  size +0Ch, stride +14h, clip box x0, y0, x1, y1 at +18h..+1Eh (DERIVED). `TM.DRV`'s
+  surface is the same model: segment, row table and clip box (6 words). A CD32 row is
+  DERIVED when both sides were read and do the same operation through the same kind of
+  interface; that is not a code match, and equal pixels are not established for any row.
+  INFERRED is a role likeness. "None found" means that no called routine in `E:2cbd8`–`32600`
+  does it, by reading (INFERRED; game code was not searched).
+  Costs: D1, 68030, steady flight, mean / p95 ms a picture.
+
+| Entry | WC2 | What it does (DERIVED by reading) | Sites | PC WC1 | CD32 | CD32 cost |
+|---|---|---|---|---|---|---|
+| T1 | `+2C07` | one glyph by character code from a text state (surface, pen x, far font, two colours), two-colour remap, pen x advanced | 1 (1) | `+4939`, same code, `cs:` state moved | `E:2fd6a` (DERIVED): one glyph by code from the text state at `$7720` (surface, font, pen x/y, two colour bytes), pen x advanced; 4-pixel nibble masks | 0 / 0 |
+| T2 | `+2D48` | copy a horizontal span from one row to another in one surface (no clip) | 1 (0) | `+4A7A`, identical | none found | — |
+| T3 | `+2D21` | fill a horizontal span x0..x1 of one row (no clip) | 1 (1) | `+4A53`, identical | clipped horizontal line `E:30242` (INFERRED) | — |
+| T4 | `+2D7B` | mark in a caller's table, indexed by colour, each colour used in a surface's clip box | 1 (1) | `+4AAD`, identical | none found | — |
+| T5 | `+2DF5` | read one DAC entry (3C7h/3C9h) into three words | 5 (5) | `+4B27`, identical | none: no palette read; the palette stays in memory (INFERRED) | — |
+| T6 | `+2DCF` | write one DAC entry (3C8h/3C9h) | 10 (7) | `+4B01`, identical | 256-entry `LoadRGB32` `E:33b68` (DERIVED that it loads all 256; the match INFERRED) | — |
+| T7 | `+0E93` | run-length image drawer (above) | 125 (76) | `+0E9A`, same code, one `cs:` word moved | plain image `E:2efe8` (INFERRED, above) | 0.144 / 0.165 (object bitmap) |
+| T8 | `+14AD` | save the surface under a frame's clipped box to a buffer | 9 (4) | `+14B4`, identical | none found | — |
+| T9 | `+1643` | restore that buffer to the surface | 8 (4) | `+164A`, identical | none found | — |
+| T10 | `+17D9` | fill a frame's clipped box with one colour | 2 (1) | `+17E0`, identical | none found | — |
+| T11 | `+199C` | copy surface A's clip box to surface B's, the smaller size in each axis | 30 (17) | `+19A3`, identical | `E:318d2` (DERIVED): the same operation, the smaller extent per axis, row tables on both sides | not measured |
+| T12 | `+193C` | fill a surface's clip box with one colour | 36 (16) | `+1943`, identical | `E:31cd6` (DERIVED): the same, with a whole-buffer `movem` path when the descriptor owns a buffer | 0.514 / 0.514 (the view clear at `E:0306`) |
+| T13 | `+1A44` | plot a pixel, clipped | 41 (13) | `+3776`, identical | `E:301f0` (DERIVED); adds a nibble swap on odd x+y when byte `$7cef` is set | — |
+| T14 | `+1A96` | read a pixel, clipped | 14 (8) | `+37C8`, identical | none found | — |
+| T15 | `+1CF4` | line between two points, one colour, clipped | 17 (9) | `+3A26`, identical | `E:3040a` (DERIVED); outcode clipping; the two clipping methods were not compared | — |
+| T16 | `+0E92` | `retf` stub | none | `+1A4B`, a filled triangle (INFERRED from its set-up) | not applicable | — |
+| T17 | `+0E92` | `retf` stub | none | `+2393`, a triangle with three per-vertex values (INFERRED) | not applicable | — |
+| T18 | `+1AD4` | fill a rectangle (x0, y0, x1, y1), clipped | none | `+3806`, identical | `E:30196` (DERIVED): intersect with the clip box (`E:306b4`), then fill (`E:31cd6`) | — |
+| T19 | `+1B78` | rectangle outline: top and bottom rows, then the two columns, clipped (not a fill) | 3 (0) | `+38AA`, identical | `E:30148` (DERIVED): the same four clipped lines (`E:30242`, `E:303a6`) | — |
+| T20 | `+22FF` | ellipse outline (centre, two radii), four-way plots; a zero radius draws a line through T15 | 1 (0) | `+4031`, identical | circle outline `E:2ffb2` (INFERRED: a circle, not an ellipse) | — |
+| T21 | `+2701` | filled ellipse by spans; a zero radius draws a line through T15 | 1 (0) | `+4433`, identical | filled circle by spans `E:30084` (INFERRED: a circle) | — |
+| T22 | `+0E92` | `retf` stub | none | `+4C0A`, a dissolve between two surfaces timed by the CRT status port (INFERRED) | not applicable | — |
+| T25 | `+0E92` | `retf` stub | none | `+1167`, a single-colour variant of the run-length drawer. WC2 keeps its bytes at `+1160`, untranslated and unreferenced (DERIVED) | not applicable | — |
+| S1 | `+15F5` | draw one object's image, scaled and rotated (above) | 9 (9) | identical | scaled `E:2ec98` / rotated `E:2d746` (INFERRED) | 0 / 0 (68040 model, held turn: 0.187, 0.901) |
+| S2 | `+153E` | fill the clipped box of a transformed frame with one colour (the pass `+0E860`, colour DS:8A91h, surface DS:BD34h) | 1 (1) | identical | none found; the box query's two callers outline or keep the box | — |
+| S3 | `+14F8` | the screen box of a transformed frame (`+0714`), 4 words into the caller's buffer; 1 if visible | 5 (4) | identical | bounding-box query `E:2d6d4` (DERIVED): image, frame, position, angle and scale to a 4-word box, returns 1. The box can differ from the drawn image by 2 px (the Wing Commander project). Equal boxes are not established | — |
+| S4 | `+7460` | span-list copy (composition, above) | 1 (1) | identical | composition `E:2cf0a` (INFERRED) | 3.800 / 3.854 |
+| S5 | `+74D2` | noise fill: each pixel of the clip box gets AL or 0 by bit 0 of a BIOS-ROM byte, the pointer stepped by a pseudo-random sequence; repeated a count of times | 1 (1) | identical | none found | — |
+
+Counts. PC WC1: 22 of the 28 entries are identical bytes (17 `TM.DRV`, 5 `SUPERTM.DRV`), 2 are the
+same code with `cs:` data moved (T1, T7), and 4 are WC1 routines that WC2 replaced by a stub (T16,
+T17, T22, T25); all MEASURED. CD32: 8 DERIVED (T1, T11, T12, T13, T15, T18, T19, S3), 7 INFERRED
+(T3, T6, T7, T20, T21, S1, S4), 9 none (T2, T4, T5, T8, T9, T10, T14, S2, S5), 4 not applicable.
+No reference trace ran T2, T19, T20 and T21, and T16–T18, T22 and T25 have no call site.
 
 ## Geometry and vector helpers (`R:0BD7`)
 
@@ -215,8 +282,12 @@ stand:
 - Equal results for the approximate length: the CD32 table and rounding differ from WC2's.
   A differential test would settle it, but none was run (desk work).
 - `SUPERTM.DRV` entry 1 as scaled and rotated, `TM.DRV+00E93` as the plain image, entry 4
-  as the composition, and `TM.DRV+02C07` as the glyphs: matched by role (INFERRED). The
-  CD32 drawing routines were not read.
+  as the composition: matched by role (INFERRED). `TM.DRV+02C07` and `E:2fd6a` share the
+  interface only (DERIVED). The CD32 image drawers and the composition were not read here.
+- The driver-entry table: no CD32 row is a code match, and no pair was run side by side, so
+  equal pixels are established for none. "None found" (T2, T4, T5, T8–T10, T14, S2, S5)
+  covers the drawing library only; WC1's game code may do these inline. The PC WC1 roles of
+  T16, T17 and T22 are INFERRED from their set-up code, and what S2's pass is for is not known.
 - `+0DE57` ↔ `E:2a086`: the per-slot fields were not mapped.
 - The CD32's costs for the scaled and rotated images and the glyphs exist only on the
   68040 model in a held turn. The 68030 steady window did not run them.

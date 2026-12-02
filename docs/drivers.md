@@ -47,8 +47,9 @@ music tick). Traced entries: `TM.DRV` 1, 3–15; `SUPERTM.DRV` 1–4; `STRAX.DRV
 table words 1–22 and 25 (offsets 2..2Ch, 32h) with its segment into 23 DGROUP slots (A83Ch,
 A840h, A844h, DECAh..DF0Eh, DF12h, DF26h; `annotations/driver-slots.csv`, DERIVED by
 reading), then writes the callback 1581:0021 over words 23–24. Every far call through one
-of them is a driver call (D9), traced or not: WC2's joystick calibration (Ctrl+J) fills
-the screen through DF06h (`TM.DRV` entry 19, 1B6Ch), which no reference trace reached.
+of them is a driver call (D9), traced or not: WC2's joystick calibration (Ctrl+J) draws
+a rectangle outline through DF06h (`TM.DRV` entry 19, 1B6Ch; DERIVED,
+[wc1-cross-reference.md](wc1-cross-reference.md)), which no reference trace reached.
 
 The drivers call back into the game through far pointers the game writes into them:
 `TM.DRV` `cs:[2Eh]` and `SUPERTM.DRV` `cs:[0Ch]` → `WC2.EXE+15831`, `STRAX.DRV`
@@ -69,7 +70,7 @@ at the last, MEASURED). The `pit` host plant therefore answers a mid-loop latch,
 variables in their code segments (`tools/code_writes.py`: class `data`, no write into a
 decoded instruction).
 
-`SUPERTM.DRV`'s noise fill (the far procedure at `+74D2`, after entry 4's) reads the BIOS
+`SUPERTM.DRV`'s noise fill (entry 5, `+74D2`, slot DF2Ah) reads the BIOS
 ROM: `DS = F000h`, SI from a pseudo-random sequence in `cs:[74C2h]`/`cs:[74C4h]`, a pixel
 of colour AL where bit 0 of the ROM byte is set (DERIVED by reading). The m5/m6 routes
 run it from service 368,836 on (MEASURED, host lockstep); the shape it fills is later
