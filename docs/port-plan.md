@@ -670,6 +670,7 @@ the other port's commit. Hashes as of X-Wing `0eec632`.
 | The EMS guard's one-entry cache hit inline (`b5dda4c`) and for one string element through one operand (`b44568b`) | X-Wing P8 steps 6 and 8 | taken at P7.8 H1 and R1 (REP_SHORT, `b44568b`'s other half); runs of frame pages (`b9ebd7b`) not yet |
 | The c2p straight from the reversed VGA window (`c2p_vga_030.s`, `9d3b303`) | X-Wing display | taken at P7.7 C2 ([upstream.md](upstream.md)); to X-Wing: WC2's pointer masked into VGA memory and put back after the conversions |
 | The FM level halved against the speech (`251d5b0`) | X-Wing sound | taken (D20, [upstream.md](upstream.md)) |
+| The compute-row oracle and contract checks for hand natives (`tools/compute_oracle.py`, `native_entries.py`, `test_compute_contract`, `test_compute_code_writes`: `f7219dc`, refined in `e279c52`, `845f18a`, `bda532a`, `0307b1e`) | X-Wing P8 step 13 | taken at P7.10 ([upstream.md](upstream.md) "From X-Wing"): WC2's D9 (`rt_vram_mark` through A000h only), its EMS guard model, plain `events.csv`; X-Wing's run-through exits (`through`) and `row-access` sync not taken until a WC2 row needs them |
 | Consecutive timer ticks counted onto one interrupt ring entry (`2029582`: a service holding the ticks past the 32-entry ring stopped the game) | X-Wing runtime | not yet here: check WC2's longest tick hold before P7.5 |
 
 ## Copy map (SWOTL `658fc60` → here)

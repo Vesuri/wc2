@@ -190,13 +190,14 @@ BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
 TESTS = t-lint t-decode t-guards $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
-	$(UNIT_TESTS:%=t-unit-%)
+	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 test-sabotage: gen-check
-	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga
+	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
+		t-sab-compute-contract t-sab-compute-code-writes
 
 t-lint:
 	$(call RUN,lint,$(PYTHON) -m translator.check lint)
@@ -231,6 +232,16 @@ t-sab-input:
 	$(call RUN,sabotage-input,$(PYTHON) tests/test_amiga_input.py --sabotage)
 t-sab-c2p-vga:
 	$(call RUN,sabotage-c2p-vga,$(PYTHON) tests/test_c2p_vga.py --sabotage)
+# Hand natives (P7.10): the compute-row contract and its oracle (tools/compute_oracle.py),
+# from X-Wing f7219dc; the emission case builds the translator's Program in memory.
+t-compute-contract:
+	$(call RUN,compute-contract,$(PYTHON) tests/test_compute_contract.py)
+t-sab-compute-contract:
+	$(call RUN,sabotage-compute-contract,$(PYTHON) tests/test_compute_contract.py --sabotage)
+t-compute-code-writes:
+	$(call RUN,compute-code-writes,$(PYTHON) tests/test_compute_code_writes.py)
+t-sab-compute-code-writes:
+	$(call RUN,sabotage-compute-code-writes,$(PYTHON) tests/test_compute_code_writes.py --sabotage)
 
 # Host image: the generated program and the runtime for tests/host_run.py (P5).
 AMIGA_TOOLCHAIN ?= $(HOME)/.local/opt

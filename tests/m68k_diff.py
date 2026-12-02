@@ -289,6 +289,10 @@ class M68k:
         self.irq_calls: list | None = None
         self.irq_keep = False
         self.ems_calls: list = []   # (stub, d6, d7, G_ES, G_DS) of the EMS entries
+        # rt_vram_mark (D9): None stops there (a block exit); a list records (d6, d7)
+        # and returns with d6, d7, a0 and the CCR clobbered (tools/compute_oracle.py)
+        self.vram_calls: list | None = None
+        self.vram_rng = random.Random(5)
         self.cache: list = []       # the next run's guard caches: (seg slot, value, low, end, base)
         self.redirects: dict = {}   # base register: (host byte, bytes) its guard moved to the shadow
         self.redirect: dict = {}    # base register: the displacement its last guard gave it
@@ -346,6 +350,12 @@ class M68k:
             elif n in ("rt_out8", "rt_out16"):
                 w = 8 if n == "rt_out8" else 16
                 self.outs.append((self.r("d7") & 0xFFFF, w, self.r("d6") & ((1 << w) - 1)))
+                self.e.reg_write(U.M68K["pc"], addr + 2)
+            elif n == "rt_vram_mark" and self.vram_calls is not None:
+                self.vram_calls.append((self.r("d6"), self.r("d7")))
+                for j in ("d6", "d7", "a0"):
+                    self.e.reg_write(U.M68K[j], self.vram_rng.randrange(1 << 32))
+                self.e.reg_write(U.M68K["sr"], self.r("sr") ^ 0x1F)
                 self.e.reg_write(U.M68K["pc"], addr + 2)
             elif n in compute_services:  # d7=0: exact fallback, as x86
                 self.e.reg_write(U.M68K['d7'], 0)
@@ -448,6 +458,8 @@ class M68k:
         e.reg_write(U.M68K["a7"], sp)
         self.writes, self.outs, self.stop = set(), [], None
         self.ems_calls, self.redirects, self.redirect = [], {}, {}
+        if self.vram_calls is not None:
+            self.vram_calls = []
         e.write(CACHE["es"], bytes(24))
         for seg, v, low, end, base in self.cache:   # "shadow": the hit's base, its bytes shadowed
             if base == "shadow":
@@ -475,7 +487,8 @@ class M68k:
                 "d7.l": self.r("d7"),
                 "irq": irq_diffs(f, st[16 - 8], e.read(PENDING, 1)[0]),
                 "a7": self.r("a7"), "segbase": {a: self.r(a) for a in ("a1", "a2", "a3")},
-                "ems": list(self.ems_calls), "redirect": dict(self.redirect)}
+                "ems": list(self.ems_calls), "redirect": dict(self.redirect),
+                "vram": None if self.vram_calls is None else list(self.vram_calls)}
         mem = {a: self.gread(a, 1)[0] for a in sorted(self.writes)}
         return out, f, fx, mem, list(self.outs), set(self.writes), info
 
