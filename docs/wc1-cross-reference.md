@@ -30,7 +30,9 @@ do not authorize a native routine (port-plan P7.11, [native-compute.md](native-c
   with PC buckets by address range.
 - Tools: `tools/wc1_counterparts.py` matches functions; `tools/wc1_span.py` (new) compares
   a frameless helper span with `wc_compare.py`'s normalisation; `tools/cd32_tables.py` (new)
-  compares the maths tables in all three games.
+  compares the maths tables in all three games; `tools/driver_entries.py` prints both games'
+  `TM.DRV` and `SUPERTM.DRV` entry tables; `tools/cd32_callers.py` lists the CD32 routines
+  called in a hunk-0 range with their callers (the drawing library `E:2cbd8`–`32600` by default).
 - Marks: MEASURED (a tool's output), DERIVED (by reading the code), INFERRED.
 
 ## Summary
