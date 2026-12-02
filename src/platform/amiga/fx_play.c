@@ -15,7 +15,7 @@
 #include "fx_play.h"
 
 #define SILENCE_BYTES 4
-#define VOLUME_FULL 64
+#define VOLUME_FULL 32
 /* Paula period and samples a field (24.8) for FM_EFFECT_RATE, PAL (313 lines
  * of 227 colour clocks) and NTSC (263 of 227.5). */
 #define EFFECT_PERIOD_PAL 214

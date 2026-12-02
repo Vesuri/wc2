@@ -29,7 +29,7 @@ def expected(wave, feedback, attenuation, size):
         older, previous = previous, modulator
         phase = (phase + increment) & 0xffffffff
         if i >= settle:
-            result.append(((carrier >> 5) + 128) % 256 - 128)
+            result.append(((carrier >> 6) + 128) % 256 - 128)
     return result
 
 

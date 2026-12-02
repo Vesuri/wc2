@@ -85,7 +85,7 @@ class Rig:
 
 
 def checks(lib):
-    for level, vol in [(0, 1), (32, 1), (4095, 64), (2048, 32), (9000, 64), (64, 1), (96, 2)]:
+    for level, vol in [(0, 1), (32, 1), (4095, 32), (2048, 16), (9000, 32), (64, 1), (96, 1), (191, 1), (192, 2)]:
         assert lib.fx_effect_volume(level) == vol, f'volume of {level}'
     r = Rig(lib)
     ntsc = C.c_uint8.in_dll(lib, 'fm_ntsc')

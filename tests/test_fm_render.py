@@ -60,7 +60,7 @@ def reference(wc, wm, mc, mm, fb, additive, mq, lg, step=16, mo=None, co=0):
         pm = (pm + im) & 0xffffffff
         prev2, prev1 = prev1, mod
         if i >= settle:
-            result.append(((carrier >> 5) + 128) % 256 - 128)
+            result.append(((carrier >> 6) + 128) % 256 - 128)
     # Keep the synthesis phase, including both sides of every wrap boundary.
     return result
 
@@ -131,7 +131,7 @@ def main():
     source = (SRC/'fm_paula.c').read_text()
     if '--sabotage' in sys.argv:
         for name, old, new in (
-                ('sample store', '*dst++ = (int8_t)(c >> 5);', '*dst++ = (int8_t)((c >> 5) ^ 1);'),
+                ('sample store', '*dst++ = (int8_t)(c >> 6);', '*dst++ = (int8_t)((c >> 6) ^ 1);'),
                 ('exponential lookup', 'l = linear_exp[level];', 'l = linear_exp[level] ^ 64;'),
                 ('attenuation threshold', '((uint32_t)att << 3)', '(((uint32_t)att + 1) << 3)'),
                 ('silent half', '(p & 0x200) ? 0x1000 : c2', '(p & 0x200) ? 0 : c2'),

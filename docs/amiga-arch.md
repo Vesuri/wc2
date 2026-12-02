@@ -145,6 +145,8 @@ per period (L44). Publication never feeds back into simulation; missed slots are
   `amiga_audio_service`) never decides what sounds (L71). The one-shot effects are
   prerendered at the game's sound init, before the first scene, or loaded from `sfx.cache`
   without a capture, and played by `fx_play.c` (D13, D14, D15, [drivers.md](drivers.md) "FM effects").
+  Level (D20): the loops store the chip's output `>> 6` (a noise table `>> 7`) and an
+  effect's full volume is 32, so music and effects sit 6 dB below the speech's volume 64.
 - **Speech**: `plat_sb_block` hands each DSP block to `Audio.cpp`, which converts it to
   signed samples in one of two 64 KiB Chip blocks; `sb_play.c` (X-Wing's) plays it on Paula
   voice 3 from the next field, the FM re-hoster giving that voice up while it plays, at
