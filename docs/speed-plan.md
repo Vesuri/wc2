@@ -510,10 +510,10 @@ thirds of the profile, so the native candidates lead. Their self shares at HEAD
 | Routine | Fight | Quiet | Calls a run (fight) | PC WC1 (§9 at P7.3) |
 |---|---:|---:|---:|---|
 | the 3D maths module R:0E9B (`+0E9B4`, `+0EA42`, `+0ECEE`, `+0EBF8`, `+0EDBD`, `+0ED8E`) | 18.2% | 19.8% | 2,400–3,700 (`+0E9B4`) | R:077E, identical bytes or same code |
-| `TM.DRV+00E93` (sprite blit) | 7.5% | 6.1% | 350–500 | no shared entry |
+| `TM.DRV+00E93` (sprite blit) | 7.5% | 6.1% | 350–500 | WC1's `TM.DRV+00E9A`, identical |
 | `SUPERTM.DRV+07460` (span-list copy) and `+074D2` | 7.0% | 5.3% | 11–21 | PC WC1's `SUPERTM.DRV`, identical |
 | `SUPERTM.DRV+01A5B` | — | 3.8% | 2,200–3,700 (quiet) | identical |
-| `TM.DRV+02C07` | 3.4% | 2.1% | 270–750 | no shared entry |
+| `TM.DRV+02C07` | 3.4% | 2.1% | 270–750 | WC1's, its data moved |
 | `WC2.EXE+0C5F2`, `+0364A`, `+0C35F` | 2.9% | 3.5% | 1,300–2,500 | O:110B+0924 same code; none; O:110B+0568 0.923 |
 | `STRAX.DRV+0129B` (FM) | 1.0% | 1.1% | 520–540 | 1 of 3 entries shared |
 
@@ -545,8 +545,8 @@ alone reaches the bar: generated code twice as fast saves about 24 ms a visit (1
 
 Hot guest routines in the fight (`tools/profile_tree.py` on the 100-field capture, 12
 visits; cycle units, 1.01 M a field; WC1 counterpart from `tools/wc1_counterparts.py` on
-`make compare`, similarity of normalised code; drivers are not compared, `SUPERTM.DRV`'s
-entries are byte-identical in PC WC1, [wc1-wc2-comparison.md](wc1-wc2-comparison.md)).
+`make compare`, similarity of normalised code; the drivers from `tools/wc1_driver_diff.py`: `SUPERTM.DRV`'s
+entries are byte-identical in PC WC1 and `TM.DRV`'s code is WC1's with its data moved, [wc1-wc2-comparison.md](wc1-wc2-comparison.md)).
 Inclusive rows overlap; do not add them.
 
 | Routine | Own | Inclusive | Calls a visit | Own a call | Inclusive a call | PC WC1 |
@@ -563,8 +563,8 @@ Inclusive rows overlap; do not add them.
 | `WC2.EXE+0DE57` | 0.29% | 4.75% | 0.5 | 48,613 | 798,810 | O:110B+22AB, 0.749 |
 | `SUPERTM.DRV+07460` (entry 4, span-list copy) | 2.01% | 2.99% | 0.5 | 337,905 | 501,800 | PC WC1's `SUPERTM.DRV`, identical |
 | `SUPERTM.DRV+015F5` | — | 2.88% | 6.5 | — | 37,297 | identical |
-| `TM.DRV+00E93` (sprite blit) | 1.73% | 9.32% | 16.7 | 8,702 | 47,014 | no shared entry |
-| `TM.DRV+02C07` | 0.91% | 1.69% | 13 | 5,861 | 10,950 | no shared entry |
+| `TM.DRV+00E93` (sprite blit) | 1.73% | 9.32% | 16.7 | 8,702 | 47,014 | WC1's `TM.DRV+00E9A`, identical |
+| `TM.DRV+02C07` | 0.91% | 1.69% | 13 | 5,861 | 10,950 | WC1's, its data moved |
 | `STRAX.DRV+0129B`, `+00714`, `+00B82`, `+00747` (FM) | 3.44% | — | 2–9 | 8–54 K | — | 1 of 3 entries shared |
 | `WC2.EXE+0364A` | 0.47% | 3.21% | 61 | 648 | 4,416 | none |
 | `WC2.EXE+15831` | 0.42% | 6.59% | 45 | 798 | 12,390 | none (its inclusive cost is EMS maps) |

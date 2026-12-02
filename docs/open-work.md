@@ -9,6 +9,9 @@ Items are in work order; numbers are identifiers and are not reused.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.
+    Authorized: `TM.DRV+00E93`, the run-length image drawer (owner, 2026-12-02; the main
+    menu's full-screen background a frame and 7.5% of the fight; PC WC1's identical code
+    and the CD32's `E:2efe8`, [wc1-cross-reference.md](wc1-cross-reference.md)).
 38. Machines and gate 7 (P7.12): the 68040 and 68060 models, a frame recorder for real
     hardware. The 68040 fixture (`tools/perf_flight.py --cpu 68040 --no-profile`) stopped
     before its mark in 3 runs of 3, while the same keys under a gdb script with flight

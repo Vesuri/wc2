@@ -2,6 +2,9 @@
 
 The game's three drivers (port-plan P2.2). Offsets are file offsets (`TM.DRV+x`), the
 tracer's module offsets. MEASURED over the milestone traces unless marked.
+`TM` stands for Texture Mapper (owner, 2026-12-02). `TM.DRV` and `SUPERTM.DRV` are PC WC1's
+drivers: `SUPERTM.DRV` byte-identical, `TM.DRV`'s code WC1's with its data moved
+([wc1-wc2-comparison.md](wc1-wc2-comparison.md)).
 
 | Driver | Serves (INFERRED from its ports and callers) | Loaded entry | Bytes | Linear address (load segment 0824h) | Entry table |
 |---|---|---|---|---|---|

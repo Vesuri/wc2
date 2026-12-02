@@ -21,7 +21,11 @@ WC1 2.5 KB, WC2 2.6 KB, the WC2 ones mostly matching WC1). Drawing is split betw
 compiled C in the EXE and two driver files ([drivers.md](drivers.md)). `SUPERTM.DRV`, the
 scaled and rotated sprites of the space view: WC1's file holds WC2's two entries
 byte-identically (30,053 and 57,133 B by SHA-256) and adds a third. `TM.DRV`, the mode 13h
-blits, fills and DAC: no shared entry. `STRAX.DRV`, the FM: 1 of 3 entries shared.
+blits, fills and DAC: WC2's entry 0 is WC1's code (97.1% in identical runs of 32 B or more; every
+routine but the two glyph routines 98.6–100%, those 71% and 45%; each difference a `cs:` data
+address or entry offset moved by the layout; WC1's file adds about 7.5 KB; MEASURED,
+`tools/wc1_driver_diff.py`, 2026-12-02; it corrects an entry-by-entry comparison that found none
+shared). `STRAX.DRV`, the FM: 1 of 3 entries shared.
 
 ## Code similarity (MEASURED, `tools/wc_compare.py`)
 

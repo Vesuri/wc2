@@ -53,8 +53,8 @@ per visit (fight); the CD32 cost is per picture (68030, steady flight).
 | `+0DE57` `R:0BD7:20E7` per-slot geometry, once a drawn frame | `O:110B+22AB`, 0.749 (MEASURED) | geometry `E:2a086` (INFERRED) | 7.91 ms incl., 15.8 ms a call | 1.895 / 4.836, all calls |
 | `+0C5F2` `R:0BD7:0882` dot product | `O:110B+0924`, exact (MEASURED) | `E:2b8d8` (DERIVED) | 2.57 ms incl. | not measured |
 | `+0C35F` `R:0BD7:05EF` vector difference | `O:110B+0568`, 0.923 (MEASURED) | `E:2b7d6` (DERIVED) | 0.64 ms | not measured |
-| `TM.DRV+00E93` sprite blit | not compared (drivers) | plain image `E:2efe8`, for draw classes 2 and 4 only (INFERRED) | 15.55 ms incl. | object bitmap 0.144 / 0.165 |
-| `TM.DRV+02C07` entry 1: glyph by character code, two-colour remap | not compared | glyphs `E:2fd6a` (INFERRED) | 2.82 ms incl. | 0 / 0 in steady flight |
+| `TM.DRV+00E93` run-length image drawer | WC1 `TM.DRV+00E9A`, identical bytes through `+011BD` (MEASURED, `tools/wc1_driver_diff.py`) | plain image `E:2efe8`, for draw classes 2 and 4 only (INFERRED) | 15.55 ms incl. | object bitmap 0.144 / 0.165 |
+| `TM.DRV+02C07` entry 1: glyph by character code, two-colour remap | WC1 `TM.DRV+04939`, the same code with its `cs:` state moved (MEASURED, `tools/wc1_driver_diff.py`) | glyphs `E:2fd6a` (INFERRED) | 2.82 ms incl. | 0 / 0 in steady flight |
 | `STRAX.DRV` FM entries | 1 of 3 entries shared (MEASURED) | none: the CD32 plays Paula music | 3.44% own | — |
 | `+0364A` far block copy (`rep movsw`) | none (best 0.135) | not sought (library copy) | 3.21% incl. | — |
 | `+15831` the drivers' memory callback | none | none (no EMS on the CD32) | 6.59% incl. | — |
@@ -154,6 +154,23 @@ per visit (fight); the CD32 cost is per picture (68030, steady flight).
   model.
 - PC WC1's `SUPERTM.DRV` holds WC2's two entries byte-identically (SHA-256,
   [wc1-wc2-comparison.md](wc1-wc2-comparison.md)), so every entry above is PC WC1's code.
+- **`TM.DRV+00E93`, the run-length image drawer** (entry 7). WC2's bytes `+00E93..011BD` are
+  WC1's `TM.DRV+00E9A..011C4` (MEASURED, `tools/wc1_driver_diff.py`). By reading (DERIVED):
+  a re-entrancy flag `cs:[0]`; the image's far pointer through the drivers' memory callback
+  (`cs:[2Eh]`, `WC2.EXE+15831`); a 6-word surface (segment, row table, clip box) copied to
+  `cs:1A8h`; the frame from the image's offset table; a frame whose box is inside the clip
+  takes the unclipped loop (`+00F72`: a run header of count, x and row, the row's address
+  from the surface's table, then either one copy or sub-runs of a byte each, odd a fill of
+  one colour by `rep stosw`, even a copy by `rep movsw`), the others a clipped path. The
+  CD32's `E:2efe8` draws the repacked big-endian `TM6` form instead: a header check, the
+  frame from a table, a rectangle clip (`E:30722`), byte or word run headers, each token
+  read through two tables (run length and colour), and runs stored by an unrolled
+  `move.b` sequence entered by a computed jump, with an unclipped and a clipped path
+  (DERIVED from the Wing Commander project's local decode). The owner's slave keeps it:
+  that project's ceiling arm (an RTS at `E:2efe8`) measured no whole-intro gain with the
+  limiter active (its `docs/internals.md`, "Bitmap-drawing ceiling"), so its cost was
+  never priced. The algorithm is the same; the data form is not, so the CD32 code is not
+  drop-in.
 
 ## Geometry and vector helpers (`R:0BD7`)
 
