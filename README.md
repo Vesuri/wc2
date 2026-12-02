@@ -9,13 +9,13 @@ this repository's static translator (from the Secret Weapons of the Luftwaffe Am
 port); there is no x86 emulator. The game runs as the original's VGA version (320×200,
 256 colours) on AGA, and its AdLib music and effects are resynthesised on Paula.
 
-Current Amiga release: **0.1 (19.11.2026), an early alpha**.
+Current Amiga release: **0.2 (02.12.2026), an early alpha**.
 
-## What to expect from 0.1
+## What to expect from 0.2
 
-0.1 runs the game with its AdLib music and effects, but it is **not optimized** and has
-**no digitised speech** yet. It is for people who
-want to try the port early and report what they find.
+0.2 runs the game with its AdLib music, effects and the intro's digitised speech, more
+slowly than on the PC. It is for people who want to try the port early and report what
+they find.
 
 - **Checked against the original:** the translated game code was run in a test build and
   compared step by step with the PC original under DOSBox-X. At every step of these
@@ -30,13 +30,15 @@ want to try the port early and report what they find.
   The Amiga build itself was compared the same way on an emulated A1200 with a 68030 at
   the title, the intro and the first flight frame.
 - **Sound:** the AdLib music and sound effects play on Paula, resynthesised from the FM
-  chip the game drives. Their sound has not been measured against the PC yet, and some
-  instruments may not sound as on the PC. The Sound Blaster's digitised speech in the
-  intro plays on Paula too.
-- **Speed:** not optimized. In the one scene measured on an emulated 50 MHz 68030, the
-  opening animation, the Amiga draws one frame for every eight the PC does. Flight is
-  estimated, not measured, at about half the PC's frame rate on that 68030 and close to
-  it on a 40 MHz 68040. Expect it to be slow. Speed work comes after the speech.
+  chip the game drives, and so does the Sound Blaster's digitised speech in the intro.
+  The music and effects have not been measured against the PC yet, and some instruments
+  may not sound as on the PC. The first start prepares the effects (about 20 s longer)
+  and keeps them in `sfx.cache` in the game's drawer; the first start after an update
+  prepares them again.
+- **Speed:** on an emulated A1200 with a 50 MHz 68030, a fight draws a frame every
+  140 ms, about half the PC's rate, and the main menu's opening animation one every
+  80 ms. The intro's scenes take about four times as long as on the PC. The 68040 and
+  68060 have not been measured yet. Speed work continues.
 - **Unsupported paths stop the game:** where the game does something the port does not
   support yet, it stops rather than guessing. The tests cover the routes above, not
   every mission, cinematic or menu choice, nor the ending.
@@ -63,7 +65,7 @@ want to try the port early and report what they find.
   themselves in `PC0:` (CrossDOS, a high-density drive). Other releases are not
   supported.
 
-Extract `WC2-0.1.lha` from the [releases](https://github.com/Vesuri/wc2/releases), open
+Extract `WC2-0.2.lha` from the [releases](https://github.com/Vesuri/wc2/releases), open
 its **WC2 Install** drawer and run **Install**. Every file is checked, and damaged or
 other disks are refused. The installed game takes 17 MB. Updating keeps saved games.
 Start the installed **Wc2** icon.

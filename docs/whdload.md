@@ -19,7 +19,7 @@ Workbench (amiga-arch.md "Entry"). The program opens `WC2.EXE` itself (`machine.
 | `slv_CurrentDir` | `data` | installed layout ([release.md](release.md)) |
 | `ws_DontCache` | `(Wc2)` | `_load` reads `Wc2` in two reads (hunk header, then the file into one block for `resload_Relocate`); `WC2.EXE` stays cached, as its relocations are read 4 bytes at a time and overlays during play, each uncached read an OS switch |
 | `slv_config` | `C1:B:Analog joystick in port 2;` | Custom1 passes `ANALOGJOYSTICK` |
-| `$VER` | `Wc2.slave 0.1 (19.11.2026)` | checked by `tools/check_release.py` |
+| `$VER` | `Wc2.slave 0.2 (02.12.2026)` | checked by `tools/check_release.py` |
 | Failure | a nonzero result from the program, a failed start or a runtime stop (`WC2_STOP`, result 2): `TDREASON_FAILMSG` "Wing Commander II stopped" with the issues address; a relocation overrun: "could not start"; a missing executable: `TDREASON_DOSREAD` | the requester names a stop as a stop, as X-Wing's (`1dfb2a5`) |
 
 Variants (`whdload/Makefile`, test scaffolding, never packaged): `Smoke.slave` (harness),
@@ -93,20 +93,22 @@ from the core dump): 68030 without the MMU option `2011` (2026-11-19).
 
 `tools/test_whdload.py` (FS-UAE, isolated `tmp/whdload-test-*` fixture, own pid only):
 
-| Mode | Positive signal | 2026-11-19 |
-|---|---|---|
-| `smoke` | the harness slave returns | PASS |
-| `boot` | Kickstart 3.1 kickemu boots, `TDREASON_OK` | PASS |
-| `load` | the relocated block equals the executable relocated independently | PASS (6 hunks, 2,144,728 bytes) |
-| `run` | TIMEOUT reason (not a fault), most `WC2.EXE` load-image blocks in guest RAM (reversed), CACR as the cache policy says | PASS (1,013 of 1,889 blocks, CACR `2011`) |
-| `script` | `KeysTest.slave` (`-DKEYS`: `data/keys` appended to the argument line) runs the diagnostic image `Wc2-diag.exe` (`make amiga-diag`) under a key script; `--expect exit`: the core dump says `Return OK.` (the slave quits with `TDREASON_OK` only when the program returned 0) with no TIMEOUT, and the boot script passed; `--expect timeout`: the TIMEOUT reason; `--expect-file`, `--expect-read` (FILELOG) for saves | see the matrix |
+| Mode | Positive signal | 2026-11-19 | 0.2, 2026-12-02 |
+|---|---|---|---|
+| `smoke` | the harness slave returns | PASS | PASS |
+| `boot` | Kickstart 3.1 kickemu boots, `TDREASON_OK` | PASS | PASS |
+| `load` | the relocated block equals the executable relocated independently | PASS (6 hunks, 2,144,728 bytes) | PASS (5 hunks, 2,667,792 of 2,667,832 bytes) |
+| `run` | TIMEOUT reason (not a fault), most `WC2.EXE` load-image blocks in guest RAM (reversed), CACR as the cache policy says | PASS (1,013 of 1,889 blocks, CACR `2011`) | PASS (1,014 of 1,889 blocks, CACR `2011`) |
+| `script` | `KeysTest.slave` (`-DKEYS`: `data/keys` appended to the argument line) runs the diagnostic image `Wc2-diag.exe` (`make amiga-diag`) under a key script; `--expect exit`: the core dump says `Return OK.` (the slave quits with `TDREASON_OK` only when the program returned 0) with no TIMEOUT, and the boot script passed; `--expect timeout`: the TIMEOUT reason; `--expect-file`, `--expect-read` (FILELOG) for saves | see the matrix | see the matrix |
 
 `make test-whdload` runs the first four.
 
 ## Release matrix (C7, open-work 26)
 
 The release slave and image unless the row says otherwise; FS-UAE `a1200` (68030, 8 MiB
-Zorro III) by default. MEASURED 2026-11-19 and 2026-11-20.
+Zorro III) by default. MEASURED 2026-11-19 and 2026-11-20; every automated row again on
+0.2's build on 2026-12-02 with the same result (the run rows 1,014 of 1,889 blocks, the CACRs
+as below; `tools/test_release_installer.py` as in [release.md](release.md)).
 
 | Row | Run | Result |
 |---|---|---|

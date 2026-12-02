@@ -11,8 +11,8 @@
  unofficial Amiga port of the 1991 PC game by Origin Systems.
 
  THIS IS AN EARLY ALPHA. The game is translated from the PC original and
- runs, but it is not optimized yet and has no digitised speech. Please
- read "What to expect" before installing.
+ runs, but more slowly than on the PC. Please read "What to expect" before
+ installing.
 
 
  What to expect:
@@ -30,14 +30,17 @@
 
  What to expect when playing:
  - Sound: the AdLib music and sound effects play on Paula, resynthesised
-   from the FM chip the game drives. Their sound has not been measured
-   against the PC yet, and some instruments may not sound as on the PC.
-   The Sound Blaster's digitised speech is silent in this version.
- - Speed: nothing has been optimized yet. In the one scene measured on an
-   emulated 50 MHz 68030, the opening animation, the Amiga draws one frame for
-   every eight the PC does. Flight is estimated, not measured, at about
-   half the PC's frame rate on that 68030 and close to it on a 40 MHz
-   68040. Expect it to be slow. Making it faster comes after the speech.
+   from the FM chip the game drives, and so does the Sound Blaster's
+   digitised speech in the intro. The music and effects have not been
+   measured against the PC yet, and some instruments may not sound as on
+   the PC. The first start prepares the effects, which takes about 20
+   seconds longer, and keeps them in the file sfx.cache in the game's
+   drawer; the first start after an update prepares them again.
+ - Speed: on an emulated A1200 with a 50 MHz 68030, a fight draws a frame
+   every 140 ms, about half the PC's rate, and the main menu's opening
+   animation one every 80 ms. The intro's scenes take about four times as
+   long as on the PC. The 68040 and 68060 have not been measured yet.
+   Making it faster continues.
  - Unsupported paths: the port stops rather than guessing when the game
    does something it does not support yet. The tests cover the routes
    above, not every mission, cinematic or menu choice, nor the ending.
@@ -115,6 +118,21 @@
 
  History:
  --------
+ version 0.2 (02.12.2026):
+ - the intro's digitised speech plays on Paula
+ - faster: on an emulated 50 MHz 68030 a fight draws a frame every 140 ms,
+   where the speed work started from 300 ms, and the main menu's opening
+   animation one every 80 ms
+ - the sound effects are prepared once, at the first start, and kept in
+   sfx.cache
+ - the music and effects are 6 dB quieter, below the speech
+ - instruments that sound both FM operators together play at their
+   correct levels
+ - an empty joystick port 2 no longer holds the right mouse button down
+   (seen on a real A1200 in another port)
+ - the mouse pointer no longer misses a frame, and a display frame no
+   longer counts twice, when a timer tick meets the vertical blank
+
  version 0.1 (19.11.2026):
  - first alpha: the game translated from the PC original, checked against
    it from the start through a mission, saving and loading; AdLib music

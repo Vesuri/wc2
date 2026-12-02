@@ -19,8 +19,8 @@ import subprocess
 from pathlib import Path
 from package_release import ORIGINAL_HASHES, PREFIX, ROOT, archive_names, crc16, members
 
-DATE = '19.11.2026'
-STAMP = (((2026 - 1980) << 9) | (11 << 5) | 19) << 16
+DATE = '02.12.2026'
+STAMP = (((2026 - 1980) << 9) | (12 << 5) | 2) << 16
 CHIP, EXP = 0x150000, 0x570000 + 0x80000     # the slave's BaseMem; ExpMem: game plus Kickstart
 
 
@@ -113,9 +113,9 @@ def check_archive(archive, expected, blocks):
           'build identity, no original files or blocks, versions, slave header and icons')
 
 
-NOTICE = ('**Early alpha, unoptimized.** Expect it to be slow and to stop on paths the tests have '
-          'not reached; the digitised speech is not in this version. Read [what to expect]'
-          '(https://github.com/Vesuri/wc2#what-to-expect-from-01) before installing.\n\n')
+NOTICE = ('**Early alpha.** Expect it to run more slowly than on the PC and to stop on paths the '
+          'tests have not reached. Read [what to expect]'
+          '(https://github.com/Vesuri/wc2#what-to-expect-from-02) before installing.\n\n')
 FOOTER = ('\nThe game files are not included: the installer installs them from your own seven '
           'Wing Commander II PC floppies.\n')
 

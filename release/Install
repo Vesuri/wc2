@@ -1,11 +1,11 @@
 ; Wing Commander II WHDLoad installation. Commodore Installer V43 or newer.
 ; From Secret Weapons of the Luftwaffe's Install (docs/upstream.md): WHDLoad Install
 ; Template conventions.
-; $VER: Install 0.1 (19.11.2026)
+; $VER: Install 0.2 (02.12.2026)
 (set @app-name "Wing Commander II")
 (set #prefix "WC2")
 (set #exe-version 0)			;the game executable this install accepts: its $VER:
-(set #exe-revision 1)			;must read exactly #exe-version.#exe-revision
+(set #exe-revision 2)			;must read exactly #exe-version.#exe-revision
 (set #exe-url "https://github.com/Vesuri/wc2/releases")
 (if (< @installer-version (* 43 65536))
   (abort "This installation requires Amiga Installer 43 or newer."))

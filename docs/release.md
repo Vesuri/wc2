@@ -19,7 +19,7 @@ provenance; [upstream.md](upstream.md) the imports). Slave: [whdload.md](whdload
 
 ## Version
 
-`VERSION` (`0.1`) and the date 19.11.2026 appear literally in: `Wc2` `$VER`
+`VERSION` (`0.2`) and the date 02.12.2026 appear literally in: `Wc2` `$VER`
 (`src/platform/amiga/version.s`), the slave's `slv_info` and `$VER`, `WC2InstallData`
 `$VER` (`tools/install-data/install_config.h`), `Install` (`$VER`, `#exe-version`,
 `#exe-revision`), the ReadMe's History, the archive names and the LHA date stamp. The

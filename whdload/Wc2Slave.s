@@ -47,10 +47,10 @@ slv_DontCache dc.b "(Wc2)",0
 slv_name dc.b "Wing Commander II: Vengeance of the Kilrathi",0
 slv_copy dc.b "1991 Origin Systems",0
 slv_info dc.b "Amiga port by Vesuri",10
-        dc.b "Version 0.1 alpha (19.11.2026)",10
+        dc.b "Version 0.2 alpha (02.12.2026)",10
         dc.b "Help quits",0
 slv_config dc.b "C1:B:Analog joystick in port 2;",0
-        dc.b "$VER: Wc2.slave 0.1 (19.11.2026)",0
+        dc.b "$VER: Wc2.slave 0.2 (02.12.2026)",0
 _program dc.b "Wc2",0
 _args_tail dc.b 10,0
 _args_analog dc.b "ANALOGJOYSTICK ",0

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ORIGINAL_HASHES = {line.split()[0] for name in ('archives', 'disk-images', 'disk-files', 'install')
                    for line in (ROOT / f'reference/{name}.sha256').read_text().splitlines() if line.strip()}
 PREFIX = 'WC2 Install'
-STAMP = release.dos_stamp(2026, 11, 19)
+STAMP = release.dos_stamp(2026, 12, 2)
 ICONS = ROOT / 'release/icons'
 
 
