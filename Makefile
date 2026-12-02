@@ -327,6 +327,7 @@ build/tools/fm_effect_check: tools/fm_effect_check.cpp src/platform/amiga/fm_pau
 	cc -O2 -std=c99 -Wall -Wextra -Werror -c -o build/tools/fm_effect_paula.o src/platform/amiga/fm_paula.c
 	c++ -O2 -std=c++17 -Isrc/platform/amiga -I$(NUKED) -o $@ $< build/tools/fm_effect_paula.o $(NUKED)/nukedopl.cpp
 tmp/sound/sfx-writes.csv: tools/sfx_capture.py
+	mkdir -p tmp/sound
 	nice -n $(NICE) $(PYTHON) tools/sfx_capture.py > tmp/sound/sfx-capture.txt
 t-fm-effect: build/tools/fm_effect_check tmp/sound/sfx-writes.csv
 	$(call RUN,fm-effect,sh -c 'mkdir -p tmp/sound/sfx-wav && build/tools/fm_effect_check tmp/sound/sfx-writes.csv tmp/sound/sfx-wav')
