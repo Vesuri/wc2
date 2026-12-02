@@ -121,6 +121,7 @@ every INT 67h as `int` and, with --services, from module code as `svc`/`svc_ret`
     if not events.exists():
         raise ValueError(f'{trace}: no events.csv for the EMS frame mapping')
     pages = [None] * 4
+    saved = {}
     ints = svcs = 0
     pending = None
     reached = False
@@ -162,6 +163,14 @@ every INT 67h as `int` and, with --services, from module code as `svc`/`svc_ret`
             elif fn == 0x45:
                 pages = [f'mapped after handle {dx:x} was released'
                          if isinstance(p, tuple) and p[0] == dx else p for p in pages]
+            elif fn == 0x47:    # save the page map under handle DX (one per handle)
+                if dx in saved:
+                    raise ValueError(f'EMS map saved twice under handle {dx:x}')
+                saved[dx] = list(pages)
+            elif fn == 0x48:    # restore handle DX's saved map, releasing it
+                if dx not in saved:
+                    raise ValueError(f'EMS map restored under handle {dx:x} without a save')
+                pages = saved.pop(dx)
             elif fn not in (0x40, 0x41, 0x42, 0x43, 0x46, 0x4b, 0x4c):
                 raise ValueError(f'EMS function {fn:02x}h is not modelled')
     proc.stdout.close()

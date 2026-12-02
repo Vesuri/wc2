@@ -9,9 +9,18 @@ Items are in work order; numbers are identifiers and are not reused.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.
-    Authorized: `TM.DRV+00E93`, the run-length image drawer (owner, 2026-12-02; the main
-    menu's full-screen background a frame and 7.5% of the fight; PC WC1's identical code
-    and the CD32's `E:2efe8`, [wc1-cross-reference.md](wc1-cross-reference.md)).
+    Authorized: `WC2.EXE+56EF0`, `strchr` (owner, 2026-12-02): the key reader
+    `WC2.EXE+10100` calls it for each of the 128 scan codes at every input tick, about 22
+    generated instructions a byte scanned; DERIVED about 20% of the intro's station shot,
+    6% of the starfield, 7% of a scene load.
+    Candidates, biggest first (2 s profiles of the intro on the 68030 model,
+    `tools/perf_menu.py --scene`, MEASURED): SUPERTM.DRV's run-length drawer (entry
+    `+06DC3`, loop `+072CE`-`+07426`; the station 33%, the starfield 23%, the emperor's
+    close-up 20.6%), TM.DRV+00E93's format with another origin, clip and row table; the
+    allocator `WC2.EXE+16254` (28% of a scene load) with its pointer helpers `+56E50`,
+    `+56E80`, `+56EB0`; the C library's other routines (`strlen` `+56F90`, `strcpy`
+    `+56F60`, about 1% each in the intro) after one census over the menu, intro and fight
+    fixtures.
 38. Machines and gate 7 (P7.12): the 68040 and 68060 models, a frame recorder for real
     hardware. The 68040 fixture (`tools/perf_flight.py --cpu 68040 --no-profile`) stopped
     before its mark in 3 runs of 3, while the same keys under a gdb script with flight

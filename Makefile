@@ -190,14 +190,14 @@ BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
 TESTS = t-lint t-decode t-guards $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
-	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes
+	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 test-sabotage: gen-check
 	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-		t-sab-compute-contract t-sab-compute-code-writes
+		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw
 
 t-lint:
 	$(call RUN,lint,$(PYTHON) -m translator.check lint)
@@ -242,6 +242,13 @@ t-compute-code-writes:
 	$(call RUN,compute-code-writes,$(PYTHON) tests/test_compute_code_writes.py)
 t-sab-compute-code-writes:
 	$(call RUN,sabotage-compute-code-writes,$(PYTHON) tests/test_compute_code_writes.py --sabotage)
+# TM.DRV's image drawer native (image_draw, src/runtime/compute_image.s, open-work 37)
+# against the original on the recorded entries (tools/native_entries.py image TM.DRV+eb8
+# 1,20,100 --milestones m1b,m5f) and synthetic images, both EMS harness modes; plants.
+t-image-draw:
+	$(call RUN,image-draw,$(PYTHON) tests/test_image_draw.py)
+t-sab-image-draw:
+	$(call RUN,sabotage-image-draw,$(PYTHON) tests/test_image_draw.py --sabotage)
 
 # Host image: the generated program and the runtime for tests/host_run.py (P5).
 AMIGA_TOOLCHAIN ?= $(HOME)/.local/opt
@@ -251,7 +258,7 @@ VASMELF  = $(VASM) -quiet -m68020 -Felf -x -nowarn=62
 RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Isrc/runtime -DWC2_SYNC
 RUNTIME_C = $(wildcard src/runtime/*.c)
-HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o \
+HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/compute_image.o \
 	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/program.o
 
 build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)
@@ -261,6 +268,11 @@ build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)
 build/host/rt_entry.o: src/runtime/rt_entry.s
 	@mkdir -p $(dir $@)
 	$(VASMELF) -Isrc/runtime -o $@ $<
+
+# the native compute rows (annotations/hle.csv kind compute) on the generated equates
+build/host/compute_%.o: src/runtime/compute_%.s build/gen/equates.i
+	@mkdir -p $(dir $@)
+	$(VASMELF) -Ibuild/gen -o $@ $<
 
 build/host/host_s.o: src/platform/host/host.s
 	@mkdir -p $(dir $@)

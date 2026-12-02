@@ -59,6 +59,20 @@ in the [port plan](port-plan.md#p7-performance-gate-7).
   - **Paired runs:** `tools/ab_runs.py freeze ARM`, then `flight SESSION ARM... --scene S`:
     interleaved runs, tool fingerprints checked, results never overwritten. A frame-time
     claim needs arm ranges of run medians that do not overlap.
+- **Menu and intro fixtures** (`tools/perf_menu.py OUT --scene S`, `amiga/perf_menu.gdb`): the
+  same image and model, no key pressed in the window, so the window is the same guest work
+  in every build. menu: from BUTTONS.V00's open, the main menu's opening animation (the
+  background, TM.DRV+00E93, every frame) for `--fields` fields; the field at each
+  `plat_present`, as `ab_runs.py flight --scene menu`. The intro scenes follow
+  `play_walk.sh` to Start New Game; the intro's groups each open MUSIC.A00 (the PC
+  reference: ORIGIN PRESENTS at 0 s, the space station at 24.95 s, Tolwyn's office at
+  92.03 s): intro marks at the first (the scene load), titles at the first and the second
+  (the group's length, against the PC's 24.95 s), starfield 300 fields after the first,
+  station 50 fields after SHIP.V08, emperor 50 fields after PEOPLE.V13 (the emperor's
+  close-up; Enter does not skip the station shot). `--profile [--profile-fields N]`: a
+  profile of at most 100 fields (FS-UAE's limit) from the mark, `profile.txt`, `tree.txt`
+  and `tree.json`, the capture deleted unless `--keep-capture`; the frame and the DAC at
+  the mark in `mark-frame.bin` (A0000h order) and `mark-dac.bin`, to check the scene.
 - **Profile report** (`tools/profile_report.py CAPTURE ELF`): class, module, guest routine
   and instruction, and runtime shares of a `monitor profile` capture; up to 2% of a field
   without a record is reported as unattributed (SWOTL's rule), more refuses the capture.

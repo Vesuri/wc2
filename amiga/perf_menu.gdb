@@ -1,0 +1,47 @@
+# P7 menu fixture (docs/perf-method.md): the main menu's opening animation, driven by
+# a KEYS script (tools/perf_menu.py) that marks with `shot` when BUTTONS.V00 opens and
+# again @FIELDS@ fields later. Between the marks: the PAL field at each published
+# frame (plat_present), one gdb stop per frame; or, with @PROFILE@ 1, an
+# instruction profile of @PFIELDS@ fields (FS-UAE's limit 100) from the first mark instead (@OUT@). Filled by tools/perf_menu.py.
+set pagination off
+set confirm off
+break *rt_stop
+commands
+  silent
+  x/s *(char **)($sp+4)
+  quit 1
+end
+break Wc2::handBack
+commands
+  silent
+  printf "WC2_PERF_HANDBACK\n"
+  quit 1
+end
+break amiga_script_mark
+continue
+printf "WINDOW_MARK field %u presents %u\n", amiga_frames, amiga_presents
+# the frame and the DAC at the mark (guest A0000h+o at rt_guest - A0000h - o), to see the scene
+set $g = *(unsigned char **)&rt_guest
+dump binary memory @SHOTDIR@/mark-frame.bin $g-0xa0000-63999 $g-0xa0000+1
+set $d = (char *)rt_dac
+dump binary memory @SHOTDIR@/mark-dac.bin $d $d+768
+if @PROFILE@
+  delete
+  printf "PROFILE_START field %u\n", amiga_frames
+  monitor profile @PFIELDS@ "" "@OUT@"
+  printf "PROFILE_END field %u\n", amiga_frames
+  printf "WC2_PERF_OK\n"
+  quit 0
+end
+break plat_present
+set $n = 0
+while 1
+  continue
+  if $pc == (unsigned int) &amiga_script_mark
+    printf "WINDOW_END field %u presents %u\n", amiga_frames, amiga_presents
+    printf "WC2_PERF_OK\n"
+    quit 0
+  end
+  printf "FRAME %d field %u\n", $n, amiga_frames
+  set $n = $n + 1
+end

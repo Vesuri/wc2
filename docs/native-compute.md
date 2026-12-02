@@ -4,6 +4,12 @@
 > and methods apply here; its addresses, measurements, step history and decisions are
 > SWOTL's, kept for reference until a WC2 phase re-derives them.
 
+WC2's rows (open-work 37): `image_draw`, TM.DRV's run-length image drawer
+(`TM.DRV+00EB8`-`00FD8`, owner 2026-12-02), hand-written in `src/runtime/compute_image.s`
+with the original x86 as its oracle (`tests/test_image_draw.py`, `make t-image-draw`); it
+declines before any write where it would not be exact, and marks its frame stores with one
+`rt_vram_mark` call a record, clipped to the frame.
+
 Enabled: the user-authorized (2026-10-21, native-plan U2)
 transform from `xform20`, since 2026-10-24 (U10, F3b) the whole `B52D`
 wrapper with `B54B`: pushes stored, SI/DI/BP restored, `retf` generated. The user-authorized

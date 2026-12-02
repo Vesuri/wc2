@@ -2527,10 +2527,18 @@ def check(milestone: str, timeout: int, amiga: Path | None, sabotage: str | None
         marked[y * 320 + lo:y * 320 + hi] = b"\1" * max(0, hi - lo)
     if not h.presents and any(h.vram_written):
         problems.append(f"{sum(h.vram_written)} pixels stored to video memory and no frame presented")
+    # as at each present: present() clears the marks of rows whose blocks did not
+    # change without calling plat_present (D19), so a store since the last present
+    # outside the marks must hold the value the display shows (owner, 2026-12-02)
     unmarked = outside(h.vram_written, marked)
     if unmarked:
-        problems.append(f"{len(unmarked)} pixels stored since the last present and not marked, "
-                        f"first x={unmarked[0] % 320} y={unmarked[0] // 320}")
+        vram = h.gmem(0xA0000, 64000)
+        changed = [o for o in unmarked if vram[o] != h.display[o]]
+        print(f"stored since the last present and not marked: {len(unmarked)} pixels, "
+              f"{len(changed)} unlike the display")
+        if changed:
+            problems.append(f"{len(changed)} pixels stored since the last present, not marked and "
+                            f"unlike the display, first x={changed[0] % 320} y={changed[0] // 320}")
     print(f"frame presents: {h.presents}")
     print(f"hardware interrupts: {h.irq_i} replayed, {len(script['irqs'])} in the reference")
     print(f"VGA status reads: {sum(r[2] for r in h.retrace)} in the reference")

@@ -2,7 +2,7 @@
 """Paired frames-fixture runs of frozen build arms (docs/perf-method.md).
 
   ab_runs.py freeze ARM
-  ab_runs.py flight SESSION ARM... [--scene quiet|fight] [--runs 3] [--no-profile]
+  ab_runs.py flight SESSION ARM... [--scene quiet|fight|menu] [--runs 3] [--no-profile]
 
 From X-Wing's tools/ab_runs.py (0d20bcd; SWOTL's, adapted there): SWOTL's bench,
 frames and flyby fixtures become the flight frames fixtures (tools/perf_flight.py),
@@ -15,6 +15,7 @@ freeze  copies amiga/out/Wc2.exe and Wc2.elf (the non-release image: make amiga)
 flight  runs the arms interleaved (run 1 of every arm, then run 2, ...) into
         SESSION/<arm>/<scene>-<n>/, never overwriting a run, and writes
         SESSION/<scene>-summary.json: per arm the frame-interval medians and their range.
+        menu: the main menu's opening animation (tools/perf_menu.py, no profile).
         The first run records the instruments' fingerprints (SESSION/tools.json); every
         later run checks them, so one session never mixes tool versions.
 Claims: a frame-time gain only when the arms' ranges of run medians do not overlap.
@@ -33,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHARE = Path(os.environ.get("AMIGA_SHARE") or Path.home() / ".local/share/amiga")
 FILES = (SHARE / "env.sh", SHARE / "fsuae_common.sh", ROOT / "amiga/debug.sh",
          ROOT / "amiga/perf_flight.gdb", ROOT / "tools/perf_flight.py", ROOT / "tools/profile_report.py",
+         ROOT / "amiga/perf_menu.gdb", ROOT / "tools/perf_menu.py",
          ROOT / "manifest/perf-tools.sha256")
 
 
@@ -78,8 +80,12 @@ def flight(session, arms, scene, runs, profile):
             out = session / arm.name / f"{scene}-{n}"
             if out.exists():
                 sys.exit(f"{out} already measured; never overwrite a measurement")
-            cmd = [sys.executable, str(ROOT / "tools/perf_flight.py"), str(out), "--scene", scene,
-                   "--exe", str(arm / "Wc2.exe"), "--elf", str(arm / "Wc2.elf")] + ([] if profile else ["--no-profile"])
+            if scene == "menu":
+                cmd = [sys.executable, str(ROOT / "tools/perf_menu.py"), str(out),
+                       "--exe", str(arm / "Wc2.exe"), "--elf", str(arm / "Wc2.elf")]
+            else:
+                cmd = [sys.executable, str(ROOT / "tools/perf_flight.py"), str(out), "--scene", scene,
+                       "--exe", str(arm / "Wc2.exe"), "--elf", str(arm / "Wc2.elf")] + ([] if profile else ["--no-profile"])
             r = subprocess.run(cmd, capture_output=True, text=True)
             print(r.stdout.strip() or r.stderr.strip()[-500:], flush=True)
             if r.returncode:
@@ -101,7 +107,7 @@ def main():
     m = sub.add_parser("flight")
     m.add_argument("session")
     m.add_argument("arms", nargs="+")
-    m.add_argument("--scene", choices=("quiet", "fight"), default="fight")
+    m.add_argument("--scene", choices=("quiet", "fight", "menu"), default="fight")
     m.add_argument("--runs", type=int, default=3)
     m.add_argument("--no-profile", action="store_true")
     args = ap.parse_args()

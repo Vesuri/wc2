@@ -1,7 +1,8 @@
 """Exact original REP decoder slices, used only by diagnostic replay builds.
 
 Copied from Secret Weapons of the Luftwaffe's tests/rep_replay.py (commit pinned in
-manifest/references.tsv) and adapted: no compute objects or joystick wrapper. DOSBox-X
+manifest/references.tsv) and adapted: the compute objects src/runtime/compute_*.s builds, no
+joystick wrapper. DOSBox-X
 restarts a REP instruction when its cycle slice ends (dosbox-x-xwing-rep-chunks.patch,
 trace/rep.csv), so an interrupt taken inside one lands at a slice boundary; the host
 replays those boundaries at the REP's poll point (tests/host_run.py)."""
@@ -116,6 +117,7 @@ def host_image(labels):
     sources and labels; the link also by the runtime objects."""
     objects = [ROOT / 'build/host' / (p.stem + '.o') for p in sorted((ROOT / 'src/runtime').glob('*.c'))]
     objects += [ROOT / 'build/host' / n for n in ('host_s.o', 'host.o', 'rt_entry.o')]
+    objects += [ROOT / 'build/host' / (p.stem + '.o') for p in sorted((ROOT / 'src/runtime').glob('compute_*.s'))]
     inputs = [Path(__file__)] + sorted((ROOT / 'translator').glob('*.py')) + \
         sorted((ROOT / 'annotations').glob('*.csv')) + sorted((ROOT / 'build/gen').glob('*.s'))
     digest = hashlib.sha256(('\n'.join(labels)).encode())
