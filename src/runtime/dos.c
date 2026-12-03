@@ -375,6 +375,20 @@ static void close_file(void)
     set_cf(0);
 }
 
+/* n bytes from s into reversed guest memory ending (one past the byte for s[0])
+ * at end: longs byte-swapped (open-work 40; the 68020's unaligned stores),
+ * then the tail bytes. */
+static void reversed(uint8_t *end, const uint8_t *s, uint32_t n)
+{
+    for (; n >= 4; n -= 4, s += 4) {
+        end -= 4;
+        *(rt_u32 *)end = __builtin_bswap32(*(const rt_u32 *)s);
+    }
+    while (n--) {
+        *--end = *s++;
+    }
+}
+
 static void read_file(void)
 {
     int32_t f = file_of(rt_r.bx);
@@ -391,7 +405,7 @@ static void read_file(void)
     file_action[sft] = FILE_READ;
     /* Through a buffer: a short read (end of file) must leave the rest of the
      * reversed span untouched. */
-    static uint8_t buf[0x1000];
+    static uint8_t buf[0x1000] __attribute__((aligned(4)));
     uint32_t got = 0, want;
     int32_t n;
     do {
@@ -402,11 +416,7 @@ static void read_file(void)
             return;
         }
         rt_sfx_input(buf, (uint32_t)n);
-        uint8_t *d = rt_span(a + got, 1);
-        rt_wrote(a + got, (uint32_t)n);
-        for (int32_t k = 0; k < n; ++k) {
-            *d-- = buf[k];
-        }
+        reversed(rt_span_w(a + got, (uint32_t)n) + n, buf, (uint32_t)n);
         got += (uint32_t)n;
     } while ((uint32_t)n == want && got < rt_r.cx);
     rt_r.ax = (uint16_t)got;

@@ -30,6 +30,19 @@ static uint16_t pages[EMS_HANDLES];   /* 0: free; handle 0 is the operating syst
 static uint8_t page_of[EMS_HANDLES][RT_EMS_PAGES], used[RT_EMS_PAGES];
 uint16_t rt_ems_mapped[EMS_PHYS];     /* store page + 1, 0: none */
 uint8_t rt_ems_live[EMS_PHYS];        /* the frame page holds the mapped page's bytes */
+/* A live frame page mapped away holds the old slot's bytes until the frame
+ * page is copied into (expose) or the slot's bytes are needed elsewhere: its
+ * write-back is owed (open-work 40). rt_ems_owed[j]: that slot, live nowhere,
+ * its store stale, while frame page j maps another; 0: none. Mapped back at j
+ * it is live again without a copy; mapped at another frame page it stays owed
+ * there, that page's guards take the C path (rt_ems_fast 1), which settles the
+ * write-back first (guard), as does copying it in (expose). WC2's INT 08h
+ * callback slides the frame's four pages one page down and restores them (the
+ * resolver WC2.EXE+15831): with every page live at the interrupt (the intro)
+ * that cost 8 page copies a tick; now none. Captures show an owed slot from
+ * frame page j (tests/host_run.py host_ems_pages, amiga/milestone.gdb.in). */
+uint16_t rt_ems_owed[EMS_PHYS];
+#define owed rt_ems_owed
 /* rt_entry.s EMS_GUARD's table (X-Wing 5f720a2), per frame page: the store
  * displacement (mapped, not live, no live alias: guard()'s rule), 0 (live or
  * unmapped: the frame), or 1 (a live alias: the C path copies it in). */
@@ -129,7 +142,11 @@ static void __attribute__((noinline)) refresh(void)
         for (int j = 0; any && j < EMS_PHYS; ++j) {
             alias |= j != k && mapped[j] == mapped[k] && live[j];
         }
-        rt_ems_fast[k] = live[k] || !mapped[k] ? 0 : alias ? 1
+        int held = 0;
+        for (int j = 0; j < EMS_PHYS; ++j) {
+            held |= mapped[k] && owed[j] == mapped[k];
+        }
+        rt_ems_fast[k] = live[k] || !mapped[k] ? 0 : alias || held ? 1
                          : (int32_t)(store(mapped[k]) - frame_page(k));
     }
 }
@@ -154,12 +171,37 @@ static uint8_t map(uint8_t phys, uint16_t page, uint16_t handle)
     return map_slot(phys, slot);
 }
 
+/* Frame page k's owed write-back, before its bytes are replaced or its slot's
+ * store is read. Separate and not inlined: host_run.py's sabotage "ems-owed"
+ * returns at once. */
+static void __attribute__((noinline)) settle(uint8_t k)
+{
+    if (owed[k]) {
+        copy(store(owed[k]), frame_page(k));
+        owed[k] = 0;
+    }
+}
+
+/* Slot's store current: the frame page that owes it written back. */
+static int settle_slot(uint16_t slot)
+{
+    for (uint8_t j = 0; slot && j < EMS_PHYS; ++j) {
+        if (owed[j] == slot) {
+            settle(j);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* The frame page shows its mapped page's bytes from now on. */
 static void expose(uint8_t phys)
 {
     if (live[phys] || !mapped[phys]) {
         return;
     }
+    settle_slot(mapped[phys]);
+    settle(phys);
     rt_wrote(lin(EMS_FRAME, 0) + phys * RT_EMS_PAGE, RT_EMS_PAGE);
     copy(frame_page(phys), store(mapped[phys]));
     live[phys] = 1;
@@ -193,7 +235,15 @@ static uint8_t map_slot(uint8_t phys, uint16_t slot)
             expose(phys);
         }
         if (live[phys]) {
-            copy(store(mapped[phys]), frame_page(phys));
+            int alias = 0;
+            for (int k = 0; k < EMS_PHYS; ++k) {
+                alias |= k != phys && mapped[k] == mapped[phys];
+            }
+            if (slot && !alias) {
+                owed[phys] = mapped[phys];      /* the frame page still holds it */
+            } else {
+                copy(store(mapped[phys]), frame_page(phys));
+            }
         }
         mapped[phys] = 0;
     }
@@ -202,12 +252,17 @@ static uint8_t map_slot(uint8_t phys, uint16_t slot)
         refresh();
         return 0;
     }
+    int held = owed[phys] == slot;      /* its bytes never left this frame page */
+    if (held) {
+        owed[phys] = 0;
+    }
     for (int k = 0; k < EMS_PHYS; ++k) {
         if (mapped[k] == slot && live[k]) {
             copy(store(slot), frame_page(k));   /* an alias's writes reach the new mapping */
         }
     }
     mapped[phys] = slot;
+    live[phys] = (uint8_t)held;
     for (int k = 0; k < EMS_PHYS; ++k) {
         if (mapped[k] == slot && (addresses(G_DS, (uint8_t)k) || addresses(G_SS, (uint8_t)k))) {
             expose((uint8_t)k);
@@ -248,6 +303,13 @@ static int32_t guard(uint16_t seg, uint32_t offset, uint32_t bytes)
         uint32_t a = base + offset, z = a + bytes - 1;
         if (a >= first && z < first + EMS_PHYS * RT_EMS_PAGE) {
             uint8_t k = (uint8_t)((a - first) / RT_EMS_PAGE), last = (uint8_t)((z - first) / RT_EMS_PAGE);
+            int settled = 0;
+            for (uint8_t p = k; p <= last; ++p) {
+                settled |= settle_slot(mapped[p]);   /* an owed slot's store made current */
+            }
+            if (settled) {
+                refresh();
+            }
             int32_t d = 0;
             int same = 1;
             for (uint8_t p = k; same && p <= last; ++p) {
@@ -351,9 +413,27 @@ void __attribute__((noinline)) rt_ems_cache_restore(void)
 }
 
 /* Separate and not inlined: host_run.py's sabotage "ems-irq" returns at once. */
+/* At an interrupt's return an interrupted guard or a held cache may hold a
+ * store displacement: no mapped slot's store is left stale (owed). Separate and
+ * not inlined: host_run.py's sabotage "ems-leave-settle" returns 0 at once. */
+static int __attribute__((noinline)) settle_mapped(void)
+{
+    int settled = 0;
+    for (uint8_t j = 0; j < EMS_PHYS; ++j) {
+        for (uint8_t k = 0; owed[j] && k < EMS_PHYS; ++k) {
+            if (mapped[k] == owed[j]) {
+                settle(j);
+                settled = 1;
+            }
+        }
+    }
+    return settled;
+}
+
 void __attribute__((noinline)) rt_ems_irq_leave(void)
 {
     irq_held = 0;
+    int settled = settle_mapped();
     for (uint8_t k = 0; k < EMS_PHYS; ++k) {
         if (mapped[k] != irq_mapped[k]) {
             ++rt_ems_irq_remaps;
@@ -361,7 +441,7 @@ void __attribute__((noinline)) rt_ems_irq_leave(void)
             return;
         }
     }
-    int changed = 0;
+    int changed = settled;
     for (uint8_t k = 0; k < EMS_PHYS; ++k) {
         changed |= live[k] != irq_live[k];
         if (live[k] && !irq_live[k]) {

@@ -35,11 +35,21 @@ set $g = *(unsigned char **)&rt_guest
 dump binary memory @OUT@/state.bin $g+1 $g+17
 dump binary memory @OUT@/ram.bin $g-0xfffff $g+1
 # EMS model (ems.c): a frame page not yet copied in shows its mapped store page
-# (store(): slot s at 0x40 - s pages after the state block, runtime.h RT_EMS_STORE_PAGES)
+# (store(): slot s at 0x40 - s pages after the state block, runtime.h RT_EMS_STORE_PAGES),
+# or, while its write-back is owed (rt_ems_owed[j]), frame page j (frame_page(): guest
+# E0000h + j pages, reversed as the store)
 set $k = 0
 while $k < 4
   if rt_ems_live[$k] == 0 && rt_ems_mapped[$k] != 0
-    eval "dump binary memory @OUT@/ems-page%d.bin %lu %lu", $k, (unsigned long)($g+17+(0x40-rt_ems_mapped[$k])*0x4000), (unsigned long)($g+17+(0x41-rt_ems_mapped[$k])*0x4000)
+    set $src = (unsigned long)($g+17+(0x40-rt_ems_mapped[$k])*0x4000)
+    set $j = 0
+    while $j < 4
+      if rt_ems_owed[$j] == rt_ems_mapped[$k]
+        set $src = (unsigned long)($g-(0xe0000+($j+1)*0x4000)+1)
+      end
+      set $j = $j + 1
+    end
+    eval "dump binary memory @OUT@/ems-page%d.bin %lu %lu", $k, $src, $src+0x4000
   end
   set $k = $k + 1
 end

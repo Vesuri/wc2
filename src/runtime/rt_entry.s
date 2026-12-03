@@ -65,7 +65,7 @@ G_DS	equ	1
 	xref	rt_deliver_cs
 	xref	rt_deliver_ip
 	xref	rt_deliver_code
-	xref	rt_int_c
+	xref	rt_int_c,rt_int67_c,rt_bench
 	xref	rt_irq_c
 	xref	rt_bios_int08_c
 	xref	rt_bios_int15_c
@@ -162,7 +162,13 @@ rt_int:
 	ifd WC2_REPLAY
 	jsr rt_replay_enter
 	endif
-	addq.b	#1,rt_irq_mask		; services hold the CIA tick (machine.c)
+	cmpi.b	#$67,d6
+	bne.s	.full
+	cmpi.l	#$c4010004,-$19f(a6)	; vector 67h the reference's (machine.c vectors[])
+	bne.s	.full
+	tst.b	rt_bench
+	beq.s	int67
+.full:	addq.b	#1,rt_irq_mask		; services hold the CIA tick (machine.c)
 	bsr	save_regs
 	move.l	d7,-(a7)
 	move.l	d6,-(a7)
@@ -170,6 +176,7 @@ rt_int:
 	addq.l	#8,a7
 deliver_or_return:
 	subq.b	#1,rt_irq_mask
+deliver_or_return_all:
 	move.l	d0,-(a7)
 	bsr	load_regs
 	move.l	(a7)+,d7
@@ -179,6 +186,26 @@ rt_exit:	; back to generated code (tests/host_run.py: service returns)
 	jsr rt_replay_return
 	endif
 	rts
+; INT 67h with the vector the reference's (machine.c rt_int67_c, open-work 40):
+; the service changes AX, BX and DX only, unless keyboard interrupts ran at it
+int67:
+	addq.b	#1,rt_irq_mask
+	bsr	save_regs
+	move.l	a1,-(a7)		; ES's base (C may change d0-d1/a0-a1)
+	move.l	d7,-(a7)
+	move.l	d6,-(a7)
+	jsr	rt_int67_c
+	addq.l	#8,a7
+	movea.l	(a7)+,a1
+	subq.b	#1,rt_irq_mask
+	tst.l	d0
+	bne.s	.all
+	lea	rt_r,a0
+	movem.w	(a0),d0-d3		; AX CX DX BX (save_regs' order)
+	moveq	#0,d7
+	bra	rt_exit
+.all:	moveq	#0,d0
+	bra	deliver_or_return_all
 deliver_int:	; a software interrupt's guest handler: its IRET may return elsewhere
 	move.l	d7,-(a7)		; (VROOMM's INT 3Fh re-runs the stub entry, or
 	moveq	#0,d6			; enters the overlay at a redirected return,

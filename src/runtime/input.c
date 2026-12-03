@@ -152,12 +152,15 @@ static void add_key(uint16_t key)
 }
 
 /* Production (I8): every pending keyboard event (runtime.h), as interrupts at
- * the service's INT (CS:IP its return). */
-void rt_keyboard_drain(uint16_t cs, uint16_t ip)
+ * the service's INT (CS:IP its return); returns how many. */
+uint32_t rt_keyboard_drain(uint16_t cs, uint16_t ip)
 {
+    uint32_t n = 0;
     while (key_head != rt_key_tail) {
         rt_keyboard_irq(cs, ip);
+        ++n;
     }
+    return n;
 }
 
 static void bios_key(uint8_t scan);

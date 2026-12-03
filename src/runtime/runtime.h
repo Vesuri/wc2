@@ -268,7 +268,7 @@ extern volatile uint16_t rt_key_ring[RT_KEY_RING];
 extern volatile uint8_t rt_key_tail;
 void rt_input_init(void);
 void rt_keyboard_irq(uint16_t cs, uint16_t ip);
-void rt_keyboard_drain(uint16_t cs, uint16_t ip);
+uint32_t rt_keyboard_drain(uint16_t cs, uint16_t ip);
 /* The BIOS INT 09h's call of a guest INT 15h keyboard intercept (machine.c,
  * rt_entry.s rt_key_hook): the interrupted CS:IP and the scan code in, AL and
  * CF out; the handler runs as a hardware interrupt's (rt_irq0_running). */

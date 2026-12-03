@@ -20,21 +20,13 @@ Items are in work order; numbers are identifiers and are not reused.
 40. The intro's pace (P7, owner 2026-12-02): the ORIGIN PRESENTS group lasts 107.6 s on the
     68030 model against the PC's 24.95 s, its first frame 3.88 s after MUSIC.A00's open
     against 0.33 s (MEASURED: `perf_menu.py --scene titles`; the PC's IRQ 8 events in m3's
-    trace); 100.8 s with the string natives (P7.11 N2, the A/B's median). Runtime steps,
-    biggest first:
-    - the EMS page copies of the starfield (24.6%: 192 of 16 KB in 2 s) and the emperor's
-      close-up (24.5%): the code that points DS into the frame there listed in
-      `annotations/ems-ds.csv` (D17);
-    - an INT 67h path without the interrupt's: 4,158 maps from `WC2.EXE+15831` in a scene
-      load's 2 s, `rt_int` 26%, about 6,000 cost units of path around 1,000 of service
-      (DERIVED, the call tree), taken while vector 67h is the runtime's;
-    - DOS reads copying longs with the byte swap (`rt_int21`, about 4% of a load);
-    - the owner's decision: a 70 Hz retrace for `plat_vga_status` (the ORIGIN PRESENTS fade
-      waits on the retrace 49% of its window; the PC's VGA retraces at 70 Hz, the
-      derivation follows PAL's 50 Hz beam).
-    Later: present and c2p (11% of the starfield); FM, a fixed 5-8% (prerendered music is
-    the owner's call). Acceptance per step: the group's length and the starfield's and the
-    station's frame medians in interleaved A/B runs; host lockstep m2 and m3.
+    trace); 100.8 s with the string natives (P7.11 N2), 69.3 s with the runtime steps
+    (I1: the EMS frame's slide in the music tick without page copies, INT 67h's short
+    path, DOS reads by longs; the A/B's medians). Left: item 37's natives (SUPERTM.DRV's
+    drawer, the allocator). The retrace stays on PAL's 50 Hz (D22). Later: present and
+    c2p (11% of the starfield); FM, a fixed 5-8% (prerendered music is the owner's call).
+    Acceptance per step: the group's length and the starfield's and the station's frame
+    medians in interleaved A/B runs; host lockstep m2 and m3.
 38. Machines and gate 7 (P7.12): the 68040 and 68060 models, a frame recorder for real
     hardware. The 68040 fixture (`tools/perf_flight.py --cpu 68040 --no-profile`) stopped
     before its mark in 3 runs of 3, while the same keys under a gdb script with flight

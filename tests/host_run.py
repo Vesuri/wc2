@@ -345,6 +345,9 @@ SABOTAGE = {
     "ems-cache-irq": "an interrupt's handler leaves its EMS guard caches (ems.c rt_ems_cache_restore returns at once)",
     "ems-irq": "an interrupt's handler leaves the EMS frame pages as it found them (ems.c rt_ems_irq_leave returns at once)",
     "ems-restore": "a restore row's POP DS copies nothing anywhere (ems.c rt_ems_restore_c returns at once)",
+    "ems-leave-settle": "an interrupt's return leaves a mapped slot's write-back owed (ems.c settle_mapped returns 0 at once)",
+    "ems-owed": "a frame page mapped away never writes its owed bytes back (ems.c settle returns at once)",
+    "int67-short": "INT 67h's short path services nothing (machine.c rt_int67_c returns 0 at once; fires only if rt_int takes it)",
     "ems-alias": "the EMS guard's table ignores live aliases (ems.c refresh's alias loop skipped)",
     "ems-leave-refresh": "an interrupt's return that hides a page leaves the EMS guard's table as the handler left it (ems.c rt_ems_irq_leave's refresh call dropped)",
     "stall": "the code at R_0FA8F (a poll point m1 reaches) replaced by a 68k bra.s *: the guest "
@@ -581,6 +584,12 @@ class Host:
                 raise AssertionError("ems-leave-refresh: no call of refresh in rt_ems_irq_leave")
         if sabotage == "ems-restore":
             e.write(self.syms["rt_ems_restore_c"], b"\x4e\x75")  # rts
+        if sabotage == "ems-leave-settle":   # moveq #0,d0; rts
+            e.write(self.syms["settle_mapped"], bytes.fromhex("70004e75"))
+        if sabotage == "ems-owed":
+            e.write(self.syms["settle"], b"\x4e\x75")  # rts
+        if sabotage == "int67-short":   # moveq #0,d0; rts
+            e.write(self.syms["rt_int67_c"], bytes.fromhex("70004e75"))
         if sabotage == "key-hook":
             e.write(self.syms["rt_key_hook"], bytes.fromhex("4e75"))   # rts
         if sabotage == "idle":   # moveq #0,d0; rts
@@ -2163,12 +2172,18 @@ IRQ0_HANDLER = 0x17F50000                     # CS:IP of INT 08h's handler on m4
 
 def host_ems_pages(h) -> dict:
     """The EMS model's frame pages not yet copied in (ems.c: rt_ems_live 0), as
-    their mapped store pages show them, guest order."""
+    their mapped store pages show them, guest order; a slot whose write-back is
+    owed (rt_ems_owed) as the frame page holding it shows it."""
     mapped = struct.unpack(">4H", h.mem(h.syms["rt_ems_mapped"], 8))
     live = h.mem(h.syms["rt_ems_live"], 4)
-    # ems.c store(): slot s at RT_EMS_STORE_PAGES (64) - s pages after the state block
-    return {k: h.mem(EMS_STORE + (EMS_STORE_PAGES - mapped[k]) * EMS_PAGE, EMS_PAGE)[::-1]
-            for k in range(4) if mapped[k] and not live[k]}
+    owed = struct.unpack(">4H", h.mem(h.syms["rt_ems_owed"], 8))
+
+    def page(slot):
+        if slot in owed:
+            return h.gmem(EMS_FRAME + owed.index(slot) * EMS_PAGE, EMS_PAGE)
+        # ems.c store(): slot s at RT_EMS_STORE_PAGES (64) - s pages after the state block
+        return h.mem(EMS_STORE + (EMS_STORE_PAGES - slot) * EMS_PAGE, EMS_PAGE)[::-1]
+    return {k: page(mapped[k]) for k in range(4) if mapped[k] and not live[k]}
 
 
 def ems_guard_problems(elf: Path | None, sabotage: str | None = None) -> list[str]:
@@ -2302,8 +2317,12 @@ def ems_irq_problems(elf: Path | None, sabotage: str | None = None) -> list[str]
     in) and a write there, the interrupted state back and rt_irq0_leave. With
     the interrupted DS at E030h in listed code (rt_ems_ds: the base on the store
     page) the page is in the store again with the handler's byte; with DS at
-    E030h outside listed code (rt_ems_seg: live) the handler remaps the page
-    away and back with its DS elsewhere, and the page is live again. Then a
+    E030h outside listed code (rt_ems_seg: live, a byte written there) the
+    handler remaps the page away and back with its DS elsewhere: the frame
+    page still held it (ems.c owed), so it is live again at once, the byte in
+    the frame; mapped at another frame page after the return, its store
+    holds the byte once a guard reaches it there (the owed write-back,
+    settle). Then a
     restore row's POP DS (rt_ems_restore, annotations/ems-ds.csv) with the
     interrupted DS at E030h in listed code: inside the handler it copies
     nothing and the page is in the store after the return; outside a handler,
@@ -2348,6 +2367,7 @@ def ems_irq_problems(elf: Path | None, sabotage: str | None = None) -> list[str]
             ok = ok and base == plain + store - frame0 and not live()
         else:
             ok = ok and call("rt_ems_seg") and live()
+            h.e.write(frame0 + EMS_PAGE - 1 - 0x0400, b"\x5a")   # guest E000:0400, live
         before = live()
         # IVT 08h (guest 20h..23h: IP, CS) a handler the dispatcher knows; guest bytes
         # run down from TOP, so CS then IP big-endian end at guest 20h
@@ -2359,10 +2379,22 @@ def ems_irq_problems(elf: Path | None, sabotage: str | None = None) -> list[str]
             h.e.write(frame0 + EMS_PAGE - 1 - 0x0400, b"\x5a")   # guest E000:0400
         else:
             ds(0x1000)
-            ok = ok and int67(0x4400, bx=1, dx=handle)[0] and int67(0x4400, bx=0, dx=handle)[0] and not live()
+            ok = ok and int67(0x4400, bx=1, dx=handle)[0] and not live()
+            ok = ok and int67(0x4400, bx=0, dx=handle)[0] and live()     # held: no copy
         ds(0xE030)
         ok = ok and call("rt_irq0_leave")
         byte = h.mem(store + EMS_PAGE - 1 - 0x0400, 1)
+        if not listed:  # the frame kept the byte; at frame page 1 the store has it
+            ok = ok and live() == before
+            ok = ok and h.mem(frame0 + EMS_PAGE - 1 - 0x0400, 1) == b"\x5a"
+            ds(0x1000)
+            ok = ok and int67(0x4400, bx=1, dx=handle)[0] and int67(0x4401, bx=0, dx=handle)[0]
+            h.e.write(G_ES, (0xE400).to_bytes(2, "big"))    # still owed: the guard settles it
+            ok = ok and call("rt_ems_es", 2, 0x0400)
+            byte = h.mem(store + EMS_PAGE - 1 - 0x0400, 1)
+            ok = ok and byte == b"\x5a"
+            ds(0xE030)
+            before = live()
         if listed:      # the table displaces onto the store page again (refresh at the
             ds(0xE040)  # return): another segment, which the guard caches do not hold
             ok = ok and call("rt_ems_ds", 0x40, 0x0100) and h.r("a3") == TOP - 0x7FFF - 0xE0400 + store - frame0
@@ -2371,6 +2403,53 @@ def ems_irq_problems(elf: Path | None, sabotage: str | None = None) -> list[str]
             problems.append(f"EMS over an interrupt's handler ({'listed' if listed else 'unlisted'} DS E030h): "
                             f"frame page live {live()}, want {before}; store byte {byte.hex()} "
                             f"(pc={h.r('pc'):x})")
+    # The handler slides the frame away and back, writing through its own DS on the
+    # way (WC2's INT 08h callback, ems.c rt_ems_owed), with listed code interrupted on
+    # page 0's store at frame page 0: after the return that store holds the byte
+    # (ems.c settle_mapped), as the interrupted access reads it there.
+    h = Host(image.M.REF, sabotage, elf=elf)
+    ret = h.syms["plat_exit"]
+    h.e.write(h.syms["rt_guest"], TOP.to_bytes(4, "big"))
+    rr = h.syms["rt_r"]
+
+    def call(fn, d6=0, d7=0):
+        h.e.reg_write(U.M68K["sr"], 0x2700)
+        h.e.reg_write(U.M68K["a7"], STACK_TOP - 8)
+        h.e.write(STACK_TOP - 8, ret.to_bytes(4, "big"))
+        h.e.reg_write(U.M68K["a6"], TOP)
+        h.e.reg_write(U.M68K["d6"], d6)
+        h.e.reg_write(U.M68K["d7"], d7)
+        h.e.start(h.syms[fn], ret, timeout_us=1_000_000)
+        return h.r("pc") == ret
+
+    def int67(ax, bx=0, dx=0):
+        h.e.write(rr, ax.to_bytes(2, "big") + bytes(2) + dx.to_bytes(2, "big") + bx.to_bytes(2, "big"))
+        ok = call("rt_int67")
+        return ok, int.from_bytes(h.mem(rr + 4, 2), "big")
+
+    def ds(seg):
+        h.e.write(G_DS, seg.to_bytes(2, "big"))
+
+    ok, handle = int67(0x4300, bx=3)
+    ok = ok and int67(0x4400, bx=0, dx=handle)[0] and int67(0x4401, bx=2, dx=handle)[0]
+    store = EMS_STORE + (EMS_STORE_PAGES - int.from_bytes(h.mem(h.syms["rt_ems_mapped"], 2), "big")) * EMS_PAGE
+    ds(0xE030)
+    ok = ok and call("rt_ems_ds", 0x40, 0x0100) and h.r("a3") == plain + store - frame0
+    h.e.write(TOP - 0x23, IRQ0_HANDLER.to_bytes(4, "big"))
+    ok = ok and call("rt_irq0_enter")
+    ds(0x1000)
+    ok = ok and int67(0x4400, bx=1, dx=handle)[0] and int67(0x4401, bx=0, dx=handle)[0]
+    ds(0xE400)
+    ok = ok and call("rt_ems_seg")
+    h.e.write(frame0 - EMS_PAGE + EMS_PAGE - 1 - 0x0400, b"\x5a")    # guest E400:0400, frame page 1
+    ds(0x1000)
+    ok = ok and int67(0x4401, bx=2, dx=handle)[0] and int67(0x4400, bx=0, dx=handle)[0]
+    ds(0xE030)
+    ok = ok and call("rt_irq0_leave")
+    byte = h.mem(store + EMS_PAGE - 1 - 0x0400, 1)
+    if not ok or byte != b"\x5a":
+        problems.append(f"EMS over an interrupt's handler that slides the frame: page 0's store byte "
+                        f"{byte.hex()}, want 5a (pc={h.r('pc'):x})")
     for held, seg in ((True, 0xE030), (False, 0xE030), (True, 0xE010)):
         h = Host(image.M.REF, sabotage, elf=elf)
         ret = h.syms["plat_exit"]

@@ -267,6 +267,14 @@ void rt_set_flags_word(uint16_t f)
 static uint16_t push_frame(uint16_t cs, uint16_t ip)
 {
     uint16_t sp = rt_r.sp;
+    if (sp >= 6) {      /* no wrap: one span, CS:IP as one long (rd32's order) */
+        uint32_t a = lin(G_SS, (uint16_t)(sp - 6));
+        rt_frame(a, 6);
+        rt_wrote(a, 6);
+        *(rt_u16 *)(rt_guest - a - 5) = rt_flags_word();
+        *(rt_u32 *)(rt_guest - a - 3) = (uint32_t)cs << 16 | ip;
+        return (uint16_t)(sp - 6);
+    }
     wr16(lin(G_SS, (uint16_t)(sp - 2)), rt_flags_word());
     wr16(lin(G_SS, (uint16_t)(sp - 4)), cs);
     wr16(lin(G_SS, (uint16_t)(sp - 6)), ip);
@@ -386,6 +394,31 @@ uint32_t rt_int_c(uint32_t d6, uint32_t ip)
     }
     rt_ems_segments();      /* a service may have left DS or SS at the frame */
     return 0;
+}
+
+/* INT 67h while vector 67h is the reference's (vectors[]: C401:0004, so no
+ * guest handler) and no frame bench runs: rt_entry.s rt_int's short path
+ * (open-work 40). rt_int_c's service without the owner lookup, and DS's and
+ * SS's pages (rt_ems_segments) only when one may address the frame: rt_int67
+ * changes no segment, and its maps expose the pages DS and SS meet
+ * (map_slot). Returns 0 when the service changed no guest register but AX, BX
+ * and DX (rt_entry.s then reloads only AX-BX), 1 after keyboard interrupts
+ * ran at the INT (all of them reloaded). */
+uint32_t rt_int67_c(uint32_t d6, uint32_t ip)
+{
+    uint16_t cs = (uint16_t)(d6 >> 16);
+    uint32_t full = 0;
+#ifndef WC2_SYNC
+    if (G_IF && !rt_irq0_running) {     /* as rt_int_c */
+        full = rt_keyboard_drain(cs, (uint16_t)ip) != 0;
+    }
+#endif
+    push_frame(cs, (uint16_t)ip);
+    rt_int67();
+    if (G_DS > 0xd000 || G_SS > 0xd000) {
+        rt_ems_segments();
+    }
+    return full;
 }
 
 /* -- timer (D8) ------------------------------------------------------------ */

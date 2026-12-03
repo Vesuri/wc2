@@ -235,7 +235,9 @@ diffs directly); relocated words in instructions are emitted as
   82 MB (MEASURED, `tools/ems_frame_profile.py`). Built (lazy pages, store access):
   the logical pages' storage after the state block (reversed, as guest RAM) is the
   truth and a frame page holds its mapped page's bytes only while it is live
-  (`ems.c`). A map writes a live page back and leaves the new one in the store:
+  (`ems.c`). A map writes a live page back and leaves the new one in the store
+  (the write-back owed while the frame page still holds it, `rt_ems_owed`: mapped
+  back there it is live again without a copy; open-work 40):
   - before every instruction that accesses memory through ES (`lower.py ems_guard`):
     `cmp.w #$d001,G_ES(a6)` / `bcc` out of line to `rt_ems_es` (d7 offset, d6
     bytes; 0 for a string instruction: the whole ES window), which sets a1 for the
