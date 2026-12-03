@@ -44,7 +44,7 @@ OBJECTS = obj/start.o obj/main.o obj/Wc2.o obj/Input.o obj/Pointer.o obj/Audio.o
 	obj/framework_amiga_hardware.o obj/framework_bitmap.o \
 	obj/framework_copper_list.o obj/framework_palette24.o \
 	obj/gcc8_c_support.o obj/gcc8_a_support.o obj/memory.o obj/version.o \
-	obj/amiga_platform.o obj/fm_paula.o obj/fx_play.o obj/sb_play.o obj/fm_effect_run.o obj/amiga_run.o obj/c2p_vga_030.o obj/rt_entry.o obj/compute_image.o obj/compute_string.o \
+	obj/amiga_platform.o obj/fm_paula.o obj/fx_play.o obj/sb_play.o obj/file_buffer.o obj/fm_effect_run.o obj/amiga_run.o obj/c2p_vga_030.o obj/rt_entry.o obj/compute_image.o obj/compute_string.o \
 	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(wildcard $(RUNTIME)/*.c)) obj/program.o
 
 # Sync image (docs/irq-plan.md I8): the generated sync-point checks and the
@@ -163,6 +163,8 @@ obj/fx_play.o: $(AMIGA_SRC)/fx_play.c $(AMIGA_SRC)/fx_play.h $(AMIGA_SRC)/fm_pau
 	$(CC) $(CCFLAGS) -ffreestanding -c -o $@ $<
 
 obj/sb_play.o: $(AMIGA_SRC)/sb_play.c $(AMIGA_SRC)/sb_play.h $(AMIGA_SRC)/fm_paula.h | obj
+	$(CC) $(CCFLAGS) -ffreestanding -c -o $@ $<
+obj/file_buffer.o: $(AMIGA_SRC)/file_buffer.c $(AMIGA_SRC)/file_buffer.h | obj
 	$(CC) $(CCFLAGS) -ffreestanding -c -o $@ $<
 
 obj/fm_effect_run.o: $(AMIGA_SRC)/fm_effect_run.s | obj

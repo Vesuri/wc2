@@ -377,6 +377,12 @@ t-sb-play:
 	$(call RUN,sb-play,$(PYTHON) tests/test_sb_play.py)
 t-sab-sb-play:
 	$(call RUN,sabotage-sb-play,$(PYTHON) tests/test_sb_play.py --sabotage)
+# The read-ahead for the game's files (file_buffer.c, X-Wing's) against a memory file
+# with dos.library's semantics.
+t-file-buffer:
+	$(call RUN,file-buffer,$(PYTHON) tests/test_file_buffer.py)
+t-sab-file-buffer:
+	$(call RUN,sabotage-file-buffer,$(PYTHON) tests/test_file_buffer.py --sabotage)
 # The intro's speech on Paula: the production image into the intro,
 # every DSP block played, its samples in Chip, the speaker on (tests/amiga_speech.py).
 test-amiga-speech: amiga
@@ -391,7 +397,7 @@ gates-audio:
 	@$(MAKE) -s -k -j$(JOBS) $(FM_MILESTONES:%=t-fm-paula-%) t-sab-fm-paula \
 		$(FM_UNITS:%=t-unit-test_fm_%) $(FM_UNITS:%=t-sab-fm-%) \
 		t-fm-effect t-sab-fm-effect t-fm-effect-asm t-sab-fm-effect-asm t-fx-play t-sab-fx-play \
-		t-sb-play t-sab-sb-play
+		t-sb-play t-sab-sb-play t-file-buffer t-sab-file-buffer
 
 # test-amiga (gate 5): the diagnostic replay image (tests/amiga_replay.py) replays
 # the host reference's interrupts, REP slices, 3DAh and PIT reads and clocks on the

@@ -112,7 +112,7 @@ uint8_t amiga_ntsc = 0;
 Wc2* Wc2::application = 0;
 Wc2* Wc2::active = 0;
 
-static struct Interrupt vbiInterrupt, fieldInterrupt, ioKeyboardInterrupt;
+static struct Interrupt vbiInterrupt, fieldInterrupt, ioKeyboardInterrupt, ioAudioInterrupt;
 
 // Owns the level-3 VERTB vector, so it acknowledges INTREQ itself (L11).
 static uint32_t vbiHandler()
@@ -139,11 +139,23 @@ static uint32_t fieldHandler()
     return 0;
 }
 
-// The keyboard in I/O windows, where Exec owns the VERTB vector: a server on its
-// chain (Z set: the rest of the chain runs).
+// The sound's field work in I/O windows, at the field task's level: a software
+// interrupt Exec dispatches, caused by the window's vertical blank server.
+static uint32_t ioAudioHandler()
+{
+    Audio::service();
+    return 0;
+}
+
+// The keyboard and the sound in I/O windows, where Exec owns the VERTB vector: a
+// server on its chain (Z set: the rest of the chain runs). Paula keeps playing
+// what the field task gives it, as outside a window: a window without it would
+// repeat each latched loop (a speech chunk, a note's attack) until it ends.
 static uint32_t ioKeyboardServer()
 {
     Input::keyboard();
+    Audio::verticalBlank();
+    Cause(&ioAudioInterrupt);
     return 0;
 }
 
@@ -462,7 +474,6 @@ void Wc2::beginIO()
     if (!vectorTaken || ioDepth++) {
         return;
     }
-    Audio::mute(true);
     Disable();
     AmigaHardware::setInterrupts(INTF_ALL, false);
     restoreVectors();
@@ -475,6 +486,11 @@ void Wc2::beginIO()
     ioKeyboardInterrupt.is_Node.ln_Name = (char*)"WC2 keyboard";
     ioKeyboardInterrupt.is_Data = 0;
     ioKeyboardInterrupt.is_Code = (void (*)())ioKeyboardServer;
+    ioAudioInterrupt.is_Node.ln_Type = NT_INTERRUPT;
+    ioAudioInterrupt.is_Node.ln_Pri = 0;
+    ioAudioInterrupt.is_Node.ln_Name = (char*)"WC2 sound";
+    ioAudioInterrupt.is_Data = 0;
+    ioAudioInterrupt.is_Code = (void (*)())ioAudioHandler;
     AddIntServer(INTB_VERTB, &ioKeyboardInterrupt);
     Enable();
     Permit();
@@ -497,7 +513,6 @@ void Wc2::endIO()
     AmigaHardware::setDMAChannels(DMAF_DISK | DMAF_BLITTER, false);
     AmigaHardware::setInterrupts(TAKEOVER_INTERRUPTS, true);
     Enable();
-    Audio::mute(false);
 }
 
 // A complete palette is built only in the withdrawn back list. Palette-only

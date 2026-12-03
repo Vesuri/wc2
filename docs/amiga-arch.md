@@ -61,7 +61,12 @@ DanceDiverse3 set (`Palette24Bit`, `setPalette24Bit`) is kept for it.
    inside I/O windows (L7). SWOTL: every DOS call of `amiga_platform.c` is one window
    (`Swotl::beginIO`/`endIO`): Exec's VERTB and SOFTINT vectors, saved INTENA and DISK|BLITTER DMA
    back, `Permit`; the copper display stays, a VERTB server reads the keyboard; fields the
-   OS serves are added from `GfxBase->VBCounter`.
+   OS serves are added from `GfxBase->VBCounter`. WC2's (`Wc2::beginIO`) does not mute:
+   its VERTB server also runs `Audio::verticalBlank` and causes a software interrupt for
+   `Audio::service` (X-Wing `00183a9`), so Paula gets each field's commands as outside a
+   window, with no latched loop (a speech chunk, a note's attack) repeated to the window's
+   end; the OPL state stands still in a window, the PIT tick posted while a DOS service
+   runs.
 7. **Return** in SL/VT's order (L4), then pending saves, frees, `releaseBlitterQueue`
    (L50), the previous current directory and library closes; after the finalizers `_start` replies
    the WBStartup message under `Forbid` (L84). A readable-state restore check runs in
@@ -229,8 +234,23 @@ field 1,953 after a repeated Esc on the Amiga is therefore not the original's qu
 
 ## Files
 
-Each guest DOS file call (open, create, read, write, seek, delete, directory) is one
-dos.library call in its own I/O window, relative to the current directory (L7). Saves are
+Each guest DOS file call (open, create, write, delete, directory) is one dos.library call
+in its own I/O window, relative to the current directory (L7). Reads and seeks go through
+an 8 KiB read-ahead per handle (`file_buffer.c`, X-Wing `00183a9` and `fdd5436`): a read
+or seek inside the buffered span, or a read at a file's end a short raw read marked, runs
+with no window; seeks outside it, writes, creations, deletions and truncations drop the
+buffers and the mark, so DOS's results stay those of the unbuffered calls. Its buffers
+come from the top of memory (`MEMF_REVERSE`, Secret Weapons of Luftwaffe's finding: one
+taken low under a later open split the free block a large allocation needed under
+WHDLoad). The game reads mostly 4 bytes after a seek (WC2.EXE+117F9, its file
+directories: 1,157 of m3's 1,508 reads, MEASURED); `tools/file_buffer_sweep.py`
+replays a reference's own file calls through `file_buffer.c` at each size (every count and
+position checked). Read and seek windows, MEASURED over m6's reference (`ref-m6-a`, 3,355
+reads, 4,185 seeks; unbuffered 7,540): 1 KiB 3,279, 2 KiB 3,180, 4 KiB 3,112, 8 KiB 2,994,
+16 KiB 2,872, 32 KiB 2,715 (88, 90, 92, 94, 97 and 100% of 32 KiB's saving), bytes read
+beyond those used 6.4, 12.6, 28.1, 61.3, 132.9, 250.0%; over m3's (unbuffered 3,317):
+1,312 to 1,079. `make t-file-buffer` checks it against a memory file with dos.library's
+semantics, `t-sab-file-buffer` plants fifteen faults. Saves are
 the guest's own create/write calls; L83 and L88 are not applied. Any code loaded or patched
 at runtime is followed by `CacheClearU()` (L87). The effect cache `sfx.cache` is read
 per effect straight into Chip and written by one `Write` from a Fast image (sound-plan R4);
