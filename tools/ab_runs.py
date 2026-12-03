@@ -2,7 +2,8 @@
 """Paired frames-fixture runs of frozen build arms (docs/perf-method.md).
 
   ab_runs.py freeze ARM
-  ab_runs.py flight SESSION ARM... [--scene quiet|fight|menu] [--runs 3] [--no-profile]
+  ab_runs.py flight SESSION ARM... [--scene quiet|fight|menu|titles|starfield|station] [--runs 3]
+              [--no-profile]
 
 From X-Wing's tools/ab_runs.py (0d20bcd; SWOTL's, adapted there): SWOTL's bench,
 frames and flyby fixtures become the flight frames fixtures (tools/perf_flight.py),
@@ -16,6 +17,9 @@ flight  runs the arms interleaved (run 1 of every arm, then run 2, ...) into
         SESSION/<arm>/<scene>-<n>/, never overwriting a run, and writes
         SESSION/<scene>-summary.json: per arm the frame-interval medians and their range.
         menu: the main menu's opening animation (tools/perf_menu.py, no profile).
+        titles, starfield, station: the intro's scenes (tools/perf_menu.py --scene, no
+        profile; starfield and station 250 fields); titles' figure is the ORIGIN
+        PRESENTS group's length (the window, in ms), the others' the frame-interval median.
         The first run records the instruments' fingerprints (SESSION/tools.json); every
         later run checks them, so one session never mixes tool versions.
 Claims: a frame-time gain only when the arms' ranges of run medians do not overlap.
@@ -69,6 +73,9 @@ def freeze(arm):
     (arm / "arm.json").write_text(json.dumps(dict(head=head, dirty=dirty, sha256=sums), indent=2) + "\n")
     print(f"froze {arm} at {head}{' (dirty tree)' if dirty else ''}")
 
+# tools/perf_menu.py's scenes and their window options
+INTRO = {"menu": [], "titles": [], "starfield": ["--fields", "250"], "station": ["--fields", "250"]}
+
 
 def flight(session, arms, scene, runs, profile):
     session = Path(session)
@@ -80,9 +87,9 @@ def flight(session, arms, scene, runs, profile):
             out = session / arm.name / f"{scene}-{n}"
             if out.exists():
                 sys.exit(f"{out} already measured; never overwrite a measurement")
-            if scene == "menu":
-                cmd = [sys.executable, str(ROOT / "tools/perf_menu.py"), str(out),
-                       "--exe", str(arm / "Wc2.exe"), "--elf", str(arm / "Wc2.elf")]
+            if scene in INTRO:
+                cmd = [sys.executable, str(ROOT / "tools/perf_menu.py"), str(out), "--scene", scene,
+                       "--exe", str(arm / "Wc2.exe"), "--elf", str(arm / "Wc2.elf")] + INTRO[scene]
             else:
                 cmd = [sys.executable, str(ROOT / "tools/perf_flight.py"), str(out), "--scene", scene,
                        "--exe", str(arm / "Wc2.exe"), "--elf", str(arm / "Wc2.elf")] + ([] if profile else ["--no-profile"])
@@ -91,7 +98,8 @@ def flight(session, arms, scene, runs, profile):
             if r.returncode:
                 sys.exit(f"{scene} run {out} failed")
             res = json.loads((out / "frames.json").read_text())
-            summary.setdefault(arm.name, []).append(res["median_ms"])
+            figure = (res["end_field"] - res["mark_field"]) * 20 if scene == "titles" else res["median_ms"]
+            summary.setdefault(arm.name, []).append(figure)
     out = {a: {"medians_ms": m, "range_ms": [min(m), max(m)], "median_ms": statistics.median(m)}
            for a, m in summary.items()}
     (session / f"{scene}-summary.json").write_text(json.dumps(out, indent=1) + "\n")
@@ -107,7 +115,7 @@ def main():
     m = sub.add_parser("flight")
     m.add_argument("session")
     m.add_argument("arms", nargs="+")
-    m.add_argument("--scene", choices=("quiet", "fight", "menu"), default="fight")
+    m.add_argument("--scene", choices=("quiet", "fight", *INTRO), default="fight")
     m.add_argument("--runs", type=int, default=3)
     m.add_argument("--no-profile", action="store_true")
     args = ap.parse_args()

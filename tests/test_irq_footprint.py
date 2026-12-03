@@ -13,6 +13,7 @@ instruction of the INT 0Fh handler (the smallest) and must fail its analysis wit
 its message, and each keyboard plant the intercept's (KEY_PLANTS: its entry state
 without the BIOS stub's, the proof without irq-stops.csv); each buffer-rule and
 hold plant must fail its check."""
+from collections import Counter
 from pathlib import Path
 import argparse
 import dataclasses
@@ -145,7 +146,15 @@ def buffer_rule(races=irq_monitor.buffer_races):
     # value and changes 103's races on 103 only; one that changes neither, not
     assert len(races(reads, [(102, 2, 'site', True, 15, {103})])) == 1, 'changed byte in the window passed'
     assert not races(reads, [(102, 2, 'site', True, 15, set())]), 'unchanged bytes flagged'
-    return 7
+    # a listed writer (irq-buffers.csv: site and class) passes, counted; another
+    # site or another class still races
+    counted = Counter()
+    assert not races(reads, [w(102, 15)], {('site', 'b')}, counted), 'listed writer flagged'
+    assert counted == {'site b': 2}, f'listed writer not counted per byte: {counted}'
+    assert len(races(reads, [w(102, 15)], {('other', 'b')})) == 1, 'unlisted site passed'
+    assert len(races(reads, [w(102, 15)], {('site', 'c')})) == 1, 'listed site in another class passed'
+    assert irq_monitor.buffer_writers(), 'annotations/irq-buffers.csv lists no writer'
+    return 11
 
 
 def hold_plants():
@@ -161,11 +170,14 @@ def hold_plants():
 
 
 BUFFER_PLANTS = {
-    'buffer rule: first read only': lambda reads, writes: [
+    'buffer rule: first read only': lambda reads, writes, *listed: [
         w for w in writes if w[3] and any(a in reads and reads[a][0] <= w[4] for a in range(w[0], w[0] + w[1]))],
-    'buffer rule: no races': lambda reads, writes: [],
-    'buffer rule: unchanged bytes race': lambda reads, writes: irq_monitor.buffer_races(
-        reads, [w[:5] for w in writes]),
+    'buffer rule: no races': lambda reads, writes, *listed: [],
+    'buffer rule: unchanged bytes race': lambda reads, writes, *listed: irq_monitor.buffer_races(
+        reads, [w[:5] for w in writes], *listed),
+    'buffer rule: list ignored': lambda reads, writes, *listed: irq_monitor.buffer_races(reads, writes),
+    'buffer rule: listed by site only': lambda reads, writes, listed=frozenset(), counted=None:
+        irq_monitor.buffer_races(reads, writes, {(s, c) for s, _ in listed for c in ('b', 'c')}, counted),
 }
 
 

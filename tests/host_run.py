@@ -331,6 +331,7 @@ SABOTAGE = {
     "irq-footprint": "the monitor's footprint without the INT 08h handler's tick-count write row (I3)",
     "irq-sync": "the monitor's footprint without sync rows (I3)",
     "irq-bounds": "the monitor's irq-bounds.csv bounds one lower at their top (I3)",
+    "irq-buffers": "the monitor without annotations/irq-buffers.csv's writers (I3; fires at m5 and m6)",
     "sb-block": "the second DSP block's length one byte long (the block oracle)",
     "sb-irq": "an IRQ 7 posted with the first replayed interrupt, no DSP block playing",
     "dsp-status": "the model's 22Eh status reporting no data after the DSP reset",
@@ -358,10 +359,11 @@ SABOTAGE_CATCH = {"sb-block": "SB blocks", "sb-irq": "IRQ 7 without a DSP block"
                   "dsp-status": "the model's 2a", "key-hook": "keyboard intercept",
                   "hook-cf": "svc_ret int 16", "int16-zf": "zf=", "pit": "PIT",
                   "idle": "console read with no key buffered", "idle-stack": "idle wait: stack",
-                  "stall": "stalled: no service event"}
+                  "stall": "stalled: no service event", "irq-buffers": "buffer at"}
 SPEECH = ("sb-block", "dsp-status")
 KEYED = ("key-hook", "hook-cf", "int16-zf")
 IDLED = ("idle", "idle-stack")     # a milestone whose reference waits in DOS's idle stub
+BUFFERED = {"irq-buffers": ("m5", "m6")}   # the milestones whose routes run the listed writers
 
 
 def dos_file_stamp(stamp):
@@ -2014,6 +2016,8 @@ def main(argv=None) -> int:
                     isinstance(k, int) for _, k in milestone_script(args.milestone)["keys"]):
                 continue
             if not args.plants and name in IDLED and not idle_stacks(host_reference(args.milestone)):
+                continue
+            if not args.plants and name in BUFFERED and args.milestone not in BUFFERED[name]:
                 continue
             problems = check(args.milestone, args.timeout, None, name, stall=args.stall)
             catch = SABOTAGE_CATCH.get(name, "")

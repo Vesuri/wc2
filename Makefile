@@ -190,14 +190,14 @@ BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
 TESTS = t-lint t-decode t-guards $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
-	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw
+	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 test-sabotage: gen-check
 	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw
+		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string
 
 t-lint:
 	$(call RUN,lint,$(PYTHON) -m translator.check lint)
@@ -249,6 +249,11 @@ t-image-draw:
 	$(call RUN,image-draw,$(PYTHON) tests/test_image_draw.py)
 t-sab-image-draw:
 	$(call RUN,sabotage-image-draw,$(PYTHON) tests/test_image_draw.py --sabotage)
+# The C library's strchr, strcpy and strlen natives (src/runtime/compute_string.s, open-work 37)
+t-string:
+	$(call RUN,string,$(PYTHON) tests/test_string.py)
+t-sab-string:
+	$(call RUN,sabotage-string,$(PYTHON) tests/test_string.py --sabotage)
 
 # Host image: the generated program and the runtime for tests/host_run.py (P5).
 AMIGA_TOOLCHAIN ?= $(HOME)/.local/opt
@@ -258,7 +263,7 @@ VASMELF  = $(VASM) -quiet -m68020 -Felf -x -nowarn=62
 RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Isrc/runtime -DWC2_SYNC
 RUNTIME_C = $(wildcard src/runtime/*.c)
-HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/compute_image.o \
+HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/compute_image.o build/host/compute_string.o \
 	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/program.o
 
 build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)

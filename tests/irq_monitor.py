@@ -23,7 +23,9 @@ Checks every guest memory access of a host run against I2's footprint
   handler reads through a pointer): a generated main write of a byte between the
   handler's first and last read of that byte fails (buffer_races); a write after
   the last read (a reload of bytes already played), or one that leaves the byte's
-  value as it was (the handler reads the same byte whenever it runs), is no race. The EMS page frame
+  value as it was (the handler reads the same byte whenever it runs), is no race, nor a
+  write by a site annotations/irq-buffers.csv lists for that class (the original's own
+  write into bytes the handler still reads, the reference's order; counted). The EMS page frame
   is left out of that rule: its bytes change page with every map (INT 67h, a
   service), so a linear byte is no buffer identity; frame reads are counted. The
   frame bytes ems.c's `copy` moves inside a handler (a page shown at its first
@@ -49,6 +51,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 FOOTPRINT = REPO / "build/gen/irq-footprint.csv"
+BUFFER_WRITERS = REPO / "annotations/irq-buffers.csv"
 EMS_FRAME = (0xE0000, 0xF0000)     # src/runtime/ems.c EMS_FRAME
 WRITTEN, ACCESSED, READ_OK, WRITE_OK, POINTER, BOUNDED, BUFFER = 1, 2, 4, 8, 16, 32, 64
 LIMIT = 20
@@ -62,17 +65,30 @@ DROP = "mem,1976,0xd130,w"    # WC2.EXE+0FD70..+0FD7C: the tick counts, every IN
 RUNTIME = re.compile(r"\[([0-9A-F]{4}|abs:[0-9A-F]{4}):([0-9A-F]{4})-([0-9A-F]{4})\]")
 
 
-def buffer_races(reads: dict[int, list], writes) -> list[str]:
+def buffer_writers(path: Path = BUFFER_WRITERS) -> set[tuple[str, str]]:
+    """annotations/irq-buffers.csv: (site, runtime class) of the listed writers."""
+    if not path.exists():
+        return set()
+    return {(f"{r['module']}+{int(r['offset'], 16):05X}", r["class"]) for r in csv.DictReader(path.open())}
+
+
+def buffer_races(reads: dict[int, list], writes, listed=frozenset(), counted=None) -> list[str]:
     """Generated main writes of a buffer byte between the handler's first and last
     read of that byte. reads: linear -> [first tick, last tick, class]; writes:
     (linear, size, who, generated, tick[, changed]): changed, the bytes whose
     value the write changes (absent: all). A write after a byte's last read (a
-    reload of bytes already played), or of the value the byte holds, is no race."""
+    reload of bytes already played), or of the value the byte holds, is no race;
+    nor one by a listed (site, class) writer (buffer_writers), counted in
+    `counted` (a Counter) per site and class."""
     out = []
     for lin, size, who, generated, tick, *changed in writes:
         for a in range(lin, lin + size):
             r = reads.get(a)
             if generated and r and r[0] <= tick <= r[1] and (not changed or a in changed[0]):
+                if (who, r[2]) in listed:
+                    if counted is not None:
+                        counted[f"{who} {r[2]}"] += 1
+                    continue
                 out.append(f"irq monitor: main write of {a:05X} into {r[2]}'s buffer "
                            f"at {who} (tick {tick}, byte read in ticks {r[0]}-{r[1]})")
                 break
@@ -97,10 +113,12 @@ class Monitor:
     def __init__(self, host, size: int, footprint: Path = FOOTPRINT, sabotage: str | None = None):
         """sabotage (host_run SABOTAGE, the monitor must then fail): irq-footprint
         leaves out the handler's tick-count write row (DROP), irq-sync every sync
-        row, irq-bounds narrows each bound by one at its top."""
+        row, irq-bounds narrows each bound by one at its top, irq-buffers lists no
+        buffer writer."""
         from translator import emit
         self.h = host
         self.size = size
+        self.sabotage = sabotage
         self.mem, self.runtime_rows, self.sync = [], [], defaultdict(list)
         self.depth = None
         self.dropped = None
@@ -431,7 +449,10 @@ class Monitor:
 
     # -- result ----------------------------------------------------------------
     def finish(self, out: Path | None) -> list[str]:
-        problems = list(self.problems) + buffer_races(self.buffer_reads, self.buffer_writes)
+        listed = Counter()
+        writers = set() if self.sabotage == "irq-buffers" else buffer_writers()
+        problems = list(self.problems) + buffer_races(self.buffer_reads, self.buffer_writes,
+                                                      writers, listed)
         if not self.entries:
             problems.append("irq monitor: no handler delivery (nothing checked)")
         record = dict(ticks=self.tick, handler_entries=dict(self.entries),
@@ -443,6 +464,7 @@ class Monitor:
                       runtime_class_reads=dict(sorted(self.runtime_reads.items())),
                       frame_reads=self.frame_reads, frame_service=self.frame_service,
                       buffer_bytes=len(self.buffer_reads),
+                      listed_buffer_writes=dict(sorted(listed.items())),
                       service_buffer_writes=sorted({w[2] for w in self.buffer_writes if not w[3]}))
         if out is not None:
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -450,7 +472,8 @@ class Monitor:
         print(f"irq monitor: {self.tick} handler runs ({', '.join(f'{k} {v}' for k, v in sorted(self.entries.items()))}), "
               f"{len(self.found)} sync sites hit, {sum(self.masked.values())} IF-clear and "
               f"{sum(self.services.values())} service accesses, {self.checked_bounds} bound checks, "
-              f"{len(self.buffer_reads)} buffer bytes, {self.frame_reads} frame reads, "
+              f"{len(self.buffer_reads)} buffer bytes ({sum(listed.values())} listed writer bytes), "
+              f"{self.frame_reads} frame reads, "
               f"{self.frame_service} frame bytes copied by the EMS model, "
               f"{len(problems)} problems")
         return problems

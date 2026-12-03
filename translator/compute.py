@@ -151,11 +151,13 @@ The walk is no callee here: its cells are not guest IR (D16).
                   tuple(sorted(walks)))
 
 
-def hook(service, resume, cs):
+def hook(service, resume, cs, slot=''):
     # All guest registers/state are the generated-code ABI. d7 is a result,
     # not a guest register: zero declines without changing any guest state.
-    # A row with several resumes branches to resume_dispatch on d7.
-    return [f'\tmove.l #{cs},d6', f'\tjsr {service}', '\ttst.l d7', f'\tbne {resume}']
+    # A row with several resumes branches to resume_dispatch on d7. In overlay
+    # code CS is the run-time one, the overlay stub's word 10h (slot).
+    load = ['\tmoveq #0,d6', f'\tmove.w {slot},d6'] if slot else [f'\tmove.l #{cs},d6']
+    return load + [f'\tjsr {service}', '\ttst.l d7', f'\tbne {resume}']
 
 
 def resume_dispatch(dispatch, resumes, ip):

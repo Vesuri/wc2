@@ -334,7 +334,13 @@ call; its estimate was −45–60% of the replaceable ~300K cycles per call).
   `test-host-all` and the coverage scenarios; plants: undeclared main read of `9BCA`,
   handler write outside the footprint; a generated write of a song byte between the
   handler's first and last read of that byte fails. Records the sites found, song buffer
-  location and EMS use.
+  location and EMS use. WC2 (owner, 2026-12-03): a write by a site
+  `annotations/irq-buffers.csv` lists for that runtime class is the original's own, in the
+  reference's order, and passes, counted (`listed_buffer_writes`); 19 sites for the sound
+  tick's channel-record segments `[1976:A546-A914]`, found on the m5 and m6 references
+  recorded without the C library string loops' poll points (open-work 37). Unit cases and
+  two list plants in `tests/test_irq_footprint.py`; the run plant `irq-buffers` (no list)
+  fires at m5 and m6.
 - **I4 Private-stack entry** (runtime). IRQ0 delivery at today's polls goes through
   `rt_irq_async` in sync mode (private stack, sentinel return); faults keep `deliver`.
   References unchanged; host runs match with dead stack masked. Checks: `make test` (the

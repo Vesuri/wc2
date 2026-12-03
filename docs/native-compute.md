@@ -8,7 +8,15 @@ WC2's rows (open-work 37): `image_draw`, TM.DRV's run-length image drawer
 (`TM.DRV+00EB8`-`00FD8`, owner 2026-12-02), hand-written in `src/runtime/compute_image.s`
 with the original x86 as its oracle (`tests/test_image_draw.py`, `make t-image-draw`); it
 declines before any write where it would not be exact, and marks its frame stores with one
-`rt_vram_mark` call a record, clipped to the frame.
+`rt_vram_mark` call a record, clipped to the frame. `strchr`, `strcpy` and `strlen`, the C
+library's `WC2.EXE+56EF0`, `+56F60` and `+56F90` (owner 2026-12-02), hand-written in
+`src/runtime/compute_string.s` with the original as their oracle (`tests/test_string.py`,
+`make t-string`): strchr and strcpy end at their POPF with a continuation endpoint
+(`resume=continue`: compute rows may not contain POPF), the flags word built as the PUSHF
+stored it; they decline on TF, an ES or source segment at D001h or above, and strcpy on a
+copy that leaves its segment or meets its source or the stack words. These rows lie in
+VROOMM overlay code: the hook loads CS from the overlay stub's slot, as the generated code's
+own far calls do (`compute.hook`).
 
 Enabled: the user-authorized (2026-10-21, native-plan U2)
 transform from `xform20`, since 2026-10-24 (U10, F3b) the whole `B52D`

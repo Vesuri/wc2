@@ -702,12 +702,6 @@ class Program:
             raise LowerError(f"{mod}+{off:05X}: no stub cell")
         return stub_seg(o), off - o.stub, cell_label(o, k)
 
-    def static_cs(self, mod: str, off: int) -> str:
-        cs_e, slot = self.cs_of(mod, off)
-        if slot:
-            raise LowerError(f"{mod}+{off:05X}: an HLE row in overlay code (dynamic CS)")
-        return cs_e
-
     def cs_of(self, mod: str, off: int) -> tuple[str, str]:
         """(CS expression, dynamic CS slot or "") of the instruction at mod+off."""
         o = self.overlay(mod, off)
@@ -1344,7 +1338,7 @@ class Program:
                 _, service = self.hle[row]
                 if row in self.compute_entries:
                     lines.append(f"\tmoveq #{index},d7")
-                lines += compute.hook(service, f"{lab(mod, o)}_cx", self.static_cs(mod, o))
+                lines += compute.hook(service, f"{lab(mod, o)}_cx", *self.cs_of(mod, o))
                 targets = [self.compute_resume(x, f"{lab(mod, o)}_cr{k}", stubs)
                            for k, x in enumerate(resumes)]
                 stubs += compute.resume_dispatch(f"{lab(mod, o)}_cx", targets, hx(u.ip_of(o)))
@@ -1353,7 +1347,7 @@ class Program:
                 resume, service = self.hle[(mod, o)]
                 if (mod, o) in self.compute_rows:
                     target = self.compute_resume(resume, f"{lab(mod, o)}_cr", stubs)
-                    lines += compute.hook(service, target, self.static_cs(mod, o))
+                    lines += compute.hook(service, target, *self.cs_of(mod, o))
                 else:
                     lines += [f"\tmove.w {GREG[a]},{d}" for a, d in zip(self.hle_args[(mod, o)], ("d7", "d6"))]
                     lines += [f"\tjsr {service}", f"\tbne {label(*resume)}"]

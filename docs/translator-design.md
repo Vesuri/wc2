@@ -325,7 +325,8 @@ class, evidence), `self-modifying.csv` (D16 regions and cell forms),
 status flags live after its POPF; a row whose save is no PUSHF or restore no POPF, or
 a second row for one save, is a translation error; the program block test compares
 the saved word's other status bits as dead, as host lockstep's dead stack),
-`hle.csv` (guest range, service, reason, oracle; below), `align.csv`
+`hle.csv` (guest range, service, reason, oracle; below), `irq-buffers.csv` (main writers
+of bytes the interrupt handler still reads that the host monitor passes, I3), `align.csv`
 (R8 pads; `tools/align_targets.py`), `bp-regions.csv` (BP writes whose
 component gets a guarded copy; a profile choice, `tools/bp_regions.py`),
 `outline.csv` (forward jcc whose fall-through range goes out of line, R27;
@@ -542,7 +543,9 @@ caller's DS where the I2 analysis cannot see it; host runs check, I3) and `irq-s
   the guest code. `args`: up to two guest word registers (not SP, BP), in d7
   and d6. Both ends are leaders, the first's live-in includes the
   resume's, and a hook where the CCR holds live flags fails `make gen`. The
-  block differential runs the guest path. Entries: `sfx_start` (observe
+  block differential runs the guest path. A hook in VROOMM overlay code (a dynamic CS)
+  loads d6 from the overlay stub's CS slot (`compute.hook`'s `slot`, from `cs_of`), as
+  the generated far calls do; elsewhere the static CS. Entries: `sfx_start` (observe
   only: SPAZ's effect start, BX = slot·6, DI = id·4 → `rt_sfx_id`,
   `rt_sfx_starts`; oracle `check_sfx` in every host run: each report equals
   the guest's store of DI after the hook; sabotage `sfx_start` on c6);

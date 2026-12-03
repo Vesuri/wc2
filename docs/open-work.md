@@ -9,21 +9,19 @@ Items are in work order; numbers are identifiers and are not reused.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.
-    Authorized (owner, 2026-12-02), none built yet; shares from 2 s profiles of the intro
-    on the 68030 model (`tools/perf_menu.py --scene`, MEASURED unless marked):
+    Authorized (owner, 2026-12-02), not built yet (strchr, strcpy and strlen are P7.11 N2);
+    shares from 2 s profiles of the intro on the 68030 model (`tools/perf_menu.py --scene`,
+    MEASURED unless marked):
     - SUPERTM.DRV's run-length drawer (entry `+06DC3`, loop `+072CE`-`+07426`; the station
       33%, the starfield 23%, the emperor's close-up 20.6%), TM.DRV+00E93's format with
       another origin, clip and row table;
     - the allocator `WC2.EXE+16254` (28% of a scene load) with its pointer helpers
-      `+56E50`, `+56E80`, `+56EB0`;
-    - `strchr` `WC2.EXE+56EF0`: the key reader `WC2.EXE+10100` calls it for each of the
-      128 scan codes at every input tick, about 22 generated instructions a byte scanned;
-      DERIVED about 20% of the station shot, 6% of the starfield, 7% of a scene load;
-    - `strlen` `WC2.EXE+56F90` and `strcpy` `WC2.EXE+56F60`, about 1% each in the intro.
+      `+56E50`, `+56E80`, `+56EB0`.
 40. The intro's pace (P7, owner 2026-12-02): the ORIGIN PRESENTS group lasts 107.6 s on the
     68030 model against the PC's 24.95 s, its first frame 3.88 s after MUSIC.A00's open
     against 0.33 s (MEASURED: `perf_menu.py --scene titles`; the PC's IRQ 8 events in m3's
-    trace). Runtime steps, biggest first:
+    trace); 100.8 s with the string natives (P7.11 N2, the A/B's median). Runtime steps,
+    biggest first:
     - the EMS page copies of the starfield (24.6%: 192 of 16 KB in 2 s) and the emperor's
       close-up (24.5%): the code that points DS into the frame there listed in
       `annotations/ems-ds.csv` (D17);
