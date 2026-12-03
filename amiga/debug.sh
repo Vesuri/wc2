@@ -5,6 +5,9 @@
 # development model.
 # WC2_WORKBENCH=1: started from its icon by Workbench (SYS:WBStartup), tool
 # types from WC2_TOOLTYPES (words), instead of WC2_ARGS from the Shell.
+# WC2_WORKBENCH_DRAWER=DRAWER: an installed WC2 drawer (tools/test_release_installer.py
+# --keep) started by Workbench from its WC2.info, a project icon whose default tool is
+# data/WC2 (X-Wing 7b3ab9d): the icon and data/ go to SYS:WBStartup as installed.
 # WC2_INPUT: the Shell start's input (redirected from S:swotl-input), e.g. the
 # line a ReadArgs `?` prompt reads.
 # Without a fixture: interactive gdb; `continue` runs the program.
@@ -28,8 +31,19 @@ mkdir -p "$DH0/c" "$DH0/s" "$DH1" "$RUN/state" "$GDBHOME"
 # against the wrong base and no breakpoint is ever hit (Rescue on Fractalus).
 # MUSIC: fixtures check the guest path, which the references hold (music_skip off);
 # WC2_RELEASE=1 leaves it out for the release image, which refuses it.
-GAME="$DH1"; BOOT=()
-if [ -n "${WC2_WORKBENCH:-}" ]; then
+GAME="$DH1"; BOOT=(); TRIGGER=Wc2
+if [ -n "${WC2_WORKBENCH_DRAWER:-}" ]; then
+  [ -f "$WC2_WORKBENCH_DRAWER/WC2.info" ] || { echo "not an installed drawer: $WC2_WORKBENCH_DRAWER"; exit 1; }
+  WB="$DH0/WBStartup"; rm -rf "$WB"; mkdir -p "$WB"
+  BOOT=(--floppy_drive_0="$WORKBENCH_ADF" --hard_drive_0_priority=10)
+  printf '%s\n' 'DH0:c/SetPatch QUIET' 'DF0:C/Assign C: DF0:C' 'Assign LIBS: DF0:Libs' \
+    'MakeDir RAM:ENV' 'Assign ENV: RAM:ENV' 'LoadWB' 'EndCLI >NIL:' > "$DH0/s/startup-sequence"
+  cp -f "$WC2_WORKBENCH_DRAWER/WC2.info" "$WB/"
+  rsync -a --exclude '*.uaem' "$WC2_WORKBENCH_DRAWER/data/" "$WB/data/" && chmod -R u+w "$WB"
+  # Workbench names the process after the default tool as the icon writes it (X-Wing,
+  # MEASURED: the bare name never matched).
+  TRIGGER=data/WC2
+elif [ -n "${WC2_WORKBENCH:-}" ]; then
   # Workbench 2.04's C: and Libs: (LoadWB); ENV: as a startup-sequence makes it.
   GAME="$DH0/WBStartup"; rm -rf "$GAME"; mkdir -p "$GAME"
   BOOT=(--floppy_drive_0="$WORKBENCH_ADF" --hard_drive_0_priority=10)
@@ -47,11 +61,13 @@ else
   printf 'C:SetPatch QUIET\ncd dh1:\nWc2%s%s %s\n' "$redirect" "$music" "${WC2_ARGS:-}" > "$DH0/s/startup-sequence"
 fi
 cp -f "$SETPATCH" "$DH0/c/SetPatch"
-cp -f "${3:-out/Wc2.exe}" "$GAME/Wc2" || exit 1
-# The game's own data files next to the executable (local only, never committed):
-# the installed game directory C:\WING2, the runtime's file root (dos.c),
-# writable (ref/ is read-only; MODE_OLDFILE opens read-write).
-rsync -a --exclude '*.pdf' ../ref/WING2/ "$GAME/" && chmod -R u+w "$GAME"
+if [ -z "${WC2_WORKBENCH_DRAWER:-}" ]; then
+  cp -f "${3:-out/Wc2.exe}" "$GAME/Wc2" || exit 1
+  # The game's own data files next to the executable (local only, never committed):
+  # the installed game directory C:\WING2, the runtime's file root (dos.c),
+  # writable (ref/ is read-only; MODE_OLDFILE opens read-write).
+  rsync -a --exclude '*.pdf' ../ref/WING2/ "$GAME/" && chmod -R u+w "$GAME"
+fi
 rm -f "$RUN"/state/*.uss
 
 fsuae_claim_port || exit 1
@@ -65,7 +81,7 @@ fsuae_options
 FSUAE_LOG="$RUN/fsuae-dbg.log" fsuae_launch \
   --hard_drive_0="$DH0" --hard_drive_1="$DH1" ${BOOT[@]+"${BOOT[@]}"} \
   --window_width=720 --window_height=568 \
-  --remote_debugger_trigger=Wc2 --state_dir="$RUN/state"
+  --remote_debugger_trigger="$TRIGGER" --state_dir="$RUN/state"
 
 for i in $(seq 1 60); do
   kill -0 "$FSUAE_PID" 2>/dev/null || { echo "FS-UAE exited early; see $RUN/fsuae-dbg.log"; exit 1; }

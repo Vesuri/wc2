@@ -4,9 +4,9 @@ From Secret Weapons of the Luftwaffe's tools/package_release.py (docs/upstream.m
 
     python3 tools/package_release.py amiga/out/Wc2-release.exe dist
 
-  dist/WC2-<version>.lha          the release (GitHub), with the Wc2 executable
+  dist/WC2-<version>.lha          the release (GitHub), with the WC2 executable
 
-No whdload.de archive without Wc2 and no loose Wc2 (owner, 2026-12-02: SWOTL's, not needed).
+No whdload.de archive without WC2 and no loose WC2 (owner, 2026-12-02: SWOTL's, not needed).
 
 Members are refused when their SHA-256 is an original's: every hash in
 reference/archives.sha256, disk-images.sha256, disk-files.sha256 and install.sha256.
@@ -31,16 +31,16 @@ def archive_names(version):
 
 
 def installer_icon(game=False):
-    # Wc2.inf is distributed as is, renamed and configured by Installer, exactly
+    # WC2.inf is distributed as is; Installer copies it to both game icons and configures them, as
     # as RoF.inf in the reference package. No synthetic replacement artwork.
     return release.installer_icon(ICONS, 'Wing Commander II', game=game)
 
 
 def members(executable):
     return {
-        'Wc2': executable.read_bytes(),
-        'Wc2.slave': (ROOT / 'build/whdload/Wc2.slave').read_bytes(),
-        'Wc2.inf': installer_icon(game=True),
+        'WC2': executable.read_bytes(),
+        'WC2.slave': (ROOT / 'build/whdload/Wc2.slave').read_bytes(),
+        'WC2.inf': installer_icon(game=True),
         'WC2InstallData': (ROOT / 'build/install-data/WC2InstallData.exe').read_bytes(),
         'Install': (ROOT / 'release/Install').read_bytes(),
         'Install.info': installer_icon(),

@@ -35,6 +35,7 @@ dist/
 amiga/obj/
 amiga/out/
 amiga/.run/
+amiga/.run-workbench/
 *.o
 *.d
 *.elf

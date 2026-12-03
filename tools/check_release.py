@@ -5,7 +5,7 @@ From Secret Weapons of the Luftwaffe's tools/check_release.py (docs/upstream.md)
     python3 tools/check_release.py dist [--exe amiga/out/Wc2-release.exe]
     python3 tools/check_release.py --notes   # the newest ReadMe entry, for GitHub
 
-The archive (package_release.archive_names), with the Wc2 executable. Every member is
+The archive (package_release.archive_names), with the WC2 executable. Every member is
 decoded independently with Lhasa (`lha pq`) and must equal its build output. No member
 may equal an original (package_release.ORIGINAL_HASHES) or hold any 64-byte block of the
 original installed files (ref/WING2, local: WC2.EXE, the drivers and every GAMEDAT file),
@@ -74,12 +74,12 @@ def check_archive(archive, expected, blocks):
     for name, data in payloads.items():
         assert hashlib.sha256(data).hexdigest() not in ORIGINAL_HASHES, 'original file: ' + name
         assert not contains_block(data, blocks), 'original bytes in ' + name
-    for name in ('Wc2', 'Wc2.slave', 'WC2InstallData'):
+    for name in ('WC2', 'WC2.slave', 'WC2InstallData'):
         assert name not in expected or payloads[name][:4] == b'\0\0\3\xf3', 'not an Amiga HUNK executable: ' + name
-    for name, kind in (('Wc2.inf', 4), ('ReadMe.info', 4), ('Install.info', 4), ('@drawer', 2)):
+    for name, kind in (('WC2.inf', 4), ('ReadMe.info', 4), ('Install.info', 4), ('@drawer', 2)):
         assert payloads[name][:4] == b'\xe3\x10\0\1' and payloads[name][48] == kind, 'bad icon: ' + name
     version = (ROOT / 'VERSION').read_text().strip().encode()
-    for name in ('Wc2', 'Wc2.slave', 'WC2InstallData'):
+    for name in ('WC2', 'WC2.slave', 'WC2InstallData'):
         assert name not in expected or \
             b'$VER: ' + name.encode() + b' ' + version + b' (' + DATE.encode() + b')' in payloads[name], 'version: ' + name
     assert b'$VER: Install ' + version + b' (' + DATE.encode() + b')' in payloads['Install']
@@ -88,23 +88,23 @@ def check_archive(archive, expected, blocks):
     for field, value in (('exe-version', major), ('exe-revision', minor)):
         assert re.search(rf'^\(set #{field} {value}\)'.encode(), payloads['Install'], re.M), 'Install #' + field
     assert b'version ' + version + b' (' + DATE.encode() + b'):' in payloads['ReadMe']
-    for heading in (b'EARLY ALPHA', b'What to expect:', b'Requirements:', b'Installation:', b'Playing:', b'History:', b'Contact:', b'Credits:',
+    for heading in (b'EARLY ALPHA', b'What to expect:', b'Requirements:', b'Installation:', b'Starting:', b'Playing:', b'History:', b'Contact:', b'Credits:',
                     b'https://github.com/Vesuri/wc2'):
         assert heading in payloads['ReadMe'], heading
     assert b'TODO' not in payloads['ReadMe'], 'ReadMe placeholder left'
     # WHDLoadSlave header, whdload.i: flags +14, BaseMem +16, keyexit +31, ExpMem +32.
-    slave = payloads['Wc2.slave']
+    slave = payloads['WC2.slave']
     signature = b'\x70\xff\x4e\x75WHDLOADS'
     assert slave.count(signature) == 1, 'ambiguous WHDLoad header'
     header = slave.index(signature)
     flags = struct.unpack_from('>H', slave, header + 14)[0]
-    assert flags & 0x32 == 0x32, 'Wc2.slave must set NoError, Req68020 and ReqAGA'
+    assert flags & 0x32 == 0x32, 'WC2.slave must set NoError, Req68020 and ReqAGA'
     assert struct.unpack_from('>I', slave, header + 16)[0] == CHIP, f'expected {CHIP >> 10} KiB Chip'
     assert struct.unpack_from('>I', slave, header + 32)[0] == EXP, f'expected ExpMem {EXP:#x}'
     assert slave[header + 31] == 0x5f, 'Help must be the quit key'
     # ws_DontCache (+28, relative to the header): the executable stays out of the file cache.
     dont = struct.unpack_from('>h', slave, header + 28)[0]
-    pattern = b'(Wc2)\0'
+    pattern = b'(WC2)\0'
     assert dont and slave[header + dont:header + dont + len(pattern)] == pattern, 'ws_DontCache pattern'
     assert b'C1:B:Analog joystick in port 2;' in slave, 'Custom1 analog joystick'
     assert b'APPNAME=Wing Commander II\0' in payloads['Install.info']
@@ -144,7 +144,7 @@ def main():
         return
     full = members(args.exe)
     version = (ROOT / 'VERSION').read_text().strip()
-    assert b'$VER: Wc2 ' + version.encode() + b' (' + DATE.encode() + b')' in full['Wc2'], 'version: Wc2'
+    assert b'$VER: WC2 ' + version.encode() + b' (' + DATE.encode() + b')' in full['WC2'], 'version: WC2'
     blocks = original_blocks()
     for name, omitted in archive_names(version):
         check_archive(args.dist / name, {k: v for k, v in full.items() if k not in omitted}, blocks)

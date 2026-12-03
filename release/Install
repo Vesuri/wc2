@@ -32,9 +32,9 @@
 ;The game executable: beside the script (the release archive) or asked for (a
 ;drawer without it); getversion (its $VER:, version * 65536
 ;+ revision) must be exactly this release's.
-(set #exe (tackon #source "Wc2"))
+(set #exe (tackon #source "WC2"))
 (set #exe-prompt
-  (cat ("Select the Wing Commander II %ld.%ld executable \"Wc2\".\n\n" #exe-version #exe-revision)
+  (cat ("Select the Wing Commander II %ld.%ld executable \"WC2\".\n\n" #exe-version #exe-revision)
     "It is not beside this Install script. It is in the WC2 Install drawer of the matching release archive at\n" #exe-url))
 (set #exe-valid 0)
 (while (= #exe-valid 0)
@@ -43,11 +43,11 @@
       (set #exe-valid 1)
       (set #exe-prompt
         (cat ("\"%s\" is not the Wing Commander II %ld.%ld executable.\n\n" #exe #exe-version #exe-revision)
-          "Please select the \"Wc2\" executable from the matching release at\n" #exe-url))))
+          "Please select the \"WC2\" executable from the matching release at\n" #exe-url))))
   (if (= #exe-valid 0)
     (set #exe
       (askfile (prompt #exe-prompt)
-        (help "The game executable Wc2 is in the full release archive and beside it on the release page. Its version must match this install.")
+        (help "The game executable WC2 is in the full release archive and beside it on the release page. Its version must match this install.")
         (default #source)))))
 (if (getenv "WHDLInstPath")
   (set @default-dest (getenv "WHDLInstPath")))
@@ -109,11 +109,17 @@
    (copyfiles (source #staging) (dest #data) (all) (help @copyfiles-help))
    (delete #staging (all) (optional "force") (help @delete-help))
    (if (exists #copies) (delete #copies (all) (optional "force") (help @delete-help)))))
-(copyfiles (source #exe) (dest #data) (newname "Wc2") (help @copyfiles-help))
-(copyfiles (source (tackon #source "Wc2.slave")) (dest #dest) (help @copyfiles-help))
-(copyfiles (source (tackon #source "Wc2.inf")) (dest #dest) (newname "Wc2.info") (help @copyfiles-help))
-(tooltype (dest (tackon #dest "Wc2")) (setdefaulttool "WHDLoad")
-  (settooltype "Slave" "Wc2.slave") (settooltype "PreLoad" "") (settooltype "Custom1")
+(copyfiles (source #exe) (dest #data) (newname "WC2") (help @copyfiles-help))
+(copyfiles (source (tackon #source "WC2.slave")) (dest #dest) (help @copyfiles-help))
+; WC2 starts the program directly (X-Wing's): Workbench finds the default tool from the
+; drawer, and the program makes the tool file's drawer, data/, current.
+(copyfiles (source (tackon #source "WC2.inf")) (dest #dest) (newname "WC2.info") (help @copyfiles-help))
+(tooltype (dest (tackon #dest "WC2")) (setdefaulttool "data/WC2")
+  (settooltype "Slave") (settooltype "PreLoad") (settooltype "Custom1")
+  (setstack 16384) (noposition))
+(copyfiles (source (tackon #source "WC2.inf")) (dest #dest) (newname "WC2 (WHDLoad).info") (help @copyfiles-help))
+(tooltype (dest (tackon #dest "WC2 (WHDLoad)")) (setdefaulttool "WHDLoad")
+  (settooltype "Slave" "WC2.slave") (settooltype "PreLoad" "") (settooltype "Custom1")
   (setstack 16384) (noposition))
 (copyfiles (source (tackon #source "ReadMe")) (dest #dest) (infos) (help @copyfiles-help))
 ; openwbobject was added after Installer 43; retain the template version gate.

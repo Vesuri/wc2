@@ -2,7 +2,7 @@
 
 .PHONY: all help test-host test-amiga test-amiga-speech test-amiga-sfx-cache t-sb-play t-sab-sb-play extract install inspect hash check-ref prepare-reference reference-staging compare \
 	reference-emulator reference map gen gen-check lint test test-decode test-x86 test-m68k test-blocks test-sabotage \
-	test-guards host amiga smoke size install-data test-install-data amiga-release amiga-diag whdload test-whdload release release-check \
+	test-guards host amiga smoke size install-data test-install-data amiga-release amiga-diag whdload test-whdload test-release-workbench release release-check \
 	github-release test-release-installer gates-audio sound-fm sfx-price test-sfx-capture t-amiga-sfx clean
 
 REFERENCE_ROOT ?= tmp/pc-root
@@ -433,6 +433,18 @@ whdload:
 
 test-whdload: whdload amiga-release
 	. amiga/env.sh && for m in smoke boot load run; do $(PYTHON) tools/test_whdload.py --mode $$m || exit 1; done
+
+# The installed WC2.info started by Workbench (X-Wing 7b3ab9d): the installer from the
+# current build into $(RELEASE_INSTALLED) (game data: local only), then the release image
+# from its data/ on the 68030 with 8 MiB Fast until m1's label (amiga/workbench.gdb).
+RELEASE_INSTALLED = tmp/release-workbench
+test-release-workbench: amiga-release whdload install-data
+	rm -rf $(RELEASE_INSTALLED) && mkdir -p $(RELEASE_INSTALLED)
+	. amiga/env.sh && $(PYTHON) tools/test_release_installer.py fresh --keep $(RELEASE_INSTALLED)/WC2
+	. amiga/env.sh && cd amiga && FSUAE_RUN=.run-workbench AMIGA_CPU=68030 FAST_KB=8192 \
+		WC2_WORKBENCH_DRAWER=../$(RELEASE_INSTALLED)/WC2 WC2_ELF=../build/amiga-release/out/Wc2.elf \
+		nice -n 10 ./debug.sh "" workbench.gdb 2>&1 | tee ../$(RELEASE_INSTALLED)/gdb.log
+	grep -q '^WC2_WORKBENCH_OK$$' $(RELEASE_INSTALLED)/gdb.log
 
 # Installer helper (tools/install-data/README.md): the host build and its test against
 # the original installer's tree, the 68020 build and its run in FS-UAE.

@@ -7,7 +7,7 @@ audits: [release.md](release.md).
 ## Model
 
 Kickemu (Kickstart 3.1, `BOOTDOS`, `INITAGA`, `HDINIT`): the slave runs the native
-executable `data/Wc2` through `dos.RunCommand` with a 16 KiB stack. The argument line goes
+executable `data/WC2` through `dos.RunCommand` with a 16 KiB stack. The argument line goes
 into `Input()`'s buffer as a Shell puts it, so the same executable runs from a Shell or from
 Workbench (amiga-arch.md "Entry"). The program opens `WC2.EXE` itself (`machine.c`
 `exec_root`) and the overlay manager reads overlays from it during play (vroomm.md).
@@ -17,9 +17,9 @@ Workbench (amiga-arch.md "Entry"). The program opens `WC2.EXE` itself (`machine.
 | `slv_Flags` | `NoError`, `Req68020`, `ReqAGA` | D1 (AGA, 68030 minimum; WHDLoad has no 68030 flag) |
 | `slv_keyexit` | `$5F` Help | the game's key table has no Help key |
 | `slv_CurrentDir` | `data` | installed layout ([release.md](release.md)) |
-| `ws_DontCache` | `(Wc2)` | `_load` reads `Wc2` in two reads (hunk header, then the file into one block for `resload_Relocate`); `WC2.EXE` stays cached, as its relocations are read 4 bytes at a time and overlays during play, each uncached read an OS switch |
+| `ws_DontCache` | `(WC2)` | `_load` reads `WC2` in two reads (hunk header, then the file into one block for `resload_Relocate`); `WC2.EXE` stays cached, as its relocations are read 4 bytes at a time and overlays during play, each uncached read an OS switch |
 | `slv_config` | `C1:B:Analog joystick in port 2;` | Custom1 passes `ANALOGJOYSTICK` |
-| `$VER` | `Wc2.slave 0.2 (02.12.2026)` | checked by `tools/check_release.py` |
+| `$VER` | `WC2.slave 0.2 (02.12.2026)` | checked by `tools/check_release.py` |
 | Failure | a nonzero result from the program, a failed start or a runtime stop (`WC2_STOP`, result 2): `TDREASON_FAILMSG` "Wing Commander II stopped" with the issues address; a relocation overrun: "could not start"; a missing executable: `TDREASON_DOSREAD` | the requester names a stop as a stop, as X-Wing's (`1dfb2a5`) |
 
 Variants (`whdload/Makefile`, test scaffolding, never packaged): `Smoke.slave` (harness),
@@ -121,4 +121,4 @@ as below; `tools/test_release_installer.py` as in [release.md](release.md)).
 | Exit: WHDLoad's QuitKey (Help) | real keyboard only | not run: the owner's manual pass |
 | Save and load | a save from the quarters terminal, read back (`--expect-read`) | not run: needs the save route recorded in DOSBox-X first |
 | Input devices (mouse, joystick, analog stick on hardware ports) | the KEYS paths are covered by `amiga/play_walk.sh` | hardware pass not run: the owner's manual pass |
-| Standalone (no WHDLoad) start | `make test-amiga-workbench` | not run in this pass |
+| Standalone (no WHDLoad) start: the installed `WC2.info` (default tool `data/WC2`) from Workbench | `make test-release-workbench`, 68030, 8 MiB Fast | PASS 2026-12-03: m1's label reached with the Workbench message held |

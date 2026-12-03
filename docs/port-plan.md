@@ -673,6 +673,7 @@ the other port's commit. Hashes as of X-Wing `0eec632`.
 | The compute-row oracle and contract checks for hand natives (`tools/compute_oracle.py`, `native_entries.py`, `test_compute_contract`, `test_compute_code_writes`: `f7219dc`, refined in `e279c52`, `845f18a`, `bda532a`, `0307b1e`) | X-Wing P8 step 13 | taken at P7.10 ([upstream.md](upstream.md) "From X-Wing"): WC2's D9 (`rt_vram_mark` through A000h only), its EMS guard model, plain `events.csv`; X-Wing's run-through exits (`through`) and `row-access` sync not taken until a WC2 row needs them |
 | Consecutive timer ticks counted onto one interrupt ring entry (`2029582`: a service holding the ticks past the 32-entry ring stopped the game) | X-Wing runtime | not yet here: check WC2's longest tick hold before P7.5 |
 | Hand native from the x86 as oracle: TM.DRV's run-length image drawer (`src/runtime/compute_image.s`, `tests/test_image_draw.py`: recorded entries in both EMS harness modes, synthetic images, 15 plants), its frame marks one `rt_vram_mark` call a record clipped to the frame; the oracle's EMS 47h/48h; the end check's display rule | WC2 P7.11 (open-work 37) | to X-Wing: the EMS 47h/48h model and the end check's rule where its present skips unchanged blocks |
+| The direct start beside WHDLoad: two game icons, the program's drawer from the tool's lock, `make test-release-workbench` (`7b3ab9d`) | X-Wing P8 release 0.2 | taken 2026-12-03 ([release.md](release.md)), with the project icon's tool types read as Comanche does (WC2 reads ANALOGJOYSTICK) |
 
 ## Copy map (SWOTL `658fc60` → here)
 

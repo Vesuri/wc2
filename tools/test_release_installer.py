@@ -11,8 +11,8 @@ the last mode's installed WC2 drawer to DIR.
 Modes: fresh (images), files (the disks' files in one drawer), floppies (the PC0: loop:
 each "insert disk" request is answered by assigning PC0: to that disk's files, as
 Workbench 2.04 has no CrossDOS), keep (Use existing), replace (Replace over a damaged
-install), remove, bad-disks (a corrupted image), no-exe (no Wc2 beside the script:
-asked for), wrong-exe (a 0.0 Wc2 beside it: getversion refuses
+install), remove, bad-disks (a corrupted image), no-exe (no WC2 beside the script:
+asked for), wrong-exe (a 0.0 WC2 beside it: getversion refuses
 it, asked for). WC2InstallData runs on the emulated 68030; installed game files must
 equal the original installer's tree without the DOS programs; saved games must survive
 Keep and Replace, and a refused source must leave the install as it was.
@@ -84,7 +84,7 @@ def script(mode):
     s = replace_form(s, '(welcome)', '(if 0 (welcome))')
     s = replace_form(s, '(set #source', '(set #source "DH0:")')
     s = s.replace('SYS:Utilities/MultiView', 'Execute DH0:multiview').replace('SYS:Utilities/More', 'Execute DH0:more')
-    s = replace_form(s, '(set #exe\n', mark('exe-asked', '(set #exe "DH2:download/Wc2")'))
+    s = replace_form(s, '(set #exe\n', mark('exe-asked', '(set #exe "DH2:download/WC2")'))
     s = replace_form(s, '(set #parent', mark('parent-asked', '(set #parent "DH2:out")'))
     s = replace_form(s, '(set #remove-existing', mark('remove-asked', f'(set #remove-existing {int(mode == "remove")})'))
     s = replace_form(s, '(set #install-data\n', mark('reuse-asked', f'(set #install-data {int(mode in ("replace", "bad-disks"))})'))
@@ -105,15 +105,15 @@ def fixture(mode, base):
     shutil.copyfile(INSTALLER, boot / 'Installer')
     shutil.copyfile(WHDLOAD, boot / 'WHDLoad')
     for name, data in PACKAGE.items():
-        if name != 'Wc2' or mode != 'no-exe':
+        if name != 'WC2' or mode != 'no-exe':
             (boot / name).write_bytes(data)
     if mode == 'wrong-exe':
         version = (ROOT / 'VERSION').read_text().strip()
-        marker = f'$VER: Wc2 {version} ('.encode()
-        assert EXE['Wc2'].count(marker) == 1
-        (boot / 'Wc2').write_bytes(EXE['Wc2'].replace(marker, b'$VER: Wc2 0.0 ('))
+        marker = f'$VER: WC2 {version} ('.encode()
+        assert EXE['WC2'].count(marker) == 1
+        (boot / 'WC2').write_bytes(EXE['WC2'].replace(marker, b'$VER: WC2 0.0 ('))
     (base / 'download').mkdir()
-    (base / 'download/Wc2').write_bytes(EXE['Wc2'])
+    (base / 'download/WC2').write_bytes(EXE['WC2'])
     (boot / 'Install').write_bytes(script(mode))
     (boot / 'devs/Kickstarts/kick40068.A1200').touch()
     (boot / 'devs/Kickstarts/kick40068.A1200.RTB').touch()
@@ -188,7 +188,7 @@ def check(mode, base):
     assert not (dest / 'InstallStaging').exists(), 'staging drawer left behind'
     assert not (dest / 'InstallDisks').exists(), 'floppy copies left behind'
     existing = mode in EXISTING
-    beside = 'Wc2' in PACKAGE and mode not in ('no-exe', 'wrong-exe')
+    beside = 'WC2' in PACKAGE and mode not in ('no-exe', 'wrong-exe')
     assert asked('exe-asked') != beside, 'executable request'
     assert asked('remove-asked') == existing
     assert asked('reuse-asked') == (mode in ('keep', 'replace', 'bad-disks'))
@@ -197,14 +197,14 @@ def check(mode, base):
     if mode == 'bad-disks':
         assert asked('disks-refused')
         # Refused before anything was copied: the earlier install is unchanged.
-        assert not (data / 'Wc2').exists() and not (dest / 'Wc2.slave').exists()
+        assert not (data / 'WC2').exists() and not (dest / 'WC2.slave').exists()
         files = {k: p for k, p in tree(data).items() if k != 'GAMEDAT/SAVEGAME.WC2'}
         assert files.keys() == REFERENCE_FILES.keys()
         assert (data / 'GAMEDAT/SAVEGAME.WC2').read_bytes() == SAVE
         return
     assert asked('disks-asked') == (mode not in ('keep', 'floppies'))
     files = tree(data)
-    assert files.pop('Wc2') and (data / 'Wc2').read_bytes() == EXE['Wc2']
+    assert files.pop('WC2') and (data / 'WC2').read_bytes() == EXE['WC2']
     kept = mode in ('keep', 'replace')
     assert (files.pop('GAMEDAT/SAVEGAME.WC2', None) is not None) == kept, 'saved game'
     assert files.keys() == REFERENCE_FILES.keys(), sorted(files.keys() ^ REFERENCE_FILES.keys())[:8]
@@ -213,11 +213,16 @@ def check(mode, base):
         assert files[name].read_bytes() == expected, name
     assert (dest / 'ReadMe').exists() and (dest / 'ReadMe.info').exists()
     assert (dest / 'old-marker').exists() == kept
-    assert (dest / 'Wc2.slave').read_bytes() == PACKAGE['Wc2.slave']
-    icon = (dest / 'Wc2.info').read_bytes()
-    assert b'WHDLoad\0' in icon
-    icon = icon.lower()
-    assert b'slave=wc2.slave\0' in icon and b'preload\0' in icon and b'custom1' not in icon, 'tool types'
+    assert (dest / 'WC2.slave').read_bytes() == PACKAGE['WC2.slave']
+    # WC2.info starts the program directly, WC2 (WHDLoad).info through the slave (X-Wing's);
+    # both are the package's game icon (a project icon, do_Type 4) with a 16 KiB stack.
+    direct, whdload = (dest / 'WC2.info').read_bytes(), (dest / 'WC2 (WHDLoad).info').read_bytes()
+    for icon in (direct, whdload):
+        assert icon[:4] == b'\xe3\x10\0\1' and icon[48] == 4 and icon[74:78] == (16384).to_bytes(4, 'big'), 'icon'
+    assert b'data/WC2\0' in direct and b'WHDLoad' not in direct and b'lave' not in direct.lower(), 'direct icon'
+    assert b'WHDLoad\0' in whdload
+    whdload = whdload.lower()
+    assert b'slave=wc2.slave\0' in whdload and b'preload\0' in whdload and b'custom1' not in whdload, 'tool types'
 
 
 REFERENCE_FILES = {}
@@ -238,10 +243,10 @@ def main():
             if name.startswith(PREFIX + '/'):
                 PACKAGE[name[len(PREFIX) + 1:]] = subprocess.run(['lha', 'pq', str(args.archive), name],
                                                                  check=True, capture_output=True).stdout
-        assert {'Install', 'Wc2.slave', 'WC2InstallData'} <= PACKAGE.keys(), sorted(PACKAGE)
+        assert {'Install', 'WC2.slave', 'WC2InstallData'} <= PACKAGE.keys(), sorted(PACKAGE)
     else:
         PACKAGE.update(members(ROOT / 'amiga/out/Wc2-release.exe'))
-    EXE['Wc2'] = PACKAGE.get('Wc2') or (ROOT / 'amiga/out/Wc2-release.exe').read_bytes()
+    EXE['WC2'] = PACKAGE.get('WC2') or (ROOT / 'amiga/out/Wc2-release.exe').read_bytes()
     REFERENCE_FILES.update((k, p) for k, p in host_tree(INSTALLED).items() if k not in DOS_ONLY)
     table = (FILES / 'INSTALL.DAT').read_bytes()
     for i in range(0, len(table) - 19, 20):

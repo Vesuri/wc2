@@ -68,7 +68,8 @@ they find.
 Extract `WC2-0.2.lha` from the [releases](https://github.com/Vesuri/wc2/releases), open
 its **WC2 Install** drawer and run **Install**. Every file is checked, and damaged or
 other disks are refused. The installed game takes 17 MB. Updating keeps saved games.
-Start the installed **Wc2** icon.
+Start the installed **WC2** icon to run the game directly, or **WC2 (WHDLoad)** to run it
+with WHDLoad.
 
 No original game code or data, Kickstart image or WHDLoad binary is distributed. See
 [the release ReadMe](release/ReadMe) for the full instructions.

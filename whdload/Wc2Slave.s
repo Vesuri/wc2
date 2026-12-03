@@ -43,15 +43,15 @@ slv_CurrentDir dc.b "data",0
 ; reads (each read of an uncached file is an OS switch). WC2.EXE stays cached: the
 ; runtime's EXEC reads its relocations 4 bytes at a time, and the overlay manager
 ; reads overlays from it during play (docs/vroomm.md).
-slv_DontCache dc.b "(Wc2)",0
+slv_DontCache dc.b "(WC2)",0
 slv_name dc.b "Wing Commander II: Vengeance of the Kilrathi",0
 slv_copy dc.b "1991 Origin Systems",0
 slv_info dc.b "Amiga port by Vesuri",10
         dc.b "Version 0.2 alpha (02.12.2026)",10
         dc.b "Help quits",0
 slv_config dc.b "C1:B:Analog joystick in port 2;",0
-        dc.b "$VER: Wc2.slave 0.2 (02.12.2026)",0
-_program dc.b "Wc2",0
+        dc.b "$VER: WC2.slave 0.2 (02.12.2026)",0
+_program dc.b "WC2",0
 _args_tail dc.b 10,0
 _args_analog dc.b "ANALOGJOYSTICK ",0
         IFD KEYS
@@ -236,7 +236,7 @@ _getcacr
         rte
 
 ; d0 = the seglist of _program (BPTR), 0 if LoadSeg failed; a2 resload, a6 DOS.
-; Under PreLoad Wc2 is uncached (slv_DontCache), so each read of it is an
+; Under PreLoad WC2 is uncached (slv_DontCache), so each read of it is an
 ; OS switch: dos.LoadSeg reads relocations in 1 KiB pieces. Here: the hunk
 ; header and the file, each in one read, into one cleared block that
 ; resload_Relocate (WHDLTAG_LOADSEG) turns into a seglist in place. A header

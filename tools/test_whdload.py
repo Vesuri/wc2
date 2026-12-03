@@ -30,7 +30,7 @@ flight recording the reference creates just before the first flight frame).
 The MemFree slave's low-water marks (Chip, Fast) are read from its $100 slot; in script
 mode (KeysMemFree.slave) from the data/memfree file it saves at the game's exit, or with
 --expect timeout from the slot in the core dump (a route that does not exit, as flight).
---installed runs an installed WC2 drawer as it is (slave, data/Wc2, data).
+--installed runs an installed WC2 drawer as it is (slave, data/WC2, data).
 --setup a1200-040: full 68040 with its MMU and FPU, JIT off, on $FSUAE_MMU; the report
 must show TC=8000 (translation on; AmigaXDev whdload-mmu.md). The default --setup a1200 is a
 68030 (D1's minimum) without MMU emulation, 8 MiB Zorro II and 8 MiB Zorro III Fast.
@@ -240,12 +240,12 @@ def main():
         d.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(WHDLOAD, game / 'WHDLoad')
     if not args.installed:
-        shutil.copyfile(args.slave or ROOT / 'build/whdload' / SLAVES[args.mode], game / 'Wc2.slave')
+        shutil.copyfile(args.slave or ROOT / 'build/whdload' / SLAVES[args.mode], game / 'WC2.slave')
     if args.mode != 'smoke':
         shutil.copyfile(KICK31, boot / 'devs/Kickstarts' / KICK31.name)
         shutil.copyfile(KICK31.with_name(KICK31.name + '.RTB'), boot / 'devs/Kickstarts' / (KICK31.name + '.RTB'))
     if args.mode in ('load', 'run', 'script') and not args.installed:
-        shutil.copyfile(args.exe, data / 'Wc2')
+        shutil.copyfile(args.exe, data / 'WC2')
     if args.mode in ('run', 'script') and not args.installed:
         shutil.copytree(args.data, data, dirs_exist_ok=True, ignore=shutil.ignore_patterns('*.pdf', *DOS_ONLY))
         # copytree copies the read-only modes of ref/ to the drawer itself too.
@@ -270,7 +270,7 @@ def main():
     if args.whdload_mmu:
         options.append('MMU')
     options += args.option
-    command = 'WHDLoad Wc2.slave ' + ' '.join(options)
+    command = 'WHDLoad WC2.slave ' + ' '.join(options)
     print('Command:', command, flush=True)
     (boot / 's/WHDLoad.prefs').write_text('Expert\nReadDelay=0\n')
     (boot / 's/startup-sequence').write_text(
