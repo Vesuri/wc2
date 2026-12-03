@@ -31,10 +31,10 @@ The MemFree slave's low-water marks (Chip, Fast) are read from its $100 slot; in
 mode (KeysMemFree.slave) from the data/memfree file it saves at the game's exit, or with
 --expect timeout from the slot in the core dump (a route that does not exit, as flight).
 --installed runs an installed WC2 drawer as it is (slave, data/WC2, data).
---setup a1200-040: full 68040 with its MMU and FPU, JIT off, on $FSUAE_MMU; the report
+--setup a1200-040: full 68040 with its MMU and FPU, JIT off, on the native build ($FSUAE_ARM); the report
 must show TC=8000 (translation on; AmigaXDev whdload-mmu.md). The default --setup a1200 is a
 68030 (D1's minimum) without MMU emulation, 8 MiB Zorro II and 8 MiB Zorro III Fast.
---setup a1200-030: full 68030 with its MMU on $FSUAE_MMU; WHDLoad uses the MMU only with its MMU option
+--setup a1200-030: full 68030 with its MMU on the native build ($FSUAE_ARM); WHDLoad uses the MMU only with its MMU option
 (--whdload-mmu). --setup a1200-060: as the 68040. These setups emulate the data cache.
 
 Inputs are local, never shipped: Kickstart 3.1 A1200 + RTB, WHDLoad, the Workbench
@@ -279,7 +279,7 @@ def main():
         f'CD DH1:\n{command} >DH0:result\n'
         'If WARN\nEcho failed >DH0:failed\nElse\nEcho passed >DH0:passed\nEndIf\n')
 
-    fsuae = os.environ.get('FSUAE_MMU' if mmu else 'FSUAE', 'fs-uae')
+    fsuae = os.environ.get('FSUAE', 'fs-uae')
     # Data-cache emulation needs the compatible core and, with directory drives, the
     # indirect UAE board (AmigaXDev headless-fsuae.md); otherwise FS-UAE drops it.
     cpu = {'68030': ['--uae_mmu_model=68030'],
