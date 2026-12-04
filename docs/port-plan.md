@@ -677,6 +677,7 @@ the other port's commit. Hashes as of X-Wing `0eec632`.
 | Hand natives in VROOMM overlay code: the C library's `strchr`, `strcpy`, `strlen` (`src/runtime/compute_string.s`, `tests/test_string.py`), continuation endpoints at their POPF, the hook's CS from the overlay stub's slot; the monitor's listed buffer writers (`annotations/irq-buffers.csv`, owner 2026-12-03) | WC2 P7.11 N2 (open-work 37) | to X-Wing: the overlay hook if its C library rows sit in overlays; the listed-writer rule if its monitor flags the original's own buffer writes |
 | The direct start beside WHDLoad: two game icons, the program's drawer from the tool's lock, `make test-release-workbench` (`7b3ab9d`) | X-Wing P8 release 0.2 | taken 2026-12-03 ([release.md](release.md)), with the project icon's tool types read as Comanche does (WC2 reads ANALOGJOYSTICK) |
 | The EMS write-back owed while the frame page holds it (`rt_ems_owed`); INT 67h's short path; DOS reads by longs | WC2 open-work 40 I1 | WC2 2026-12-03 ([upstream.md](upstream.md)); for X-Wing where an interrupt slides live frame pages (INFERRED) |
+| Hand natives: one drawer body for two drivers (`src/runtime/image_draw.i` under TM.DRV's and SUPERTM.DRV's equates); a compiled-C routine whose overlay helper is computed in place, declined unless the stub's entry is the far jump the generated cell takes (`compute_alloc.s`, `tests/test_alloc.py`) | WC2 P7.11 N3 (open-work 37) | to X-Wing: the stub-entry decline where a hot native would call through a VROOMM stub |
 
 ## Copy map (SWOTL `658fc60` → here)
 

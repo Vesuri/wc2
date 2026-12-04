@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
-"""TM.DRV's run-length image drawer native (annotations/hle.csv service image_draw,
-TM.DRV+00EB8, src/runtime/compute_image.s) against the original x86.
+"""The run-length image drawer natives against the original x86: TM.DRV's
+(annotations/hle.csv service image_draw, TM.DRV+00EB8, src/runtime/compute_image.s)
+and SUPERTM.DRV's (stm_image_draw, SUPERTM.DRV+071D0, compute_stm_image.s), one body
+(src/runtime/image_draw.i) on each driver's equates; --driver tm or stm runs one.
 
-Each case: the original under tools/compute_oracle.py from the entry (the return of
-the drawer's memory callback, 0000:0EAC) to the stop the case names: the RETF
-(0000:0FCD, d7 1), or a loop head at a given pass (the native's continuations, d7
-2-8); and the native in the 68k harness under both EMS harness modes;
+Each case: the original under tools/compute_oracle.py from the entry (TM.DRV: the
+return of the drawer's memory callback, 0000:0EAC; SUPERTM.DRV: its CLD, 0000:71C4) to
+the stop the case names: the RETF (0000:0FCD, 0000:72CD; d7 1), or a loop head at a
+given pass (the native's continuations, d7 2-8; SUPERTM.DRV's 6300h after TM.DRV's); and the native in the 68k harness under both EMS harness modes;
 compute_oracle.compare over all RAM, every register, the code and VRAM write-address
 sets and the video marks' coverage, and at the RETF every status flag (all live
 there). A declined case must leave every register, flag and byte untouched (d7 0);
 its only runtime calls may be the EMS guard's, which change no guest state.
 
 Entries: the recorded ones (tools/native_entries.py image TM.DRV+eb8 1,20,100
---milestones m1b,m5f: the menu's and the fight's; missing ones fail), and synthetic
-images built on the first of them (its RAM holds TM.DRV and the EMS mapping): literal
+--milestones m1b,m5f: the menu's and the fight's; tools/native_entries.py stm-image
+SUPERTM.DRV+71d0 1,20,100 --milestones m2: the intro's; missing ones fail), and
+synthetic images built on the first of them (its RAM holds the driver and the EMS
+mapping; SUPERTM.DRV's far pointer at [bp+0Ch]): literal
 and coded records, unclipped and clipped (skipped by y or x, cut at either side, the
 left cut's SUB overflowing, coded records drawn whole, cut and skipped), runs and
 copies short and long, the image across an EMS page boundary, destinations A000h,
 other, and across either end of the frame, a destination 2 bytes past its own pixels,
-the index past the table (the original's early exit), each continuation and each
-decline.
+the index past the table (TM.DRV's early exit; SUPERTM.DRV has no bound), each
+continuation and each decline.
 
 --sabotage: plants in the native's source, each caught.
 """
@@ -42,16 +46,38 @@ from translator.ir import FLAG_BIT, FLAGS, STATUS  # noqa: E402
 from translator.lower import LOADSEG  # noqa: E402
 from translator.support import equates  # noqa: E402
 
-SOURCE = ROOT / 'src/runtime/compute_image.s'
 RUNS = ROOT / 'tmp/pc-runs'
-MILESTONES = tuple(os.environ.get('WC2_IMAGE_MILESTONES', 'm1b,m5f').split(','))
 HITS = 3
-CS = LOADSEG + 0x3CE9                   # TM.DRV's load segment (emit.DRIVER_SEG)
-IP = 0xEAC                              # +00EB8
-RESUME = (CS, 0xFCD)                    # +00FD9, the RETF
-HEADS = {2: 0xF66, 3: 0xF99, 4: 0xFC2, 5: 0xFD1, 6: 0x10A7, 7: 0x10D2, 8: 0x10F3}
-BUF = 0x34
+BODY = ROOT / 'src/runtime/image_draw.i'
 VERBOSE = '-v' in sys.argv
+TM_HEADS = {2: 0xF66, 3: 0xF99, 4: 0xFC2, 5: 0xFD1, 6: 0x10A7, 7: 0x10D2, 8: 0x10F3}
+
+
+class Driver:
+    def __init__(self, name, source, service, tag, target, milestones, seg, ip, ret, delta,
+                 resolver, sp_row):
+        self.name, self.source, self.service, self.tag, self.target = name, source, service, tag, target
+        self.milestones = milestones
+        self.cs = LOADSEG + seg             # the driver's load segment (emit.DRIVER_SEG)
+        self.ip, self.resume = ip, (self.cs, ret)
+        self.heads = {k: v + delta for k, v in TM_HEADS.items()}
+        self.resolver, self.sp_row = resolver, sp_row
+
+    def text(self) -> str:
+        """The wrapper with image_draw.i in place of its include."""
+        return (ROOT / 'src/runtime' / self.source).read_text().replace(
+            '\tinclude\t"image_draw.i"', BODY.read_text())
+
+
+DRIVERS = {
+    'tm': Driver('TM.DRV', 'compute_image.s', 'rt_hle_image_draw', 'image', 'TM.DRV+eb8',
+                 tuple(os.environ.get('WC2_IMAGE_MILESTONES', 'm1b,m5f').split(',')),
+                 0x3CE9, 0xEAC, 0xFCD, 0, True, 10),
+    'stm': Driver('SUPERTM.DRV', 'compute_stm_image.s', 'rt_hle_stm_image_draw', 'stm-image',
+                  'SUPERTM.DRV+71d0', tuple(os.environ.get('WC2_STM_IMAGE_MILESTONES', 'm2').split(',')),
+                  0x3FCB, 0x71C4, 0x72CD, 0x6300, False, 6),
+}
+DRV = DRIVERS['tm']                     # the driver under test (main)
 
 PLANTS = (
     ('copy one byte short', '\tsub.w\td1,d3\n\tmove.w\td1,d0\t\t\t; AX: the copy\'s length\n',
@@ -77,6 +103,16 @@ PLANTS = (
      'img_decline:\n\tmovea.l\tF_CSB(sp),a0\n\tmove.w\t#1,$7ffe-$1b4(a0)\n\tlea\tLOC(sp),sp\n'),
 )
 
+# the driver's variables: each wrong by a word
+DRIVER_PLANTS = {
+    'tm': (('x one word off', 'CS_X\tequ\t$1a4', 'CS_X\tequ\t$1a6'),),
+    'stm': (('x one word off', 'CS_X\tequ\t$6c6', 'CS_X\tequ\t$6c8'),
+            ('descriptor copy one word off', 'CS_DESC\tequ\t$6ca', 'CS_DESC\tequ\t$6cc'),
+            ('cut one word off', 'CS_CUT\tequ\t$6d6', 'CS_CUT\tequ\t$6d4'),
+            ('scratch one word off', 'BUF\tequ\t$582', 'BUF\tequ\t$584'),
+            ('SP below BP as TM.DRV', 'SP_ROW\tequ\t6', 'SP_ROW\tequ\t10')),
+}
+
 STUBS = dict(D.STUB_AT, rt_vram_mark=D.STUB + 4 * len(D.STUB_AT))
 
 
@@ -84,7 +120,7 @@ def native_binary(work: Path, text: str) -> bytes:
     body = [line for line in text.split('\n')
             if not line.strip().startswith(('include', 'xdef', 'xref', 'section'))]
     src = [equates()] + [f'{n}\tequ\t${a:x}' for n, a in STUBS.items()]
-    src += [f'\torg\t${D.CODE:x}', f'\tmove.l\t#${CS:x},d6', '\tjsr\trt_hle_image_draw',
+    src += [f'\torg\t${D.CODE:x}', f'\tmove.l\t#${DRV.cs:x},d6', f'\tjsr\t{DRV.service}',
             '\tjmp\tT_END'] + body
     return D.assemble('\n'.join(src), work / 'native.bin')
 
@@ -111,10 +147,10 @@ def case(binary, ram, regs, want, label, code, seed=7) -> int:
     if want is not None:
         d7, passes = (1, 0) if want == 1 else want
         if d7 == 1:
-            expected = O.run(ram, regs, RESUME, limit=20_000_000)
+            expected = O.run(ram, regs, DRV.resume, limit=20_000_000)
         else:
-            head = (CS, HEADS[d7])
-            expected = O.run(ram, regs, RESUME, limit=20_000_000, returns=(head,), skip={head: passes})
+            head = (DRV.cs, DRV.heads[d7])
+            expected = O.run(ram, regs, DRV.resume, limit=20_000_000, returns=(head,), skip={head: passes})
             assert expected['at'] == head, (label, 'the original never reached', want)
     count = 0
     for mode in ('live', 'store'):
@@ -135,7 +171,7 @@ def case(binary, ram, regs, want, label, code, seed=7) -> int:
             continue
         want_d7 = 1 if want == 1 else want[0]
         assert d7 == want_d7, (label, mode, 'resume', d7, want)
-        stop = RESUME if want_d7 == 1 else (CS, HEADS[want_d7])
+        stop = DRV.resume if want_d7 == 1 else (DRV.cs, DRV.heads[want_d7])
         got.update(cs=stop[0], ip=stop[1])
         actual = dict(registers=got, flags=word, writes=writes, ram=after, marks=O.marked(info['vram']))
         errors = O.compare(expected, actual, STATUS if want_d7 == 1 else (), code)
@@ -194,7 +230,7 @@ def pix(n, seed):
 
 
 class Synthetic:
-    """Images on a recorded entry: its stack frame, descriptor, row table and TM.DRV kept."""
+    """Images on a recorded entry: its stack frame, descriptor, row table and the driver kept."""
 
     def __init__(self, ram, regs):
         self.ram, self.regs = ram, regs
@@ -235,7 +271,12 @@ class Synthetic:
         put(offs, 4, count if count is not None else head)   # [si+4] bounds the index
         data = offs + img
         ram[lo:lo + len(data)] = data
-        r.update(ax=at[1], dx=at[0], flags=r['flags'] | (0x100 if tf else 0))
+        if DRV.resolver:                    # the memory callback's DX:AX
+            r.update(ax=at[1], dx=at[0])
+        else:                               # LDS SI, [bp+0Ch]
+            put(ram, self.frame + 12, at[1])
+            put(ram, self.frame + 14, at[0])
+        r.update(flags=r['flags'] | (0x100 if tf else 0))
         if bp is not None:
             r['bp'] = bp
         r.update(regs or {})
@@ -312,23 +353,27 @@ def synthetic_cases(b: Synthetic):
       [coded(10, 20, [('r', 3, 1), ('r', 30, 2)], n=20)], x=0, y=0, **clip)
     # declines
     L('TF', None, [lit(0, 0, pix(4, 1))], tf=True)
-    L('resolver failed', None, [lit(0, 0, pix(4, 1))], regs=dict(dx=0))
+    if DRV.resolver:
+        L('resolver failed', None, [lit(0, 0, pix(4, 1))], regs=dict(dx=0))
+    else:                   # DX is no argument here: the image is drawn
+        L('DX 0', 1, [lit(0, 0, pix(4, 1))], regs=dict(dx=0))
     L('destination in the EMS frame', None, [lit(0, 0, pix(4, 1))], es=0xE000)
-    L('SP not BP - 10', None, [lit(0, 0, pix(4, 1))], regs=dict(sp=(b.regs['bp'] - 12) & 0xffff))
+    L(f'SP not BP - {DRV.sp_row}', None, [lit(0, 0, pix(4, 1))],
+      regs=dict(sp=(b.regs['bp'] - DRV.sp_row - 2) & 0xffff))
     return [c for c in out if c is not None]
 
 
 def recorded():
     out = []
-    for m in MILESTONES:
-        trace = RUNS / f'native-image-{m}' / 'trace'
+    for m in DRV.milestones:
+        trace = RUNS / f'native-{DRV.tag}-{m}' / 'trace'
         for k in range(HITS):
             s = trace / f'snap-entry{k}'
             if not (s / 'ram.bin').exists():
-                raise SystemExit(f'{s}: missing (tools/native_entries.py image TM.DRV+eb8 1,20,100 '
-                                 f'--milestones {",".join(MILESTONES)})')
+                raise SystemExit(f'{s}: missing (tools/native_entries.py {DRV.tag} {DRV.target} 1,20,100 '
+                                 f'--milestones {",".join(DRV.milestones)})')
             ram, regs = O.load_entry(s)
-            assert (regs['cs'], regs['ip']) == (CS, IP), (s, hex(regs['cs']), hex(regs['ip']))
+            assert (regs['cs'], regs['ip']) == (DRV.cs, DRV.ip), (s, hex(regs['cs']), hex(regs['ip']))
             out.append((f'{m} entry{k}', ram, regs))
     return out
 
@@ -355,23 +400,30 @@ def check(text: str, entries, code) -> int:
 
 
 def main() -> int:
-    entries = recorded()
+    global DRV
+    only = sys.argv[sys.argv.index('--driver') + 1] if '--driver' in sys.argv else None
     code = code_set()
-    text = SOURCE.read_text()
-    n = check(text, entries, code)      # the clean native first: a plant counts only after it
-    print(f'image-draw: {n} runs ({len(entries)} recorded entries, both EMS modes) ok', flush=True)
-    if '--sabotage' not in sys.argv:
-        return 0
     missed = []
-    for name, old, new in PLANTS:
-        assert text.count(old) == 1, (name, text.count(old))
-        try:
-            check(text.replace(old, new), entries, code)
-        except AssertionError as e:
-            print(f'plant {name}: caught ({str(e)[:120]})', flush=True)
+    for key, drv in DRIVERS.items():
+        if only and key != only:
             continue
-        missed.append(name)
-        print(f'plant {name}: MISSED')
+        DRV = drv
+        entries = recorded()
+        text = drv.text()
+        n = check(text, entries, code)      # the clean native first: a plant counts only after it
+        print(f'image-draw {drv.name}: {n} runs ({len(entries)} recorded entries, both EMS modes) ok',
+              flush=True)
+        if '--sabotage' not in sys.argv:
+            continue
+        for name, old, new in PLANTS + DRIVER_PLANTS[key]:
+            assert text.count(old) == 1, (drv.name, name, text.count(old))
+            try:
+                check(text.replace(old, new), entries, code)
+            except AssertionError as e:
+                print(f'plant {drv.name} {name}: caught ({str(e)[:120]})', flush=True)
+                continue
+            missed.append(f'{drv.name} {name}')
+            print(f'plant {drv.name} {name}: MISSED')
     return 1 if missed else 0
 
 

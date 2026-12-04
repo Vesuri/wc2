@@ -9,24 +9,29 @@ Items are in work order; numbers are identifiers and are not reused.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.
-    Authorized (owner, 2026-12-02), not built yet (strchr, strcpy and strlen are P7.11 N2);
-    shares from 2 s profiles of the intro on the 68030 model (`tools/perf_menu.py --scene`,
-    MEASURED unless marked):
-    - SUPERTM.DRV's run-length drawer (entry `+06DC3`, loop `+072CE`-`+07426`; the station
-      33%, the starfield 23%, the emperor's close-up 20.6%), TM.DRV+00E93's format with
-      another origin, clip and row table;
-    - the allocator `WC2.EXE+16254` (28% of a scene load) with its pointer helpers
-      `+56E50`, `+56E80`, `+56EB0`.
+    Built: P7.11 N1 (TM.DRV's drawer), N2 (strchr, strcpy, strlen), N3 (SUPERTM.DRV's
+    drawer, the allocator `WC2.EXE+16254`'s walk with the helper `+56E50` in place).
+    Authorized (owner, 2026-12-02), not built: the pointer helpers `+56E80` (23 far call
+    sites) and `+56EB0` (11) as rows of their own, priced first on a profile of N3's image
+    (`+56E50`'s stub cell was 3.22% self of a scene load, mostly from the allocator's walk).
 40. The intro's pace (P7, owner 2026-12-02): the ORIGIN PRESENTS group lasts 107.6 s on the
     68030 model against the PC's 24.95 s, its first frame 3.88 s after MUSIC.A00's open
     against 0.33 s (MEASURED: `perf_menu.py --scene titles`; the PC's IRQ 8 events in m3's
     trace); 100.8 s with the string natives (P7.11 N2), 69.3 s with the runtime steps
     (I1: the EMS frame's slide in the music tick without page copies, INT 67h's short
-    path, DOS reads by longs; the A/B's medians). Left: item 37's natives (SUPERTM.DRV's
-    drawer, the allocator). The retrace stays on PAL's 50 Hz (D22). Later: present and
-    c2p (11% of the starfield); FM, a fixed 5-8% (prerendered music is the owner's call).
+    path, DOS reads by longs), 51.5 s with SUPERTM.DRV's drawer and the allocator native
+    (P7.11 N3; the A/B's medians). The retrace stays on PAL's 50 Hz (D22). Next, priced on
+    a profile of N3's image: present and c2p (11% of the starfield before N3); FM, a fixed
+    5-8% (prerendered music is the owner's call).
     Acceptance per step: the group's length and the starfield's and the station's frame
     medians in interleaved A/B runs; host lockstep m2 and m3.
+41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
+    stored to video memory and no frame presented" (`tests/host_run.py`, the present check
+    from `0c14ffa`): m1 ends after the mode set's clear and before the first present; the
+    same with the hle rows `stm_image_draw` and `alloc_scan` removed (MEASURED). m1 last
+    passed before `0c14ffa`; later commits ran m1b-m6, mx1, mx2. Acceptance: the check
+    decides m1 from the original's display state (no frame shown yet), with a plant that
+    still fails a stored, unpresented frame after a present; `t-host-m1` passes.
 38. Machines and gate 7 (P7.12): the 68040 and 68060 models, a frame recorder for real
     hardware. The 68040 fixture (`tools/perf_flight.py --cpu 68040 --no-profile`) stopped
     before its mark in 3 runs of 3, while the same keys under a gdb script with flight

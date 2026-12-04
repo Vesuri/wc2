@@ -16,7 +16,17 @@ library's `WC2.EXE+56EF0`, `+56F60` and `+56F90` (owner 2026-12-02), hand-writte
 stored it; they decline on TF, an ES or source segment at D001h or above, and strcpy on a
 copy that leaves its segment or meets its source or the stack words. These rows lie in
 VROOMM overlay code: the hook loads CS from the overlay stub's slot, as the generated code's
-own far calls do (`compute.hook`).
+own far calls do (`compute.hook`). `stm_image_draw`, SUPERTM.DRV's run-length drawer
+(`SUPERTM.DRV+071D0`-`072D8`, owner 2026-12-02), is TM.DRV's body from the image's LDS on
+with other CS variables and no resolver: both assemble `src/runtime/image_draw.i` with
+their own equates (`compute_image.s`, `compute_stm_image.s`; `tests/test_image_draw.py`
+runs both drivers). `alloc_scan`, the game's block allocator from its scan's loop head
+(`WC2.EXE+162F4` to the RETF, owner 2026-12-02), `src/runtime/compute_alloc.s` with the
+original as its oracle (`tests/test_alloc.py`, `make t-alloc`): it computes the pointer
+helper `WC2.EXE+56E50` itself, an overlay entry the original reaches through stub 195E's
+far jump, and declines unless that entry is the far jump the generated stub cell takes to
+the overlay (otherwise the generated code takes the overlay trap), and unless the bytes
+the walk can reach lie below A0000h apart from its frame, the heap words and the stub.
 
 Enabled: the user-authorized (2026-10-21, native-plan U2)
 transform from `xform20`, since 2026-10-24 (U10, F3b) the whole `B52D`

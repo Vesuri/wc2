@@ -190,14 +190,14 @@ BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
 TESTS = t-lint t-decode t-guards $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
-	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string
+	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 test-sabotage: gen-check
 	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string
+		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc
 
 t-lint:
 	$(call RUN,lint,$(PYTHON) -m translator.check lint)
@@ -254,6 +254,13 @@ t-string:
 	$(call RUN,string,$(PYTHON) tests/test_string.py)
 t-sab-string:
 	$(call RUN,sabotage-string,$(PYTHON) tests/test_string.py --sabotage)
+# The block allocator's walk (alloc_scan, src/runtime/compute_alloc.s, open-work 37) against
+# the original on the recorded entries (tools/native_entries.py alloc WC2.EXE+162f4
+# 1,20,100,1000 --milestones m2) and synthetic heaps, both EMS harness modes; plants.
+t-alloc:
+	$(call RUN,alloc,$(PYTHON) tests/test_alloc.py)
+t-sab-alloc:
+	$(call RUN,sabotage-alloc,$(PYTHON) tests/test_alloc.py --sabotage)
 
 # Host image: the generated program and the runtime for tests/host_run.py (P5).
 AMIGA_TOOLCHAIN ?= $(HOME)/.local/opt
@@ -263,7 +270,7 @@ VASMELF  = $(VASM) -quiet -m68020 -Felf -x -nowarn=62
 RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Isrc/runtime -DWC2_SYNC
 RUNTIME_C = $(wildcard src/runtime/*.c)
-HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/compute_image.o build/host/compute_string.o \
+HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/compute_image.o build/host/compute_stm_image.o build/host/compute_string.o build/host/compute_alloc.o \
 	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/program.o
 
 build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)
@@ -275,9 +282,9 @@ build/host/rt_entry.o: src/runtime/rt_entry.s
 	$(VASMELF) -Isrc/runtime -o $@ $<
 
 # the native compute rows (annotations/hle.csv kind compute) on the generated equates
-build/host/compute_%.o: src/runtime/compute_%.s build/gen/equates.i
+build/host/compute_%.o: src/runtime/compute_%.s build/gen/equates.i src/runtime/image_draw.i
 	@mkdir -p $(dir $@)
-	$(VASMELF) -Ibuild/gen -o $@ $<
+	$(VASMELF) -Ibuild/gen -Isrc/runtime -o $@ $<
 
 build/host/host_s.o: src/platform/host/host.s
 	@mkdir -p $(dir $@)

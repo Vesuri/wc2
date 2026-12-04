@@ -44,7 +44,7 @@ OBJECTS = obj/start.o obj/main.o obj/Wc2.o obj/Input.o obj/Pointer.o obj/Audio.o
 	obj/framework_amiga_hardware.o obj/framework_bitmap.o \
 	obj/framework_copper_list.o obj/framework_palette24.o \
 	obj/gcc8_c_support.o obj/gcc8_a_support.o obj/memory.o obj/version.o \
-	obj/amiga_platform.o obj/fm_paula.o obj/fx_play.o obj/sb_play.o obj/file_buffer.o obj/fm_effect_run.o obj/amiga_run.o obj/c2p_vga_030.o obj/rt_entry.o obj/compute_image.o obj/compute_string.o \
+	obj/amiga_platform.o obj/fm_paula.o obj/fx_play.o obj/sb_play.o obj/file_buffer.o obj/fm_effect_run.o obj/amiga_run.o obj/c2p_vga_030.o obj/rt_entry.o obj/compute_image.o obj/compute_stm_image.o obj/compute_string.o obj/compute_alloc.o \
 	$(patsubst $(RUNTIME)/%.c,obj/rt_%.o,$(wildcard $(RUNTIME)/*.c)) obj/program.o
 
 # Sync image (docs/irq-plan.md I8): the generated sync-point checks and the
@@ -183,8 +183,8 @@ obj/rt_entry.o: $(RUNTIME)/rt_entry.s | obj
 	$(VASM) $(VASMFLAGS) -I"$(RUNTIME)" -o $@ $<
 
 # the native compute rows (annotations/hle.csv kind compute) on the generated equates
-obj/compute_%.o: $(RUNTIME)/compute_%.s $(GEN)/equates.i | obj
-	$(VASM) $(VASMFLAGS) -I"$(GEN)" -o $@ $<
+obj/compute_%.o: $(RUNTIME)/compute_%.s $(GEN)/equates.i $(RUNTIME)/image_draw.i | obj
+	$(VASM) $(VASMFLAGS) -I"$(GEN)" -I"$(RUNTIME)" -o $@ $<
 
 obj/program.o: $(GEN)/program.s $(wildcard $(GEN)/*.s) | obj
 	$(VASM) $(VASMGEN) -I"$(GEN)" -o $@ $<
