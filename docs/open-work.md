@@ -6,6 +6,31 @@ Items are in work order; numbers are identifiers and are not reused.
 
 ## P7: performance (port-plan P7, the CD32 WC1 as the inspiration)
 
+46. Validation turnaround (owner 2026-12-04, before the next native step): N4's job took
+    gen 11 min, checks 12, host 11, re-record of 10 milestones 15, lockstep over 2 h
+    (MEASURED from its files; lockstep in the background class held m3, m5 and m6 at 35-70%
+    of a core). Facts (MEASURED 2026-12-04):
+    - Host lockstep is Python-bound: under cProfile m1b's run spent 0.5 s of 90 in Unicorn
+      itself; the IRQ monitor's access hooks took about 38%, the runtime stubs and platform
+      hooks 25%, the poll replay (6 M poll visits, two hooks each) 8%.
+    - Routes nest event for event: m1b < m2 < m3, m5 < m6, m1b < mx1; m3 and m4 part 396
+      service events before m3's end, m4 and mx2 at 267074; m5, m6 and m5f (`-k`) part
+      from m4 at event 48. Checking m1b, m2 and m5 inside the longer runs saves 6.0 of
+      23.6 G instructions; the wall time stays bounded by m6 (5.5 G). Resuming from a
+      saved host state cannot run in parallel: a code change voids it.
+    Steps, each measured before and after on the same change, non-overlapping:
+    - Lockstep at nice 10, never in the background class (done in practice).
+    - Gen: `Program.outline_cold` cached its module's offsets and run ends with
+      `dict.setdefault`, which builds the default on every call (AmigaXDev's find in
+      Ultima Underworld): `make gen` 296 → 129 s, all 15 generated files identical but
+      header line 3 (done, MEASURED, two runs back to back at nice 10).
+    - Move the hot hooks to C as `tests/memwatch.c` does for memory: the IRQ monitor's
+      access bookkeeping, the stub dispatch, the poll visit counts.
+    - A run checks the snapshots of every milestone whose trace is a prefix of its own.
+    - Re-record only the milestones whose routes reach the changed poll points.
+    Order of runs meanwhile: gen checks, the routine's test, m1b re-recorded and run, m2,
+    then every milestone once before the commit. Acceptance: the full lockstep's wall time
+    and one re-record's, before and after, with every check and plant unchanged.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.
