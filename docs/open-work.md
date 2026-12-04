@@ -20,9 +20,11 @@ Items are in work order; numbers are identifiers and are not reused.
     trace); 100.8 s with the string natives (P7.11 N2), 69.3 s with the runtime steps
     (I1: the EMS frame's slide in the music tick without page copies, INT 67h's short
     path, DOS reads by longs), 51.5 s with SUPERTM.DRV's drawer and the allocator native
-    (P7.11 N3; the A/B's medians). The retrace stays on PAL's 50 Hz (D22). Next, priced on
-    a profile of N3's image: present and c2p (11% of the starfield before N3); FM, a fixed
-    5-8% (prerendered music is the owner's call).
+    (P7.11 N3; the A/B's medians). The retrace stays on PAL's 50 Hz (D22). Priced on a
+    profile of N3's image (MEASURED, self share): present's compare 8.8% of the starfield,
+    the drawer loops about 22%, the c2p 15.8%, the strchr helpers' flag work 1-2%, FM a
+    fixed 5-8%; all authorized (owner, 2026-12-04, D23), FM live, never prerendered.
+    Also authorized (2026-12-04): the key reader's scan `WC2.EXE+10213` (N4).
     Acceptance per step: the group's length and the starfield's and the station's frame
     medians in interleaved A/B runs; host lockstep m2 and m3.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
