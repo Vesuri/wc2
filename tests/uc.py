@@ -154,7 +154,11 @@ class Watch(C.Structure):
                 ("read_cb", C.c_void_p), ("write_cb", C.c_void_p), ("mem_read", C.c_void_p),
                 ("dead_flags", C.c_int64),
                 ("all", C.c_int64), ("rbits", C.c_int64), ("wbits", C.c_int64),
-                ("seen", C.c_int64 * 2), ("passed", C.c_int64 * 2)]
+                ("seen", C.c_int64 * 2), ("passed", C.c_int64 * 2),
+                ("in_service", C.c_int64), ("code_lo", C.c_uint64), ("code_hi", C.c_uint64),
+                ("reg_read", C.c_void_p), ("label_at", C.c_void_p), ("labels", C.c_int64),
+                ("sync_start", C.c_void_p), ("sync_lo", C.c_void_p), ("sync_hi", C.c_void_p),
+                ("found", C.c_void_p), ("counted", C.c_int64), ("buffer_bits", C.c_int64)]
 
 
 def watch_lib():

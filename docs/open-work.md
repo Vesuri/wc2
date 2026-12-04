@@ -24,8 +24,12 @@ Items are in work order; numbers are identifiers and are not reused.
       `dict.setdefault`, which builds the default on every call (AmigaXDev's find in
       Ultima Underworld): `make gen` 296 → 129 s, all 15 generated files identical but
       header line 3 (done, MEASURED, two runs back to back at nice 10).
-    - Move the hot hooks to C as `tests/memwatch.c` does for memory: the IRQ monitor's
-      access bookkeeping, the stub dispatch, the poll visit counts.
+    - The IRQ monitor's covered sync accesses counted in `tests/memwatch.c` (3.17 M of m1b's
+      3.19 M main accesses that reached Python): m1b 54 → 43 s, m2 392 → 243 s, the
+      monitor's records identical, its plants and `sabotage-irq` caught (done, MEASURED,
+      one run an arm at nice 10, the host's load average 8-9 from other projects).
+    - Move the other hot hooks to C: the stub dispatch and platform calls, the poll visit
+      counts (`test_host_replay_visits` drives the Python hooks; the C path needs its own).
     - A run checks the snapshots of every milestone whose trace is a prefix of its own.
     - Re-record only the milestones whose routes reach the changed poll points.
     Order of runs meanwhile: gen checks, the routine's test, m1b re-recorded and run, m2,

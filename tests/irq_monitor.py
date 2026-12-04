@@ -222,6 +222,7 @@ class Monitor:
         self.mask = mask
         if hasattr(self.h, "watch_mask"):
             self.h.watch_mask(mask)     # memwatch.c
+            self.h.watch_sync(self)     # memwatch.c counts the covered sync accesses
 
     def segments(self) -> dict[str, set[int]]:
         """Runtime class -> the segment values its words hold now."""
@@ -449,6 +450,8 @@ class Monitor:
 
     # -- result ----------------------------------------------------------------
     def finish(self, out: Path | None) -> list[str]:
+        for k, c in self.h.watch_found() if hasattr(self.h, "watch_found") else ():
+            self.found[self.site(self.label_node[k])] += c     # memwatch.c's (main_access)
         listed = Counter()
         writers = set() if self.sabotage == "irq-buffers" else buffer_writers()
         problems = list(self.problems) + buffer_races(self.buffer_reads, self.buffer_writes,

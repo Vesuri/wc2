@@ -452,6 +452,8 @@ class Host:
     early = stalled = retrace_bad = display_miss = irq_lost = None
     stall = 300
     _masked = None
+    _in_service = False
+    watch = None
 
     def __init__(self, ref_root: Path, sabotage: str | None = None, elf: Path | None = None,
                  retrace: list | None = None, pit: list | None = None, dsp: dict | None = None):
@@ -534,6 +536,8 @@ class Host:
         w.mem_read = ctypes.cast(U.uc.uc_mem_read, ctypes.c_void_p).value
         w.dead_flags = -1
         w.rbits, w.wbits = irq_monitor.WRITTEN, irq_monitor.ACCESSED | irq_monitor.BUFFER
+        w.buffer_bits = irq_monitor.BUFFER
+        w.reg_read = ctypes.cast(U.uc.uc_reg_read, ctypes.c_void_p).value
         self.watch_ptr = ctypes.addressof(w)
         e.write(self.syms["rt_present_due"], b"\1")  # a vertical blank is always due
         if sabotage == "vram":
@@ -885,6 +889,7 @@ class Host:
         tags = tuple(t + "_" for t in emit.TAG.values())
         self.code = (min(v for k, v in self.syms.items() if k.startswith(tags)),
                      self.syms["load_segment"])
+        self.watch.code_lo, self.watch.code_hi = self.code
         self.watching = False
         a = self.syms["rt_run_guest"]
         e.hook_range(U.HOOK_CODE, guest_start, a, a)
@@ -924,6 +929,42 @@ class Host:
             self.dead_bytes[:] = bytes(len(self.dead_bytes))
         self._masked = DeadMask(self.dead_bytes)
         self._masked.update(bytes_)
+
+    @property
+    def in_service(self) -> bool:
+        return self._in_service
+
+    @in_service.setter
+    def in_service(self, inside: bool) -> None:
+        self._in_service = inside
+        if self.watch is not None:
+            self.watch.in_service = int(inside)     # memwatch.c: no covered access inside one
+
+    def watch_sync(self, mon) -> None:
+        """The IRQ monitor's covered sync accesses, counted by memwatch.c from its
+        layout on: each guest label's irq-sync rows as linear ranges."""
+        start, lo, hi = [0], [], []
+        for node in mon.label_node:
+            for cls, first, last in mon.sync.get(node, ()):
+                p = mon.para(cls)
+                if p is not None:
+                    lo.append(p * 16 + first)
+                    hi.append(p * 16 + last)
+            start.append(len(lo))
+        n = len(mon.label_at)
+        self.watch_sync_bufs = [(ctypes.c_uint32 * len(v))(*v)
+                                for v in (mon.label_at, start, lo or [0], hi or [0])]
+        self.watch_found_buf = (ctypes.c_int64 * max(n, 1))()
+        w = self.watch
+        w.label_at, w.sync_start, w.sync_lo, w.sync_hi = (ctypes.addressof(b) for b in self.watch_sync_bufs)
+        w.found = ctypes.addressof(self.watch_found_buf)
+        w.labels = n
+
+    def watch_found(self) -> list[tuple[int, int]]:
+        """(label index, covered accesses memwatch.c counted there)."""
+        if not self.watch.labels:
+            return []
+        return [(k, c) for k, c in enumerate(self.watch_found_buf) if c]
 
     @property
     def dead_flags(self):
@@ -2554,7 +2595,7 @@ def check(milestone: str, timeout: int, amiga: Path | None, sabotage: str | None
         problems += sfx_problems(h, sfx)
     w = h.watch
     print(f"memory watch: {w.seen[0]} reads, {w.seen[1]} writes; {w.passed[0]} and {w.passed[1]} "
-          f"passed to the Python hooks")
+          f"passed to the Python hooks, {w.counted} counted as covered sync accesses")
     if h.stalled:
         problems.append(h.stalled)
     elif h.early:
