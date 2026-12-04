@@ -49,7 +49,22 @@ Items are in work order; numbers are identifiers and are not reused.
     profile of N3's image (MEASURED, self share): present's compare 8.8% of the starfield,
     the drawer loops about 22%, the c2p 15.8%, the strchr helpers' flag work 1-2%, FM a
     fixed 5-8%; all authorized (owner, 2026-12-04, D23), FM live, never prerendered.
-    Also authorized (2026-12-04): the key reader's scan `WC2.EXE+10213` (N4).
+    Measured dead end (2026-12-04): the key reader's scan `WC2.EXE+10213` as a native
+    with strchr computed in place (N4, authorized that day) passed its oracle test, 21
+    plants and host lockstep, and gained nothing: the group 51,300 / 51,260 / 51,320 →
+    51,720 / 51,740 / 51,560 ms, starfield and station frame medians unchanged (A/B, 3
+    interleaved runs an arm). The key reader runs inside the frame limiter's wait (its
+    caller `+106CD` compares the BIOS tick `[D130h]` with the deadline `[A354h]`,
+    DERIVED), so its 27% of the station was waiting. It needed a compute-contract
+    extension (a POPF that restores its own PUSHF's word with nothing between able to
+    change IF is no sync point; `hle.csv` `computes` for a callee a native computes in
+    place, with plants), dropped with it. The starfield and the station already run at
+    the limiter's rate: `+106CD` runs about 20 times a frame there at 0.3% self, its
+    work (the key reader 14%, the mouse poll's present and c2p 28% of the starfield)
+    inside it once the deadline passes (MEASURED: N3's profile; INFERRED: the slack), so
+    their frame medians cannot show a gain. Next: a timeline of the whole ORIGIN PRESENTS
+    group on N3's image (waits, loads, work; the 100-field titles profile is a window of
+    it: retrace spins about 21%, file reads and INT 67h) before pricing a step.
     Acceptance per step: the group's length and the starfield's and the station's frame
     medians in interleaved A/B runs; host lockstep m2 and m3.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
