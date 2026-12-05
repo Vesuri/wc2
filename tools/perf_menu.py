@@ -2,7 +2,7 @@
 """P7 menu fixture: the main menu's opening animation on an Amiga image (docs/perf-method.md).
 
   perf_menu.py OUT [--exe amiga/out/Wc2.exe] [--elf amiga/out/Wc2.elf] [--fields 1000]
-               [--cpu 68030] [--profile [--profile-fields 100]] [--scene menu|intro]
+               [--cpu 68030] [--profile [--profile-fields 100]] [--scene menu|intro] [--timeline]
 
 The game's title, then the menu: from BUTTONS.V00's open (the KEYS script's `fBUTTONS.V00`
 step, src/platform/amiga/amiga_platform.c) the game draws its background and the space
@@ -54,6 +54,8 @@ def main() -> int:
     ap.add_argument("--profile-fields", type=int, default=100, choices=range(1, 101), metavar="1-100")
     ap.add_argument("--scene", choices=("menu", "intro", "titles", "starfield", "station", "emperor"),
                     default="menu")
+    ap.add_argument("--timeline", action="store_true",
+                    help="frames mode: also the field at each file open and read (frames.json files)")
     ap.add_argument("--timeout", type=int, default=3600)
     args = ap.parse_args()
     emulator = perf_flight.check_emulator()
@@ -65,6 +67,7 @@ def main() -> int:
     capture = out / "profile.bin"
     text = (ROOT / "amiga/perf_menu.gdb").read_text().replace("@FIELDS@", str(args.fields))
     text = text.replace("@PROFILE@", "1" if args.profile else "0")
+    text = text.replace("@TIMELINE@", "1" if args.timeline else "0")
     text = text.replace("@PFIELDS@", str(args.profile_fields))
     text = text.replace("@SHOTDIR@", os.path.relpath(out, ROOT / "amiga"))
     text = text.replace("@OUT@", os.path.relpath(capture, ROOT / "amiga"))
@@ -127,6 +130,10 @@ def main() -> int:
            "mark_field": mark, "end_field": end, "frames": len(fields), "frame_fields": fields,
            "intervals": iv, "median_ms": statistics.median(iv) * 20,
            "mean_ms": round(sum(iv) / len(iv) * 20, 1), "min_ms": min(iv) * 20, "max_ms": max(iv) * 20}
+    if args.timeline:   # [field, "open", name] and [field, "read", bytes] in order
+        res["files"] = [[int(x.split()[2]), "open", x.split(None, 3)[3]] if x.startswith("OPEN ")
+                        else [int(x.split()[2]), "read", int(x.split()[4])]
+                        for x in lines if x.startswith(("OPEN field ", "READ field "))]
     (out / "frames.json").write_text(json.dumps(res, indent=1) + "\n")
     print(f"menu: {len(fields)} frames in fields {mark}-{end}: interval median {res['median_ms']} ms, "
           f"mean {res['mean_ms']} ms, {res['min_ms']}-{res['max_ms']} ms")

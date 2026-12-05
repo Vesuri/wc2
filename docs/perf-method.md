@@ -69,7 +69,7 @@ in the [port plan](port-plan.md#p7-performance-gate-7).
   92.03 s): intro marks at the first (the scene load), titles at the first and the second
   (the group's length, against the PC's 24.95 s), starfield 300 fields after the first,
   station 50 fields after SHIP.V08, emperor 50 fields after PEOPLE.V13 (the emperor's
-  close-up; Enter does not skip the station shot). `--profile [--profile-fields N]`: a
+  close-up; Enter does not skip the station shot). `--timeline`: the field at each file open and read too (`frames.json` `files`). `--profile [--profile-fields N]`: a
   profile of at most 100 fields (FS-UAE's limit) from the mark, `profile.txt`, `tree.txt`
   and `tree.json`, the capture deleted unless `--keep-capture`; the frame and the DAC at
   the mark in `mark-frame.bin` (A0000h order) and `mark-dac.bin`, to check the scene.

@@ -53,7 +53,7 @@ Items are in work order; numbers are identifiers and are not reused.
     (`+56E50`'s stub cell was 3.22% self of a scene load, mostly from the allocator's walk).
 40. The intro's pace (P7, owner 2026-12-02): the ORIGIN PRESENTS group lasts 107.6 s on the
     68030 model against the PC's 24.95 s, its first frame 3.88 s after MUSIC.A00's open
-    against 0.33 s (MEASURED: `perf_menu.py --scene titles`; the PC's IRQ 8 events in m3's
+    (MEASURED: `perf_menu.py --scene titles`; the PC's IRQ 8 events in m3's
     trace); 100.8 s with the string natives (P7.11 N2), 69.3 s with the runtime steps
     (I1: the EMS frame's slide in the music tick without page copies, INT 67h's short
     path, DOS reads by longs), 51.5 s with SUPERTM.DRV's drawer and the allocator native
@@ -65,18 +65,24 @@ Items are in work order; numbers are identifiers and are not reused.
     with strchr computed in place (N4, authorized that day) passed its oracle test, 21
     plants and host lockstep, and gained nothing: the group 51,300 / 51,260 / 51,320 →
     51,720 / 51,740 / 51,560 ms, starfield and station frame medians unchanged (A/B, 3
-    interleaved runs an arm). The key reader runs inside the frame limiter's wait (its
-    caller `+106CD` compares the BIOS tick `[D130h]` with the deadline `[A354h]`,
-    DERIVED), so its 27% of the station was waiting. It needed a compute-contract
-    extension (a POPF that restores its own PUSHF's word with nothing between able to
-    change IF is no sync point; `hle.csv` `computes` for a callee a native computes in
-    place, with plants), dropped with it. The starfield and the station already run at
-    the limiter's rate: `+106CD` runs about 20 times a frame there at 0.3% self, its
-    work (the key reader 14%, the mouse poll's present and c2p 28% of the starfield)
-    inside it once the deadline passes (MEASURED: N3's profile; INFERRED: the slack), so
-    their frame medians cannot show a gain. Next: a timeline of the whole ORIGIN PRESENTS
-    group on N3's image (waits, loads, work; the 100-field titles profile is a window of
-    it: retrace spins about 21%, file reads and INT 67h) before pricing a step.
+    interleaved runs an arm). The key reader runs inside `+106CD`'s work, which runs once
+    the tick `[D130h]` passes the deadline `[A354h]` (DERIVED); why removing its cost
+    gained nothing is not known. It needed a compute-contract extension (a POPF that restores its own PUSHF's
+    word with nothing between able to change IF is no sync point; `hle.csv` `computes` for
+    a callee a native computes in place, with plants), dropped with it.
+    The group's timeline (MEASURED 2026-12-05: `perf_menu.py --scene titles --timeline` on
+    N3's image; the PC's presents from host lockstep m2 by service event, timed by m2's
+    IRQ 0s at the game's 60 Hz, PIT divisor 4DAEh): the same 489 presents on both; the
+    PC's loads end 0.33 s after the open and its first frame comes at 1.33 s, the Amiga's
+    at 1.3 s and 2.36 s. Frames 1-401 (the starfield) take 26.7 ms a frame on the PC
+    (1 or 2 ticks) and 85.6 on the Amiga: 23.6 s of the 26.4 s difference. Frames 402-486
+    run at the PC's 5-tick limiter on both (83.3 and 86.2 ms). The gaps between: 0.90 /
+    1.38 s, 3.43 / 3.38 s, 1.30 / 2.10 s; the end 0.32 / 0.74 s. The starfield is
+    work-bound: N3's profile has no wait in it, and `+106CD` (46 calls a frame, 0.3% self)
+    is a dispatcher called from the frame's work. The earlier record that the starfield and
+    the station ran at the limiter's rate was wrong (INFERRED from those calls); the
+    station is not re-measured. Next: price the starfield's frame (85.6 → 26.7 ms) on
+    N3's profile across all its costs, the authorized natives first.
     Acceptance per step: the group's length and the starfield's and the station's frame
     medians in interleaved A/B runs; host lockstep m2 and m3.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels

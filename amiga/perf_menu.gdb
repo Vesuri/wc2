@@ -34,6 +34,12 @@ if @PROFILE@
   quit 0
 end
 break plat_present
+# --timeline: the field at each file open (its name) and read (its length) too, at the
+# entry (the arguments at $sp+4 on)
+if @TIMELINE@
+  break *plat_open
+  break *plat_read
+end
 set $n = 0
 while 1
   continue
@@ -42,6 +48,14 @@ while 1
     printf "WC2_PERF_OK\n"
     quit 0
   end
-  printf "FRAME %d field %u\n", $n, amiga_frames
-  set $n = $n + 1
+  if $pc == (unsigned int) &plat_open
+    printf "OPEN field %u %s\n", amiga_frames, *(char **)($sp+4)
+  else
+    if $pc == (unsigned int) &plat_read
+      printf "READ field %u bytes %u\n", amiga_frames, *(unsigned int *)($sp+12)
+    else
+      printf "FRAME %d field %u\n", $n, amiga_frames
+      set $n = $n + 1
+    end
+  end
 end
