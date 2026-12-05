@@ -25,11 +25,19 @@ Items are in work order; numbers are identifiers and are not reused.
       Ultima Underworld): `make gen` 296 → 129 s, all 15 generated files identical but
       header line 3 (done, MEASURED, two runs back to back at nice 10).
     - The IRQ monitor's covered sync accesses counted in `tests/memwatch.c` (3.17 M of m1b's
-      3.19 M main accesses that reached Python): m1b 54 → 43 s, m2 392 → 243 s, the
-      monitor's records identical, its plants and `sabotage-irq` caught (done, MEASURED,
-      one run an arm at nice 10, the host's load average 8-9 from other projects).
-    - Move the other hot hooks to C: the stub dispatch and platform calls, the poll visit
-      counts (`test_host_replay_visits` drives the Python hooks; the C path needs its own).
+      3.19 M main accesses that reached Python): m1b 35.1 → 26.6 s, m2 326 → 222 s (done,
+      MEASURED: interleaved arms in copies of `tests/`, 3 m1b and 2 m2 runs an arm; the
+      monitor's records identical, its plants and `sabotage-irq` caught).
+    - Measured dead ends (2026-12-05, interleaved arms, records identical): `place()`'s
+      cache by value and the poll visit counts and gate in C gained nothing (m1b 27.5-32.5
+      s and m2 177-192 s in every arm), though cProfile gave them 16% and 15% of m2: its
+      per-call cost inflates the Python hooks. CPU time also rises with the host's load;
+      only interleaved arms count.
+    - Where m1b's time goes (MEASURED: macOS `sample`, 10 s, the emulating thread): code
+      hooks 48% inclusive (`helper_uc_tracecode` itself 16%: it walks every code hook at
+      each hooked instruction), hooked loads and stores 43% inclusive (each restores the CPU
+      state from its block and toggles the JIT's write protection before memwatch.c runs).
+      A next step works on Unicorn's side: fewer or narrower hooks, priced on a sample.
     - A run checks the snapshots of every milestone whose trace is a prefix of its own.
     - Re-record only the milestones whose routes reach the changed poll points.
     Order of runs meanwhile: gen checks, the routine's test, m1b re-recorded and run, m2,
