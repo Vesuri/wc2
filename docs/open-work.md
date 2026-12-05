@@ -81,8 +81,28 @@ Items are in work order; numbers are identifiers and are not reused.
     work-bound: N3's profile has no wait in it, and `+106CD` (46 calls a frame, 0.3% self)
     is a dispatcher called from the frame's work. The earlier record that the starfield and
     the station ran at the limiter's rate was wrong (INFERRED from those calls); the
-    station is not re-measured. Next: price the starfield's frame (85.6 → 26.7 ms) on
-    N3's profile across all its costs, the authorized natives first.
+    station is not re-measured.
+    The starfield's frame priced (MEASURED 2026-12-05, N3's profile of frames 1-401,
+    inclusive share): SUPERTM.DRV's drawer native 23.9% (its coded records 16.4%, of which
+    the walk over skipped records about 10%; the fills 4.9%), TM.DRV's row blit `+0199C`
+    8.4% (its REP MOVSW already moves longs: memory-bound; not authorized), present 27.7%
+    (the compare 9%, the c2p 15.4%), the key reader 14.1%, FM and the rest about 22%. A
+    present changes 31,284 of 64,000 pixels in 221 rects on average. D23's four steps:
+    - The compare already runs only over the rows `rt_vram_mark` marked, against the
+      previous frame, by longs: bandwidth-bound, no step priced below it.
+    - The c2p kernel runs at about 12 cycles a pixel, Kalms' `c2p1x1_8_c5_030_2` rate; its
+      per-call overhead is 0.8%: no step.
+    - Measured dead ends (interleaved A/B, 3 runs an arm, each change's oracle test,
+      plants and lockstep m1b, m2, m3 ok): the drawer's skipped-record walk by control
+      without the per-pixel loop, and strchr's PUSHF word from the translator's
+      `__flags_word` in place of the natives' own: the group 51,140-51,360 (N3),
+      50,500-51,180 (walk), 50,320-51,340 ms (both); the starfield's frame means
+      82.4-85.5, 82.0-84.8, 82.3-84.1 ms. The ranges overlap: no gain claimed, dropped.
+      The walk's new cost was not profiled; why about 10% of the frame showed no gain is
+      not known.
+    No authorized step left is priced to close 85.6 → 26.7 ms. Next: profile the walk's
+    arm to settle where its 10% went, then the owner's call on the row blit `+0199C` and
+    the key reader's cost inside `+106CD`.
     Acceptance per step: the group's length and the starfield's and the station's frame
     medians in interleaved A/B runs; host lockstep m2 and m3.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels

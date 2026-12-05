@@ -99,6 +99,8 @@ PLANTS = (
     ('SP at a continuation', '\tsubq.w\t#6,d4\t\t\t; SP = BP - 6\n', '\tsubq.w\t#4,d4\n'),
     ('source unguarded', '.g:\tand.l\t#$ffff,d7\n\tjmp\trt_ems_ds\n', '.g:\tmoveq\t#0,d7\n\tbra\t.g0\n.g0:\n'
      '\tmove.w\tG_DS(a6),d7\n\tlsl.l\t#4,d7\n\tlea\t-$7fff(a6),a3\n\tsuba.l\td7,a3\n\trts\n'),
+    ('skipped copy one byte short', '\tsuba.l\td6,a4\t\t\t; a copy: ADD SI, AX; DEC SI\n\taddq.l\t#1,a4\n',
+     '\tsuba.l\td6,a4\t\t\t; a copy: ADD SI, AX; DEC SI\n'),
     ('decline after a write', 'img_decline:\n\tlea\tLOC(sp),sp\n',
      'img_decline:\n\tmovea.l\tF_CSB(sp),a0\n\tmove.w\t#1,$7ffe-$1b4(a0)\n\tlea\tLOC(sp),sp\n'),
 )
@@ -347,6 +349,10 @@ def synthetic_cases(b: Synthetic):
       x=0, y=0, **clip)
     L('a skipped control past its record', (7, 1),
       [coded(0, 5, [('r', 3, 1), ('r', 9, 2)], n=6)], x=0, y=0, **clip)
+    L('a skipped copy past its record', (7, 1),
+      [coded(0, 5, [('c', pix(3, 1)), ('c', pix(9, 2))], n=6)], x=0, y=0, **clip)
+    L('a skipped control of no pixels', (7, 1),
+      [coded(0, 5, [('r', 3, 1), ('c', b''), ('r', 5, 2)], n=8)], x=0, y=0, **clip)
     L('a drawn control of no pixels', (6, 1),
       [coded(30, 20, [('c', pix(3, 1)), ('c', b''), ('r', 5, 2)], n=8)], x=0, y=0, **clip)
     L('a cut control past its record', (8, 1),
