@@ -500,23 +500,19 @@ fill_bytes:
 TOKENS	macro
 .t\@:	moveq	#0,d1
 	move.b	-(a4),d1
-	lsr.b	#1,d1			; the control's pixels; C: a run
+	lsr.b	#1,d1			; the control's pixels; C: a run; Z: none
 	bcs	.r\@
-	move.w	d1,d7
-	subq.w	#1,d7
-	cmp.w	d3,d7
-	bcc	.x\@
+	beq	.x\@
 	sub.w	d1,d3
+	bcs	.u\@			; past the pixels left
 	move.w	d1,d0			; AX: the copy's length
 	bsr	copy_bytes
 	tst.w	d3
 	bne	.t\@
 	bra	\2
-.r\@:	move.w	d1,d7
-	subq.w	#1,d7
-	cmp.w	d3,d7
-	bcc	.x\@
+.r\@:	beq	.x\@
 	sub.w	d1,d3
+	bcs	.u\@
 	move.b	-(a4),d0		; LODSB; MOV AH, AL
 	move.b	d0,d7
 	lsl.w	#8,d0
@@ -525,6 +521,7 @@ TOKENS	macro
 	tst.w	d3
 	bne	.t\@
 	bra	\2
+.u\@:	add.w	d1,d3
 .x\@:	addq.l	#1,a4
 	bra	\1
 	endm
@@ -833,25 +830,49 @@ c_coded:
 .se:	move.w	d6,d0
 	move.w	d5,d3
 .sk:	move.w	d2,F_DX(sp)
-.st:	moveq	#0,d6			; the controls: CX the pixels left
-	move.b	-(a4),d6		; LODSB
-	subq.l	#1,a4			; ADD SI, 1
-	lsr.b	#1,d6
-	scs	d5
-	move.w	d6,d7
-	subq.w	#1,d7
-	cmp.w	d1,d7
-	bcc	.sx2
-	move.w	d6,d0			; AX
-	tst.b	d5
-	bne	.sr
-	suba.l	d6,a4			; a copy: ADD SI, AX; DEC SI
-	addq.l	#1,a4
-.sr:	sub.w	d6,d1
-	bne	.st
+	; the controls (+010D6-010E3): d1 the pixels left; a copy passes its pixels, a run
+	; its byte. Only the last control's pixels reach AX, so the walk keeps none: a
+	; control of no pixels or past the pixels left goes to .ex, which walks the record
+	; again from a0 (d7 its pixels) as the original does to leave AX and SI at it
+	movea.l	a4,a0
+	move.w	d1,d7
+	moveq	#0,d6			; bits 8-31 stay 0: suba.w d6 and AX take the word
+.st:	move.b	-(a4),d6
+	lsr.b	#1,d6			; C: a run; Z: no pixels
+	bcs	.sr
+	beq	.ex
+	suba.w	d6,a4			; a copy: past its pixels
+	sub.w	d6,d1
+	bhi	.st
+	bra	.se2
+.sr:	beq	.ex
+	subq.l	#1,a4			; a run: past its byte
+	sub.w	d6,d1
+	bhi	.st
+.se2:	bcs	.ex			; past the pixels left
+	move.w	d6,d0			; AX: the last control's pixels
 	clr.w	F_CX(sp)
 	bra	c_rec
-.sx2:	addq.l	#2,a4
+.ex:	movea.l	a0,a4			; the exact walk: AX each control, the resume at the
+	move.w	d7,d1			; control that stops it
+	moveq	#0,d6
+.sw:	move.b	-(a4),d6
+	move.w	d6,d7
+	lsr.w	#1,d7
+	beq	.sx2
+	cmp.w	d1,d7
+	bhi	.sx2
+	move.w	d7,d0			; AX
+	btst	#0,d6
+	bne	.swr
+	suba.w	d7,a4			; a copy
+	bra	.swn
+.swr:	subq.l	#1,a4			; a run
+.swn:	sub.w	d7,d1
+	bne	.sw
+	clr.w	F_CX(sp)		; not reached: .st ended inside the record
+	bra	c_rec
+.sx2:	addq.l	#1,a4			; at the control
 	moveq	#X_STOK,d7
 	bra	c_resume		; d1 CX
 

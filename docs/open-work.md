@@ -50,10 +50,16 @@ Items are in work order; numbers are identifiers and are not reused.
     - `image_draw`, `stm_image_draw` (`src/runtime/image_draw.i`): the x86 registers'
       roles kept (d0 AX, d1 CX, d3 BX), CX, DX, the record's pixels and cuts in frame slots,
       AX recomputed at every control though only the last one's reaches a resume or the
-      RETF. The skipped records' walk is 12-14 instructions a control, 9.6-10.5% of the
+      RETF. The skipped records' walk was 12-14 instructions a control, 9.6-10.5% of the
       starfield's frame (MEASURED: N3 and the dropped walk arm D, `profile_report.py --pcs
       c_coded`: 268,720 controls in 99 fields; D's 2 fewer instructions a control gave
-      15.40 → 14.49%, about 0.8 ms of 85.6, inside the A/B's 3 ms spread).
+      15.40 → 14.49%, about 0.8 ms of 85.6, inside the A/B's 3 ms spread). Done for the
+      hot loops: the walk keeps the pixels left in d1 and no AX, 7 instructions a control,
+      a control of no pixels or past the record walked again exactly from the record's
+      head; the drawn controls' bound by one SUB and its borrow. c_coded 15.40 → 11.04%
+      of the starfield's frame, the walk 5.7% (MEASURED, arm W, 272,643 controls in 99
+      fields). The A/B against N3 is not run yet. Left: the record
+      paths' frame slots (F_CX, F_DX, F_N, the cuts), the fills' and copies' calls.
     - `alloc_scan` (`src/runtime/compute_alloc.s`): L, R, K and the sizes live in the guest
       frame's dwords (`addq.l #8,F_L(a0)` a step) where only their final values are read.
     - `strchr`, `strcpy`, `strlen` (`src/runtime/compute_string.s`): the scans are byte at a
@@ -109,8 +115,9 @@ Items are in work order; numbers are identifiers and are not reused.
       (`video.c` `present`) takes 9 instructions a long (241,032 longs in 99 fields, about
       4.5% of the frame) and the changed blocks' copy 3 (158,255, 1.5%): instruction-bound,
       not bandwidth-bound as first recorded (MEASURED: `profile_report.py --pcs present`
-      on the D arm). Open: an unrolled `cmpm.l` compare with the history kept in VRAM's
-      order.
+      on the D arm). Drafted, not committed: `rt_changed_blocks` in 68k (CMPM.L unrolled
+      8 a block, the history kept in guest memory's order) with an oracle test and 5
+      plants caught; it needs lockstep m1b, m2, m3 and the A/B.
     - The c2p kernel runs at about 12 cycles a pixel, Kalms' `c2p1x1_8_c5_030_2` rate; its
       per-call overhead is 0.8%: no step.
     - Measured dead ends (interleaved A/B, 3 runs an arm, each change's oracle test,

@@ -80,8 +80,8 @@ DRIVERS = {
 DRV = DRIVERS['tm']                     # the driver under test (main)
 
 PLANTS = (
-    ('copy one byte short', '\tsub.w\td1,d3\n\tmove.w\td1,d0\t\t\t; AX: the copy\'s length\n',
-     '\tsub.w\td1,d3\n\tmove.w\td1,d0\t\t\t; AX: the copy\'s length\n\tsubq.w\t#1,d1\n'),
+    ('copy one byte short', '\tmove.w\td1,d0\t\t\t; AX: the copy\'s length\n',
+     '\tmove.w\td1,d0\t\t\t; AX: the copy\'s length\n\tsubq.w\t#1,d1\n'),
     ('no mark', '\tjmp\trt_vram_mark\n.x:\trts\n', '.x:\trts\n'),
     ('mark not clipped at the frame start', '\tble\t.x\n\tmoveq\t#0,d7\n.p:', '\tble\t.x\n.p:'),
     ('overlap by longs', '\tcmp.l\t#3,d7\n\tbcs\t.byte\n', '\tcmp.l\t#3,d7\n'),
@@ -93,14 +93,20 @@ PLANTS = (
      '\tsub.w\td2,d5\t\t\t; AX = xmin - x: SUB AX, DX; JLE\n\ttst.w\td5\n\tble\t.nl\n'),
     ('scratch not written', '\tmovea.l\tF_CSB(sp),a5\n\tadda.l\t#$8000-BUF,a5\n',
      '\tmovea.l\tF_ESC(sp),a5\n\tsuba.l\t#$1000,a5\n'),
-    ('no overrun check', '\tmove.w\td1,d7\n\tsubq.w\t#1,d7\n\tcmp.w\td3,d7\n\tbcc\t.x\\@\n\tsub.w\td1,d3\n\tmove.w\td1,d0',
-     '\tsub.w\td1,d3\n\tmove.w\td1,d0'),
+    ('no overrun check', '\tbcs\t.u\\@\t\t\t; past the pixels left\n', ''),
+    ('no run overrun check', '\tsub.w\td1,d3\n\tbcs\t.u\\@\n\tmove.b', '\tsub.w\td1,d3\n\tmove.b'),
+    ('a control of no pixels drawn', '\tbcs\t.r\\@\n\tbeq\t.x\\@\n', '\tbcs\t.r\\@\n'),
+    ('overrun BX not restored', '.u\\@:\tadd.w\td1,d3\n', '.u\\@:\n'),
     ('exit flags', '\tmove.w\t#4,F_FL(sp)\n', '\tmove.w\t#0,F_FL(sp)\n'),
     ('SP at a continuation', '\tsubq.w\t#6,d4\t\t\t; SP = BP - 6\n', '\tsubq.w\t#4,d4\n'),
     ('source unguarded', '.g:\tand.l\t#$ffff,d7\n\tjmp\trt_ems_ds\n', '.g:\tmoveq\t#0,d7\n\tbra\t.g0\n.g0:\n'
      '\tmove.w\tG_DS(a6),d7\n\tlsl.l\t#4,d7\n\tlea\t-$7fff(a6),a3\n\tsuba.l\td7,a3\n\trts\n'),
-    ('skipped copy one byte short', '\tsuba.l\td6,a4\t\t\t; a copy: ADD SI, AX; DEC SI\n\taddq.l\t#1,a4\n',
-     '\tsuba.l\td6,a4\t\t\t; a copy: ADD SI, AX; DEC SI\n'),
+    ('skipped copy one byte short', '\tsuba.w\td6,a4\t\t\t; a copy: past its pixels\n',
+     '\tsuba.w\td6,a4\t\t\t; a copy: past its pixels\n\taddq.l\t#1,a4\n'),
+    ('skipped walk past the pixels left', '\tbcs\t.ex\t\t\t; past the pixels left\n', ''),
+    ('skipped walk without its last AX', '\tmove.w\td6,d0\t\t\t; AX: the last control\'s pixels\n', ''),
+    ('exact walk without AX', '\tmove.w\td7,d0\t\t\t; AX\n\tbtst', '\tbtst'),
+    ('exact walk run as a copy', '\tbne\t.swr\n', ''),
     ('decline after a write', 'img_decline:\n\tlea\tLOC(sp),sp\n',
      'img_decline:\n\tmovea.l\tF_CSB(sp),a0\n\tmove.w\t#1,$7ffe-$1b4(a0)\n\tlea\tLOC(sp),sp\n'),
 )
@@ -322,6 +328,7 @@ def synthetic_cases(b: Synthetic):
       table=lambda r: 0xFF00 if r == 199 else 320 * r, x=0, y=0)
     L('a control of no pixels', (3, 1), [coded(0, 0, [('c', pix(3, 1)), ('c', b''), ('r', 5, 2)], n=8)])
     L('a control past its record', (3, 1), [coded(0, 0, [('r', 3, 1), ('r', 9, 2)], n=6)])
+    L('a copy past its record', (3, 1), [coded(0, 0, [('c', pix(3, 1)), ('c', pix(9, 2))], n=6)])
     # clipped: extents outside the window
     clip = dict(extents=(400, 0, 0, 0), clip=(20, 10, 100, 60))
     L('clipped literal', 1, [lit(k * 5, k * 7, pix(40 + k, k)) for k in range(12)], x=0, y=0, **clip)
@@ -353,6 +360,14 @@ def synthetic_cases(b: Synthetic):
       [coded(0, 5, [('c', pix(3, 1)), ('c', pix(9, 2))], n=6)], x=0, y=0, **clip)
     L('a skipped control of no pixels', (7, 1),
       [coded(0, 5, [('r', 3, 1), ('c', b''), ('r', 5, 2)], n=8)], x=0, y=0, **clip)
+    L('a drawn copy past its record', (6, 1),
+      [coded(30, 20, [('c', pix(3, 1)), ('c', pix(9, 2))], n=6)], x=0, y=0, **clip)
+    L('a drawn run past its record', (6, 1),
+      [coded(30, 20, [('c', pix(3, 1)), ('r', 9, 2)], n=6)], x=0, y=0, **clip)
+    # AX at the continuation: the skipped record's last control's pixels
+    L('a skipped record, then a row past 64 KiB', (5, 1),
+      [coded(0, 5, [('c', pix(3, 1)), ('r', 4, 2)]), lit(0, 20, pix(300, 3))],
+      table=lambda r: 0xFFE0 if r == 20 else 320 * r, x=0, y=0, **clip)
     L('a drawn control of no pixels', (6, 1),
       [coded(30, 20, [('c', pix(3, 1)), ('c', b''), ('r', 5, 2)], n=8)], x=0, y=0, **clip)
     L('a cut control past its record', (8, 1),
