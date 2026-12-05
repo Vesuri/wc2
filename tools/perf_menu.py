@@ -21,7 +21,7 @@ at the intro's MUSIC.A00 open (the music starts; then the starfield and ORIGIN P
 The intro's scene groups each open MUSIC.A00 (the reference: ORIGIN PRESENTS at 0 s, the
 space station at 24.95 s, the emperor at 92.03 s): --scene titles marks at the first and the
 second (the ORIGIN PRESENTS group's length; frames mode, --fields unused); --scene starfield
-marks 300 fields after the first (the group's frames); --scene station
+marks 300 fields (--at) after the first (the group's frames); --scene station
 presses Enter until the second opens, marks 50 fields after SHIP.V08 opens (the ships);
 --scene emperor as station, then Enter 100 fields after SHIP.V08 and the mark 50 fields after
 PEOPLE.V13 opens (the emperor's close-up; the Enter does not skip the station shot). The
@@ -56,6 +56,10 @@ def main() -> int:
                     default="menu")
     ap.add_argument("--timeline", action="store_true",
                     help="frames mode: also the field at each file open and read (frames.json files) and each present's rectangles and pixels (rects)")
+    ap.add_argument("--at", type=int, default=300,
+                    help="--scene starfield: the mark this many fields after the group's MUSIC.A00 open")
+    ap.add_argument("--draws", action="store_true",
+                    help="with the timeline, each image drawer call's arguments and clip (frames.json draws)")
     ap.add_argument("--timeout", type=int, default=3600)
     args = ap.parse_args()
     emulator = perf_flight.check_emulator()
@@ -67,7 +71,8 @@ def main() -> int:
     capture = out / "profile.bin"
     text = (ROOT / "amiga/perf_menu.gdb").read_text().replace("@FIELDS@", str(args.fields))
     text = text.replace("@PROFILE@", "1" if args.profile else "0")
-    text = text.replace("@TIMELINE@", "1" if args.timeline else "0")
+    text = text.replace("@TIMELINE@", "1" if args.timeline or args.draws else "0")
+    text = text.replace("@DRAWS@", "1" if args.draws else "0")
     text = text.replace("@PFIELDS@", str(args.profile_fields))
     text = text.replace("@SHOTDIR@", os.path.relpath(out, ROOT / "amiga"))
     text = text.replace("@OUT@", os.path.relpath(capture, ROOT / "amiga"))
@@ -79,8 +84,8 @@ def main() -> int:
     start = "uBUTTONS.V00:esc*10,fTEMPGLOB.000:mx+0,d300:my-20,uCAMPAIGN.S00:lmb,fMUSIC.A00:mx+0,"
     if args.scene == "titles":
         keys = start.replace("fMUSIC.A00:mx+0,", "fMUSIC.A00:shot,") + "fMUSIC.A00:shot"
-    if args.scene == "starfield":   # 300 fields into the ORIGIN PRESENTS group: its frames
-        keys = start + f"d300:shot,d{args.fields}:shot"
+    if args.scene == "starfield":   # --at (300) fields into the ORIGIN PRESENTS group: its frames
+        keys = start + f"d{args.at}:shot,d{args.fields}:shot"
     if args.scene == "station":
         keys = start + f"uMUSIC.A00:enter,fSHIP.V08:mx+0,d50:shot,d{args.fields}:shot"
     if args.scene == "emperor":
@@ -135,6 +140,13 @@ def main() -> int:
         res["files"] = [[int(x.split()[2]), "open", x.split(None, 3)[3]] if x.startswith("OPEN ")
                         else [int(x.split()[2]), "read", int(x.split()[4])]
                         for x in lines if x.startswith(("OPEN field ", "READ field "))]
+    if args.draws:      # [field, driver, x, y, image, index, dest, table, xmin, ymin, xmax, ymax]
+        res["draws"] = []
+        for x in lines:
+            if x.startswith("DRAW field "):
+                f = x.split()
+                res["draws"].append([int(f[2]), f[3], int(f[5]), int(f[7]), f[9], int(f[11]), f[13], f[15],
+                                     *map(int, f[17:21])])
     (out / "frames.json").write_text(json.dumps(res, indent=1) + "\n")
     print(f"menu: {len(fields)} frames in fields {mark}-{end}: interval median {res['median_ms']} ms, "
           f"mean {res['mean_ms']} ms, {res['min_ms']}-{res['max_ms']} ms")

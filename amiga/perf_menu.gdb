@@ -42,6 +42,14 @@ if @TIMELINE@
 else
   break plat_present
 end
+# --draws: each image drawer native's call (TM.DRV's, SUPERTM.DRV's) at its entry: the
+# arguments ([bp+6] the descriptor in DS, x, y, the image's dword, the index; the word
+# at SS:BP+k at a2 + (BP xor 7FFFh) - k - 1) and the descriptor's destination segment,
+# row table and clip window (the word at DS:o at a3 + 7FFEh - o)
+if @DRAWS@
+  break *rt_hle_image_draw
+  break *rt_hle_stm_image_draw
+end
 set $n = 0
 while 1
   continue
@@ -50,6 +58,13 @@ while 1
     printf "WC2_PERF_OK\n"
     quit 0
   end
+  if @DRAWS@ && ($pc == (unsigned int) &rt_hle_image_draw || $pc == (unsigned int) &rt_hle_stm_image_draw)
+    set $w = (unsigned char *)$a2 - 1
+    set $b = (short)$d5
+    set $o = *(unsigned short *)($w + (short)($b - 6))
+    set $q = (unsigned char *)$a3 + 0x7ffe - $o
+    printf "DRAW field %u %s x %d y %d image %04x:%04x index %d dest %04x table %04x clip %d %d %d %d\n", amiga_frames, $pc == (unsigned int) &rt_hle_image_draw ? "tm" : "stm", *(short *)($w + (short)($b - 8)), *(short *)($w + (short)($b - 10)), *(unsigned short *)($w + (short)($b - 14)), *(unsigned short *)($w + (short)($b - 12)), *(unsigned short *)($w + (short)($b - 16)), *(unsigned short *)$q, *(unsigned short *)($q - 2), *(short *)($q - 4), *(short *)($q - 6), *(short *)($q - 8), *(short *)($q - 10)
+  else
   if $pc == (unsigned int) &plat_open
     printf "OPEN field %u %s\n", amiga_frames, *(char **)($sp+4)
   else
@@ -70,5 +85,6 @@ while 1
         printf "RECTS %d pixels %d\n", $rn, $px
       end
     end
+  end
   end
 end
