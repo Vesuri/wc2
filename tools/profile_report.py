@@ -198,6 +198,8 @@ def main():
     ap.add_argument("--top", type=int, default=30)
     ap.add_argument("--count", action="append", default=[],
                     help="label whose executions to report per field (e.g. a per-frame routine)")
+    ap.add_argument("--pcs", action="append", default=[],
+                    help="symbol whose instructions to list (cycles share, executions, disassembly)")
     args = ap.parse_args()
 
     prof = decode(args.capture)
@@ -293,6 +295,19 @@ def main():
         print(f"{pct(c)}  {k}")
     for lab, per in counted.items():
         print(f"\n{lab} executions per field: {per}  total {sum(per)}")
+    for name, i in ((n, k) for n in args.pcs for k, (_, m) in enumerate(syms) if m == n):
+        # each symbol of that name (an include assembles one per object): its
+        # instructions up to the next symbol, in address order
+        lo, hi = syms[i][0], syms[i + 1][0] if i + 1 < len(syms) else syms[i][0] + 0x10000
+        dis = subprocess.run([args.objdump, "-d", f"--start-address={lo}", f"--stop-address={hi}",
+                              args.elf], capture_output=True, text=True, check=True).stdout
+        lines = {int(m.group(1), 16): m.group(2).strip()
+                 for m in re.finditer(r"^\s*([0-9a-f]+):\s+(?:[0-9a-f]{4} )+\s*(.*)$", dis, re.M)}
+        own = sum(c for pc, c in pc_cycles.items() if isinstance(pc, int) and lo <= pc < hi)
+        print(f"\n## {name} at {lo:x}: {pct(own)} self, by instruction (share of the window, executions)")
+        for pc in sorted(lines):
+            c = pc_cycles.get(pc, 0)
+            print(f"{pct(c)} {pc_count.get(pc, 0):10,}  {pc - lo:5x}  {lines[pc]}")
 
 
 if __name__ == "__main__":

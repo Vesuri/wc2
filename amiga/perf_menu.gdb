@@ -33,12 +33,14 @@ if @PROFILE@
   printf "WC2_PERF_OK\n"
   quit 0
 end
-break plat_present
-# --timeline: the field at each file open (its name) and read (its length) too, at the
-# entry (the arguments at $sp+4 on)
+# --timeline: the field at each file open (its name) and read (its length) too, and
+# each present's rectangles and pixels; all at the entry (the arguments at $sp+4 on)
 if @TIMELINE@
+  break *plat_present
   break *plat_open
   break *plat_read
+else
+  break plat_present
 end
 set $n = 0
 while 1
@@ -56,6 +58,17 @@ while 1
     else
       printf "FRAME %d field %u\n", $n, amiga_frames
       set $n = $n + 1
+      if @TIMELINE@
+        set $rc = *(unsigned short **)($sp+8)
+        set $rn = *(int *)($sp+12)
+        set $k = 0
+        set $px = 0
+        while $k < $rn
+          set $px = $px + ($rc[4*$k+2] - $rc[4*$k]) * ($rc[4*$k+3] - $rc[4*$k+1])
+          set $k = $k + 1
+        end
+        printf "RECTS %d pixels %d\n", $rn, $px
+      end
     end
   end
 end

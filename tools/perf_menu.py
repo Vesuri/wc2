@@ -55,7 +55,7 @@ def main() -> int:
     ap.add_argument("--scene", choices=("menu", "intro", "titles", "starfield", "station", "emperor"),
                     default="menu")
     ap.add_argument("--timeline", action="store_true",
-                    help="frames mode: also the field at each file open and read (frames.json files)")
+                    help="frames mode: also the field at each file open and read (frames.json files) and each present's rectangles and pixels (rects)")
     ap.add_argument("--timeout", type=int, default=3600)
     args = ap.parse_args()
     emulator = perf_flight.check_emulator()
@@ -130,7 +130,8 @@ def main() -> int:
            "mark_field": mark, "end_field": end, "frames": len(fields), "frame_fields": fields,
            "intervals": iv, "median_ms": statistics.median(iv) * 20,
            "mean_ms": round(sum(iv) / len(iv) * 20, 1), "min_ms": min(iv) * 20, "max_ms": max(iv) * 20}
-    if args.timeline:   # [field, "open", name] and [field, "read", bytes] in order
+    if args.timeline:   # each frame's [rectangles, pixels]; files: [field, "open", name] and [field, "read", bytes] in order
+        res["rects"] = [[int(x.split()[1]), int(x.split()[3])] for x in lines if x.startswith("RECTS ")]
         res["files"] = [[int(x.split()[2]), "open", x.split(None, 3)[3]] if x.startswith("OPEN ")
                         else [int(x.split()[2]), "read", int(x.split()[4])]
                         for x in lines if x.startswith(("OPEN field ", "READ field "))]
