@@ -43,6 +43,23 @@ Items are in work order; numbers are identifiers and are not reused.
     Order of runs meanwhile: gen checks, the routine's test, m1b re-recorded and run, m2,
     then every milestone once before the commit. Acceptance: the full lockstep's wall time
     and one re-record's, before and after, with every check and plant unchanged.
+47. Natives that are transliterations (P7.11, owner rule 2026-12-05, AGENTS.md): each
+    rewritten as real 68k code, or its measured cause recorded. Acceptance per routine: its
+    oracle test and plants, host lockstep on its routes, a profile against the replaced
+    version naming where the cycles went, and the A/B.
+    - `image_draw`, `stm_image_draw` (`src/runtime/image_draw.i`): the x86 registers'
+      roles kept (d0 AX, d1 CX, d3 BX), CX, DX, the record's pixels and cuts in frame slots,
+      AX recomputed at every control though only the last one's reaches a resume or the
+      RETF. The skipped records' walk is 12-14 instructions a control, 9.6-10.5% of the
+      starfield's frame (MEASURED: N3 and the dropped walk arm D, `profile_report.py --pcs
+      c_coded`: 268,720 controls in 99 fields; D's 2 fewer instructions a control gave
+      15.40 → 14.49%, about 0.8 ms of 85.6, inside the A/B's 3 ms spread).
+    - `alloc_scan` (`src/runtime/compute_alloc.s`): L, R, K and the sizes live in the guest
+      frame's dwords (`addq.l #8,F_L(a0)` a step) where only their final values are read.
+    - `strchr`, `strcpy`, `strlen` (`src/runtime/compute_string.s`): the scans are byte at a
+      time with two compares a byte (strchr 167,664 bytes in 99 fields, 6 instructions a
+      byte); the PUSHF word is built bit by bit each call (12,288 calls, `str_flags` 1.86%).
+      To review against the rule: the stack words and the word are read by the POPF.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.
@@ -88,8 +105,12 @@ Items are in work order; numbers are identifiers and are not reused.
     8.4% (its REP MOVSW already moves longs: memory-bound; not authorized), present 27.7%
     (the compare 9%, the c2p 15.4%), the key reader 14.1%, FM and the rest about 22%. A
     present changes 31,284 of 64,000 pixels in 221 rects on average. D23's four steps:
-    - The compare already runs only over the rows `rt_vram_mark` marked, against the
-      previous frame, by longs: bandwidth-bound, no step priced below it.
+    - The compare runs only over the rows `rt_vram_mark` marked, by longs, but gcc's loop
+      (`video.c` `present`) takes 9 instructions a long (241,032 longs in 99 fields, about
+      4.5% of the frame) and the changed blocks' copy 3 (158,255, 1.5%): instruction-bound,
+      not bandwidth-bound as first recorded (MEASURED: `profile_report.py --pcs present`
+      on the D arm). Open: an unrolled `cmpm.l` compare with the history kept in VRAM's
+      order.
     - The c2p kernel runs at about 12 cycles a pixel, Kalms' `c2p1x1_8_c5_030_2` rate; its
       per-call overhead is 0.8%: no step.
     - Measured dead ends (interleaved A/B, 3 runs an arm, each change's oracle test,

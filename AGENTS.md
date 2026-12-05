@@ -32,6 +32,14 @@ running under DOSBox-X is the ground truth. Start with [docs/open-work.md](docs/
 - Hand-written code is the runtime and platform layer only, named by surface item, never by
   guest address (`make lint`). Native replacement of a guest routine needs the owner's
   per-routine authorization and an `annotations/hle.csv` row with reason and oracle.
+- A native routine is real 68k code (owner, AmigaXDev `new-port-playbook.md` §7): its
+  working set in data and address registers, at natural width and in native byte order,
+  converted only at the guest-RAM boundary. 8086-isms make it a transliteration: 16-bit
+  registers or memory temporaries in place of 68k registers, register-pair or
+  segment:offset arithmetic, guest byte order inside, flags with no reader, string loops
+  copied step by step. The same holds for code recovered by hand into C or asm.
+- A native that is not faster needs a measured cause: profile it against the code it
+  replaces on the same workload, name where the cycles go, then fix it or record the cause.
 - Phase gates (`docs/port-plan.md`, `docs/phases.md`) are hard: do not commit a phase's work
   before the previous gate passes. A milestone counts only if its pixels come from
   generated code.
