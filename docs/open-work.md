@@ -102,8 +102,20 @@ Items are in work order; numbers are identifiers and are not reused.
     plants and host lockstep, and gained nothing: the group 51,300 / 51,260 / 51,320 →
     51,720 / 51,740 / 51,560 ms, starfield and station frame medians unchanged (A/B, 3
     interleaved runs an arm). The key reader runs inside `+106CD`'s work, which runs once
-    the tick `[D130h]` passes the deadline `[A354h]` (DERIVED); why removing its cost
-    gained nothing is not known. It needed a compute-contract extension (a POPF that restores its own PUSHF's
+    the tick `[D130h]` passes the deadline `[A354h]` (DERIVED). Why it gained nothing
+    (MEASURED 2026-12-06, starfield profiles of the frozen N3 and N4 arms, `perf_menu.py
+    --scene starfield --profile`, 100 and 98 fields): generated code 22.41% → 17.92%, the
+    runtime 59.22% → 63.85%; strchr 4.59%, `str_flags` 1.91% and most of `__set_flags`
+    2.32% gave way to `rt_hle_key_scan` 11.85%, `key_flags` 1.06%, `key_meet` 0.65%. The
+    skip string `DS:A346h` holds 13 scan codes (the keypad's) and the gate `[D174h]` is 1
+    in the intro, so the native was entered 256 times a reader call (243 re-entries at
+    `+1034F` after each code's keyboard-state read at `+10230`, which stays generated as
+    the keyboard interrupt's state), each repeating the stub and range checks, the
+    string's length walk, the scan and the exit's eight stack words with a parity-built
+    FLAGS word: about 950 cycle units an entry (DERIVED: 11.7 M / (48 × 256)). A gain
+    needs the per-code cost below strchr's call path: the membership decided without
+    re-validating on every re-entry, or the keyboard-state read inside the row (an
+    owner question: it is the handler's footprint, I2). It needed a compute-contract extension (a POPF that restores its own PUSHF's
     word with nothing between able to change IF is no sync point; `hle.csv` `computes` for
     a callee a native computes in place, with plants), dropped with it.
     The group's timeline (MEASURED 2026-12-05: `perf_menu.py --scene titles --timeline` on
