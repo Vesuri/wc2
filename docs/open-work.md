@@ -155,7 +155,17 @@ Items are in work order; numbers are identifiers and are not reused.
       82.4-85.5, 82.0-84.8, 82.3-84.1 ms. The ranges overlap: no gain claimed, dropped.
       The walk's new cost was not profiled; why about 10% of the frame showed no gain is
       not known.
-    No authorized step left is priced to close 85.6 → 26.7 ms. Next: a profile of N6's image, then the c2p and the walk's 10%.
+    N6's starfield priced (MEASURED 2026-12-06, `perf_menu.py --scene starfield --profile
+    --keep-capture` on N6's image, 99 fields, self share; `profile_report.py --pcs`): the
+    c2p 23.0% (Kalms' kernel, no step); SUPERTM.DRV's drawer `c_coded` 17.4%, of which the
+    walk over rows outside the clip 8.3% (399,342 controls, 7 instructions a control, the
+    original's algorithm), `fill_bytes` 4.3%, `c_rec` 1.8%; the row blit 6.5% (its long
+    copy 4.6%: memory-bound); the compare `rt_changed_blocks` 6.0%; the present's C 6.6%
+    (`present` 3.0%, `finishDisplayUpdate` 2.8%, `Wc2::present` 0.8%, spread over per-row
+    and per-block control); FM about 5% (`render` 3.2%, `fm_field` 1.8%); generated code
+    12.9% (`+4B920` 3.0%, `+499AB` 1.5%); the key scan 0.5%. No authorized step left is
+    priced to close 54.8 → 26.7 ms: the largest items are bandwidth (c2p, copy, compare)
+    and the walk, whose by-control rewrite already showed no gain.
     Acceptance per step: the group's length and the starfield's and the station's frame
     medians in interleaved A/B runs; host lockstep m2 and m3.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
