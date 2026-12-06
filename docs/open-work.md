@@ -128,9 +128,9 @@ Items are in work order; numbers are identifiers and are not reused.
       (`video.c` `present`) takes 9 instructions a long (241,032 longs in 99 fields, about
       4.5% of the frame) and the changed blocks' copy 3 (158,255, 1.5%): instruction-bound,
       not bandwidth-bound as first recorded (MEASURED: `profile_report.py --pcs present`
-      on the D arm). Drafted, not committed: `rt_changed_blocks` in 68k (CMPM.L unrolled
-      8 a block, the history kept in guest memory's order) with an oracle test and 5
-      plants caught; it needs lockstep m1b, m2, m3 and the A/B.
+      on the D arm). Done (V1): `rt_changed_blocks` in 68k (`video_blocks.s`, CMPM.L
+      unrolled 8 a block, the history in guest memory's order): the group −2.7%; the
+      starfield's frame means overlap.
     - The c2p kernel runs at about 12 cycles a pixel, Kalms' `c2p1x1_8_c5_030_2` rate; its
       per-call overhead is 0.8%: no step.
     - Measured dead ends (interleaved A/B, 3 runs an arm, each change's oracle test,
@@ -141,8 +141,7 @@ Items are in work order; numbers are identifiers and are not reused.
       82.4-85.5, 82.0-84.8, 82.3-84.1 ms. The ranges overlap: no gain claimed, dropped.
       The walk's new cost was not profiled; why about 10% of the frame showed no gain is
       not known.
-    No authorized step left is priced to close 85.6 → 26.7 ms. Next: the present's compare
-    in 68k (drafted), the key reader's cost inside `+106CD`, the walk's 10%.
+    No authorized step left is priced to close 85.6 → 26.7 ms. Next: the key reader's cost inside `+106CD`, the walk's 10%.
     Acceptance per step: the group's length and the starfield's and the station's frame
     medians in interleaved A/B runs; host lockstep m2 and m3.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels

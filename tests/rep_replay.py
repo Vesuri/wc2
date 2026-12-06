@@ -116,7 +116,7 @@ def host_image(labels):
     The generated program is cached by the translator, annotations, generated
     sources and labels; the link also by the runtime objects."""
     objects = [ROOT / 'build/host' / (p.stem + '.o') for p in sorted((ROOT / 'src/runtime').glob('*.c'))]
-    objects += [ROOT / 'build/host' / n for n in ('host_s.o', 'host.o', 'rt_entry.o')]
+    objects += [ROOT / 'build/host' / n for n in ('host_s.o', 'host.o', 'rt_entry.o', 'video_blocks.o')]
     objects += [ROOT / 'build/host' / (p.stem + '.o') for p in sorted((ROOT / 'src/runtime').glob('compute_*.s'))]
     inputs = [Path(__file__)] + sorted((ROOT / 'translator').glob('*.py')) + \
         sorted((ROOT / 'annotations').glob('*.csv')) + sorted((ROOT / 'build/gen').glob('*.s'))

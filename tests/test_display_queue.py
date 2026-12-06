@@ -167,6 +167,19 @@ uint8_t *rt_span(uint32_t a, uint32_t n)
     spanning = 0;
     return rt_guest - a - n + 1;
 }
+/* video_blocks.s's contract (tests/test_video_blocks.py checks the 68k against the
+ * same model): blocks k_hi down to k_lo, 8 longs each, both cursors upward; a block
+ * that differs is copied into the history and sets bit k */
+uint16_t rt_changed_blocks(const uint32_t *s, uint32_t *h, int32_t k_hi, int32_t k_lo)
+{
+    uint16_t mask = 0;
+    for (int32_t k = k_hi; k >= k_lo; --k, s += 8, h += 8)
+        if (memcmp(s, h, 32)) {
+            memcpy(h, s, 32);
+            mask |= (uint16_t)(1u << k);
+        }
+    return mask;
+}
 void plat_present(const uint8_t *window, const struct plat_rect *r, int32_t n)
 {
     assert(!display && !driving);   /* inside a display update or a driver call */
@@ -417,11 +430,11 @@ if __name__ == '__main__':
                          # DAC port writes: a change never shown; every write shown
                          ('        dac_changed = 1;\n    }', '    }'),
                          ('if (*e != (v & 0x3f)) {', 'if (1) {'),
-                         # changed blocks (D19): a change past a block's first long missed; the raw copy stale;
-                         # a merged row not presented; the wrong block presented
-                         ('            if (s[i] != h[-1 - i]) {', '            if (i == 0 && s[i] != h[-1 - i]) {'),
-                         ('                    h[-1 - i] = s[i];\n', ''),
-                         ('                rects[k].y1 = (uint16_t)(r + 1);\n', ''),
-                         ('                mask |= (uint16_t)(1u << k);', '                mask |= (uint16_t)(1u << (k & ~1));')]:
+                         # changed blocks (D19; the kernel's own plants: tests/test_video_blocks.py): the
+                         # history at another place; the row's first block not compared; a merged row not
+                         # presented
+                         ('raw + 64000u - o - n)', 'raw + 64000u - o)'),
+                         ('x1 / 32 - 1, x0 / 32)', 'x1 / 32 - 1, x0 / 32 + 1)'),
+                         ('                rects[k].y1 = (uint16_t)(r + 1);\n', '')]:
             assert old in video
             run_video(video.replace(old, new, 1), False)

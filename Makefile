@@ -171,7 +171,7 @@ X86_SHARDS = forms.0/8 forms.1/8 forms.2/8 forms.3/8 forms.4/8 forms.5/8 forms.6
 SHARDS = forms.0/8 forms.1/8 forms.2/8 forms.3/8 forms.4/8 forms.5/8 forms.6/8 forms.7/8 \
 	blocks.0/2 blocks.1/2 space.0/1 boundary.0/1
 # Unit tests (docs/upstream.md lists the deferred ones); test_load_image needs ref/.
-UNIT_TESTS = test_align test_align_convergence test_amiga_input test_block_boundary test_c2p_vga \
+UNIT_TESTS = test_align test_align_convergence test_amiga_input test_block_boundary test_c2p_vga test_video_blocks \
 	test_byteorder_entries test_carry_entries test_compact test_copy_audit test_cost_meter \
 	test_display_queue test_dosbox_retf test_fixture_inputs test_fm_allocation \
 	test_fm_cache test_fm_envelope test_fm_phase test_fm_quality test_fm_render \
@@ -197,7 +197,8 @@ test: gen-check
 
 test-sabotage: gen-check
 	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit
+		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit \
+		t-sab-video-blocks
 
 t-lint:
 	$(call RUN,lint,$(PYTHON) -m translator.check lint)
@@ -232,6 +233,8 @@ t-sab-input:
 	$(call RUN,sabotage-input,$(PYTHON) tests/test_amiga_input.py --sabotage)
 t-sab-c2p-vga:
 	$(call RUN,sabotage-c2p-vga,$(PYTHON) tests/test_c2p_vga.py --sabotage)
+t-sab-video-blocks:
+	$(call RUN,sabotage-video-blocks,$(PYTHON) tests/test_video_blocks.py --sabotage)
 # Hand natives (P7.10): the compute-row contract and its oracle (tools/compute_oracle.py),
 # from X-Wing f7219dc; the emission case builds the translator's Program in memory.
 t-compute-contract:
@@ -277,7 +280,7 @@ VASMELF  = $(VASM) -quiet -m68020 -Felf -x -nowarn=62
 RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Isrc/runtime -DWC2_SYNC
 RUNTIME_C = $(wildcard src/runtime/*.c)
-HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/compute_image.o build/host/compute_stm_image.o build/host/compute_string.o build/host/compute_alloc.o build/host/compute_row_blit.o \
+HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/video_blocks.o build/host/compute_image.o build/host/compute_stm_image.o build/host/compute_string.o build/host/compute_alloc.o build/host/compute_row_blit.o \
 	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/program.o
 
 build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)
@@ -287,6 +290,10 @@ build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)
 build/host/rt_entry.o: src/runtime/rt_entry.s
 	@mkdir -p $(dir $@)
 	$(VASMELF) -Isrc/runtime -o $@ $<
+
+build/host/video_blocks.o: src/runtime/video_blocks.s
+	@mkdir -p $(dir $@)
+	$(VASMELF) -o $@ $<
 
 # the native compute rows (annotations/hle.csv kind compute) on the generated equates
 build/host/compute_%.o: src/runtime/compute_%.s build/gen/equates.i src/runtime/image_draw.i

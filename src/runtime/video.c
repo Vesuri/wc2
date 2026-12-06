@@ -115,9 +115,9 @@ static uint8_t dac_index, dac_component;  /* rt_dac_out, rt_dac_in */
 static uint8_t dac_changed;      /* port writes not yet shown (present) */
 static volatile uint8_t busy;    /* the main thread presents or sets the video mode or DAC */
 static struct plat_rect rects[1001];   /* up to 5 runs of blocks a row, the pointer's */
-/* The pixels the last presents passed on, the longs as guest memory holds
- * them, for the compare (D19); the platform converts from VGA memory itself
- * (plat_present). */
+/* The pixels the last presents passed on, in guest memory's order (pixel o at
+ * byte 63999 - o), for the compare (D19); the platform converts from VGA memory
+ * itself (plat_present). */
 static uint32_t raw[16000];
 
 /* The display path's memory accesses stay inside busy (a compiler barrier on
@@ -151,24 +151,14 @@ static void vram_all(void)
 /* Row r's 32-pixel blocks in [x0, x1) whose guest pixels differ from `raw`,
  * copied into it, as a mask of the row's blocks (bit k: x 32k). Guest memory
  * is reversed at a long-aligned TOP + 1 (runtime.h): the span's first long is
- * the row's last four pixels. */
+ * the row's last four pixels, and `raw` holds the same order. */
+uint16_t rt_changed_blocks(const uint32_t *s, uint32_t *h, int32_t k_hi, int32_t k_lo);   /* video_blocks.s */
 static uint16_t changed_blocks(int r, uint16_t x0, uint16_t x1)
 {
-    uint32_t o = (uint32_t)r * 320u + x0;
-    const uint32_t *s = (const uint32_t *)rt_span(0xa0000 + o, (uint32_t)(x1 - x0));
-    uint32_t *h = raw + (o + x1 - x0) / 4;
-    uint16_t mask = 0;
-    for (int k = x1 / 32 - 1; k >= x0 / 32; --k, s += 8, h -= 8) {
-        for (int i = 0; i < 8; ++i) {
-            if (s[i] != h[-1 - i]) {
-                for (; i < 8; ++i) {
-                    h[-1 - i] = s[i];
-                }
-                mask |= (uint16_t)(1u << k);
-            }
-        }
-    }
-    return mask;
+    uint32_t o = (uint32_t)r * 320u + x0, n = (uint32_t)(x1 - x0);
+    const uint32_t *s = (const uint32_t *)rt_span(0xa0000 + o, n);
+    uint32_t *h = (uint32_t *)((uint8_t *)raw + 64000u - o - n);
+    return rt_changed_blocks(s, h, x1 / 32 - 1, x0 / 32);
 }
 
 /* The marked rows' blocks that changed since the last present (D19), as
