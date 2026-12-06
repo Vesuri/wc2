@@ -26,7 +26,13 @@ original as its oracle (`tests/test_alloc.py`, `make t-alloc`): it computes the 
 helper `WC2.EXE+56E50` itself, an overlay entry the original reaches through stub 195E's
 far jump, and declines unless that entry is the far jump the generated stub cell takes to
 the overlay (otherwise the generated code takes the overlay trap), and unless the bytes
-the walk can reach lie below A0000h apart from its frame, the heap words and the stub.
+the walk can reach lie below A0000h apart from its frame, the heap words and the stub. `row_blit`,
+TM.DRV's row blit from its busy flag's set (`TM.DRV+019AF`, after the pushes and the busy
+test, to the POP BP before its RETF `+01A43`, owner 2026-12-06, D24),
+`src/runtime/compute_row_blit.s` with the original as its oracle (`tests/test_row_blit.py`,
+`make t-row-blit`): the rows as longs, one `rt_vram_mark` per run of abutting destination
+rows; it declines unless the destination stays apart from the source, SS's 64 KiB and
+TM.DRV's code, and the CS variables apart from SS and the source's descriptor.
 
 Enabled: the user-authorized (2026-10-21, native-plan U2)
 transform from `xform20`, since 2026-10-24 (U10, F3b) the whole `B52D`

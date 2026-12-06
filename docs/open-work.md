@@ -121,7 +121,7 @@ Items are in work order; numbers are identifiers and are not reused.
     The starfield's frame priced (MEASURED 2026-12-05, N3's profile of frames 1-401,
     inclusive share): SUPERTM.DRV's drawer native 23.9% (its coded records 16.4%, of which
     the walk over skipped records about 10%; the fills 4.9%), TM.DRV's row blit `+0199C`
-    8.4% (its REP MOVSW already moves longs: memory-bound; not authorized), present 27.7%
+    8.4% (native since N5, D24: frame means 78.7-81.3 → 72.4-74.5 ms), present 27.7%
     (the compare 9%, the c2p 15.4%), the key reader 14.1%, FM and the rest about 22%. A
     present changes 31,284 of 64,000 pixels in 221 rects on average. D23's four steps:
     - The compare runs only over the rows `rt_vram_mark` marked, by longs, but gcc's loop
@@ -141,9 +141,8 @@ Items are in work order; numbers are identifiers and are not reused.
       82.4-85.5, 82.0-84.8, 82.3-84.1 ms. The ranges overlap: no gain claimed, dropped.
       The walk's new cost was not profiled; why about 10% of the frame showed no gain is
       not known.
-    No authorized step left is priced to close 85.6 → 26.7 ms. Next: profile the walk's
-    arm to settle where its 10% went, then the owner's call on the row blit `+0199C` and
-    the key reader's cost inside `+106CD`.
+    No authorized step left is priced to close 85.6 → 26.7 ms. Next: the present's compare
+    in 68k (drafted), the key reader's cost inside `+106CD`, the walk's 10%.
     Acceptance per step: the group's length and the starfield's and the station's frame
     medians in interleaved A/B runs; host lockstep m2 and m3.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
