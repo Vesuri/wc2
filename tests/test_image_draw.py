@@ -85,7 +85,7 @@ PLANTS = (
     ('no mark', '\tjmp\trt_vram_mark\n.x:\trts\n', '.x:\trts\n'),
     ('mark not clipped at the frame start', '\tble\t.x\n\tmoveq\t#0,d7\n.p:', '\tble\t.x\n.p:'),
     ('overlap by longs', '\tcmp.l\t#3,d7\n\tbcs\t.byte\n', '\tcmp.l\t#3,d7\n'),
-    ('fill colour AH lost', '\tlsl.w\t#8,d0\n\tmove.b\td7,d0\n', '\tlsl.w\t#8,d0\n\tmove.b\td7,d0\n\tclr.w\td0\n'),
+    ('fill colour AH lost', '\tlsl.w\t#8,d0\n\tmove.b\t(a4),d0\n', '\tlsl.w\t#8,d0\n\tmove.b\t(a4),d0\n\tclr.w\td0\n'),
     ('fill tail lost', '\tmove.w\td1,d5\n\tlsr.w\t#2,d5\n\tand.w\t#3,d1\n', '\tmove.w\td1,d5\n\tlsr.w\t#2,d5\n\tmoveq\t#0,d1\n'),
     ('CS:[0] kept', '\tclr.w\t$7ffe(a0)\t\t; CS:[0]\n', '\n'),
     ('PUSH CS lost', '\tSTW\t-8,d7,+S\n', '\n'),
@@ -107,6 +107,18 @@ PLANTS = (
     ('skipped walk without its last AX', '\tmove.w\td6,d0\t\t\t; AX: the last control\'s pixels\n', ''),
     ('exact walk without AX', '\tmove.w\td7,d0\t\t\t; AX\n\tbtst', '\tbtst'),
     ('exact walk run as a copy', '\tbne\t.swr\n', ''),
+    ('short copy one byte short', '\tjmp\t.x\\@(pc,d1.w*2)\n\tmove.b\t-(a4),-(a5)\n',
+     '\tjmp\t.x\\@+2(pc,d1.w*2)\n\tmove.b\t-(a4),-(a5)\n'),
+    ('short fill one byte short', '\tjmp\t.x\\@(pc,d1.w*2)\n\tmove.b\td0,-(a5)\n',
+     '\tjmp\t.x\\@+2(pc,d1.w*2)\n\tmove.b\td0,-(a5)\n'),
+    ('mark skipped', '\tbeq.s\t.n\\@\n\tbsr\tmark\n', '\tbra.s\t.n\\@\n\tbsr\tmark\n'),
+    ('DI past 64 KiB kept', '\tbcc.s\t.in\\@\n\tbne\tu_cont', '\tbcc.s\t.in\\@\n\tbra.s\t.in\\@'),
+    ('DI at 64 KiB refused', '\tbcc.s\t.in\\@\n\tbne\tu_cont', '\tbcc.s\t.in\\@\n\tbra\tu_cont'),
+    ('unguarded count', '\tbcs\t.g1\t\t\t; the count\'s 2 bytes\n', '\n'),
+    ('unguarded clipped count', '\tcmpa.l\td4,a0\n\tbcs\t.g1\n\tmoveq', '\tcmpa.l\td4,a0\n\tmoveq'),
+    ('unguarded record', '\tbcs\t.g\t\t\t; 2 + 4 + n bytes\n', '\n'),
+    ('unguarded clipped record', '\tbcs\t.g2\t\t\t; 2 + 4 + n bytes\n', '\n'),
+    ('unguarded coded record', '\tbcs\t.g\t\t\t; 2 + 4 + 2n bytes at most\n', '\n'),
     ('decline after a write', 'img_decline:\n\tlea\tLOC(sp),sp\n',
      'img_decline:\n\tmovea.l\tF_CSB(sp),a0\n\tmove.w\t#1,$7ffe-$1b4(a0)\n\tlea\tLOC(sp),sp\n'),
 )
@@ -321,9 +333,19 @@ def synthetic_cases(b: Synthetic):
       es=0x6000, at=(0x6000, 0x0100), x=0, y=0)
     L('across an EMS page', 1, [lit(0, k, pix(300, k)) for k in range(60)] +
       [coded(0, 60 + k, [('c', pix(150, k)), ('r', 150, k)]) for k in range(10)], at=(0xE000, 0x3F00))
+    # small records across an EMS page's end: a count, a header and pixels at each
+    # place across it, unclipped and clipped
+    small = [lit(0, k, pix(1 + k % 5, k)) if k % 3 else coded(0, k, [('r', 1 + k % 4, k), ('c', pix(2, k))])
+             for k in range(90)]
+    for d in range(6):
+        L(f'small records across an EMS page +{d}', 1, small, at=(0xE000, 0x3F40 + d), x=0, y=0)
+        L(f'clipped small records across an EMS page +{d}', 1, small, at=(0xE000, 0x3F40 + d), x=0, y=0,
+          extents=(400, 0, 0, 0), clip=(0, 0, 319, 199))
     L('index past the table', 1, [lit(0, 0, pix(4, 1))], index=1, count=8)
     L('index equal', 1, [lit(0, 0, pix(4, 1))], index=0, count=4)
     # unclipped continuations
+    L('DI to 64 KiB exactly', 1, [lit(0, 0, pix(4, 1)), lit(0, 199, pix(16, 2))],
+      table=lambda r: 0xFFF0 if r == 199 else 320 * r, x=0, y=0)
     L('DI past 64 KiB', (2, 1), [lit(0, 0, pix(4, 1)), lit(0, 199, pix(300, 2)), lit(0, 1, pix(3, 3))],
       table=lambda r: 0xFF00 if r == 199 else 320 * r, x=0, y=0)
     L('a control of no pixels', (3, 1), [coded(0, 0, [('c', pix(3, 1)), ('c', b''), ('r', 5, 2)], n=8)])

@@ -436,6 +436,9 @@ m68k_diff's shadow of it, M68k.shadow_base) and record rt_vram_mark's calls."""
 
 STORE_DELTA = 0x2000000     # the store's displacement from guest memory (host bytes),
                             # clear of m68k_diff's SHADOW copy
+STORE_GAP = 0x10000         # each page's store further from the previous one's, so 32 KiB
+                            # unmapped lie past each page's end: a read past a guard's
+                            # page stops the run
 GUARDS = {'rt_ems_es': 'es', 'rt_ems_es_miss': 'es', 'rt_ems_ds': 'ds', 'rt_ems_ds_miss': 'ds'}
 SEGMENTS = ('rt_ems_seg', 'rt_ems_ds_leave', 'rt_ems_restore')   # ems.c rt_ems_segments
 
@@ -460,8 +463,9 @@ def entry_live(regs, ds_guarded):
 class EMSHarness:
     """mode 'live': every frame page holds its bytes, a guard returns the plain base.
 mode 'store': pages not in `live` are held in a separate store, STORE_DELTA above
-guest memory, their frame bytes inverted; a guard whose access lies within such pages
-returns the base displaced onto the store, any other copies the pages its access meets
+guest memory, their frame bytes inverted, each page's store apart from the others (STORE_GAP:
+the bytes past a page's end are unmapped); a guard whose access lies within one such page
+returns the base displaced onto its store, any other copies the pages its access meets
 in (live) and returns the plain base (ems.c guard, rt_ems_touch); rt_ems_seg,
 rt_ems_ds_leave and rt_ems_restore copy DS's and SS's pages in. The frame of a page not
 live, or the store of a live page, is out of bounds: the run stops
@@ -490,13 +494,12 @@ comparison."""
         if mode == 'live':
             return
         top = D.TOP + STORE_DELTA
-        self.store_lo = top - (FRAME.stop - 1)
-        m.e.map(self.store_lo, len(FRAME))
         for k in range(4):
+            lo = FRAME.start + k * EMS_PAGE
+            m.e.map(top + k * STORE_GAP - (lo + EMS_PAGE - 1), EMS_PAGE)
             if k not in self.live:
-                lo = FRAME.start + k * EMS_PAGE
                 data = m.gread(lo, EMS_PAGE)
-                m.e.write(top - (lo + EMS_PAGE - 1), data[::-1])
+                m.e.write(top + k * STORE_GAP - (lo + EMS_PAGE - 1), data[::-1])
                 m.gwrite(lo, bytes(b ^ 0xff for b in data))
         self.top = top
 
@@ -509,24 +512,28 @@ comparison."""
                 m.e.stop()
             return True
 
-        @U.MEM_CB
-        def store(h, kind, addr, size, value, user):
-            linear = top - addr - size + 1
-            if not memory_known(linear, size, getattr(m.bg, 'captured_bytes', len(m.bg)),
-                                holes_of(m.bg)):
-                m.stop = 'compute_uncaptured_memory'
-                m.e.stop()
-            elif {(a - FRAME.start) // EMS_PAGE for a in range(linear, linear + size)} & self.live:
-                m.stop = 'compute_stale_ems'
-                m.e.stop()
-            elif kind == 17:    # UC_MEM_WRITE: the store's bytes are guest writes
-                m.writes.update(range(linear, linear + size))
-            return True
+        def store_hook(gap):
+            @U.MEM_CB
+            def store(h, kind, addr, size, value, user):
+                linear = top + gap - addr - size + 1
+                if not memory_known(linear, size, getattr(m.bg, 'captured_bytes', len(m.bg)),
+                                    holes_of(m.bg)):
+                    m.stop = 'compute_uncaptured_memory'
+                    m.e.stop()
+                elif {(a - FRAME.start) // EMS_PAGE for a in range(linear, linear + size)} & self.live:
+                    m.stop = 'compute_stale_ems'
+                    m.e.stop()
+                elif kind == 17:    # UC_MEM_WRITE: the store's bytes are guest writes
+                    m.writes.update(range(linear, linear + size))
+                return True
+            return store
 
         m.e.hook_range(U.HOOK_MEM_READ | U.HOOK_MEM_WRITE, frame,
                        D.TOP - (FRAME.stop - 1), D.TOP - FRAME.start)
-        m.e.hook_range(U.HOOK_MEM_READ | U.HOOK_MEM_WRITE, store,
-                       self.store_lo, self.store_lo + len(FRAME) - 1)
+        for k in range(4):
+            lo = top + k * STORE_GAP - (FRAME.start + (k + 1) * EMS_PAGE - 1)
+            m.e.hook_range(U.HOOK_MEM_READ | U.HOOK_MEM_WRITE, store_hook(k * STORE_GAP), lo,
+                           lo + EMS_PAGE - 1)
 
     def state(self):
         st = self.m.e.read(self.D.STATE, 16)
@@ -545,7 +552,7 @@ comparison."""
             return
         for k in sorted(set(pages) - self.live):
             lo = FRAME.start + k * EMS_PAGE
-            data = self.m.e.read(self.top - (lo + EMS_PAGE - 1), EMS_PAGE)
+            data = self.m.e.read(self.top + k * STORE_GAP - (lo + EMS_PAGE - 1), EMS_PAGE)
             self.m.gwrite(lo, data[::-1])
             self.live.add(k)
 
@@ -565,8 +572,8 @@ comparison."""
         lo, hi = segs[seg] * 16 + off, segs[seg] * 16 + off + n
         pages = set(range((lo - FRAME.start) // EMS_PAGE, (hi - 1 - FRAME.start) // EMS_PAGE + 1))
         if n and off + n <= 0x10000 and FRAME.start <= lo and hi <= FRAME.stop \
-                and not pages & self.live:
-            base += STORE_DELTA
+                and len(pages) == 1 and not pages & self.live:
+            base += STORE_DELTA + min(pages) * STORE_GAP
         elif not n:                         # the whole window (a string with DF set)
             self.copy_in(window_pages(segs[seg]))
         else:                               # the pages the access meets, a wrap's both ends

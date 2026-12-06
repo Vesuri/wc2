@@ -58,8 +58,21 @@ Items are in work order; numbers are identifiers and are not reused.
       a control of no pixels or past the record walked again exactly from the record's
       head; the drawn controls' bound by one SUB and its borrow. c_coded 15.40 → 11.04%
       of the starfield's frame, the walk 5.7% (MEASURED, arm W, 272,643 controls in 99
-      fields). The A/B against N3 is not run yet. Left: the record
-      paths' frame slots (F_CX, F_DX, F_N, the cuts), the fills' and copies' calls.
+      fields). The A/B against N3 is not run yet. The record loops (MEASURED 2026-12-06,
+      `perf_menu.py --draws` and `--at`): every frame draws SUPERTM.DRV's starfield
+      images into the band at 5C6Bh, clip 0,0-319,125 (E000:0004 once, 7980:000B twice,
+      mostly outside the clip), then each caption's pieces or the logo (714A:000A) on
+      top; the overlays added 3-11 ms a frame (80 ms alone, 87 Directed by, 91 the logo),
+      most of it the unclipped path's per-record work on many short literal records
+      (13,986 of the logo's 17,661, mostly 1-4 pixels: two source checks, `u_row`, `mark`
+      and `copy_bytes` behind calls, about 45 instructions a record). Done: the row, the
+      mark test and copies and fills under 16 bytes in line, one source check for a
+      record's rest after its count's, DI's 64 KiB by one ADD's carry. The drawer
+      21.7 → 18.7 ms a logo frame, 14.7 → 14.2 a starfield frame; the logo's frames 22
+      → 23 in 100 fields (MEASURED, arms W and R, one profile each). Left: the walk
+      over rows outside the clip, 277,765 controls in 100 fields (about 4.5 ms of 80),
+      at 7 instructions a control: the original's algorithm; the frame slots of the
+      clipped and cut paths.
     - `alloc_scan` (`src/runtime/compute_alloc.s`): L, R, K and the sizes live in the guest
       frame's dwords (`addq.l #8,F_L(a0)` a step) where only their final values are read.
     - `strchr`, `strcpy`, `strlen` (`src/runtime/compute_string.s`): the scans are byte at a

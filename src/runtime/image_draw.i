@@ -494,6 +494,68 @@ fill_bytes:
 	move.b	d0,-(a5)
 .t1:	rts
 
+; d1.w bytes from -(a4) to -(a5) in line, 16 or more through copy_bytes; d1 d6
+; d7 clobbered
+COPYN	macro
+	cmp.w	#16,d1
+	bcs.s	.s\@
+	bsr	copy_bytes
+	bra.s	.x\@
+.s\@:	neg.w	d1
+	jmp	.x\@(pc,d1.w*2)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+	move.b	-(a4),-(a5)
+.x\@:
+	endm
+
+; d1.w bytes of d0.b to -(a5) in line, 16 or more through fill_bytes; d1 d5 d6
+; d7 clobbered
+FILLN	macro
+	cmp.w	#16,d1
+	bcs.s	.s\@
+	bsr	fill_bytes
+	bra.s	.x\@
+.s\@:	neg.w	d1
+	jmp	.x\@(pc,d1.w*2)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+	move.b	d0,-(a5)
+.x\@:
+	endm
+
+; the destination's bytes marked (D9) when its window meets the frame
+MARKD	macro
+	tst.b	F_MARK(sp)
+	beq.s	.n\@
+	bsr	mark
+.n\@:
+	endm
+
 ; a coded record's controls (+00FA5-00FBE, +010B3-010CD, +010FF-01118): d3 BX
 ; the pixels left, d0 AX; to \2 when BX is 0, to \1 (a4 at the control) for a
 ; control of no pixels or past BX
@@ -506,7 +568,7 @@ TOKENS	macro
 	sub.w	d1,d3
 	bcs	.u\@			; past the pixels left
 	move.w	d1,d0			; AX: the copy's length
-	bsr	copy_bytes
+	COPYN
 	tst.w	d3
 	bne	.t\@
 	bra	\2
@@ -514,10 +576,9 @@ TOKENS	macro
 	sub.w	d1,d3
 	bcs	.u\@
 	move.b	-(a4),d0		; LODSB; MOV AH, AL
-	move.b	d0,d7
 	lsl.w	#8,d0
-	move.b	d7,d0
-	bsr	fill_bytes
+	move.b	(a4),d0
+	FILLN
 	tst.w	d3
 	bne	.t\@
 	bra	\2
@@ -527,44 +588,60 @@ TOKENS	macro
 	endm
 
 ; ---- the unclipped path (+00F72): DX the image's segment ----
+; an unclipped record's row (+00F6D-00F84) for \1.w pixels: d2 DI, d5 AX
+; (2 * (y + y0)), d6 BX (the row table's word's offset); to u_cont for the word at
+; FFFFh or DI + \1 past 64 KiB
+UROW	macro
+	move.w	-(a4),d2
+	add.w	F_X(sp),d2
+	move.w	-(a4),d5
+	add.w	F_Y(sp),d5
+	add.w	d5,d5
+	move.w	d5,d6
+	add.w	F_TAB(sp),d6
+	cmp.w	#$ffff,d6
+	beq	u_cont
+	move.w	#$7ffe,d7
+	sub.w	d6,d7
+	add.w	(a2,d7.w),d2		; ADD DI, SS:[BX]
+	move.w	d2,d7
+	add.w	\1,d7
+	bcc.s	.in\@
+	bne	u_cont			; DI + n past 64 KiB (64 KiB itself is in)
+.in\@:	moveq	#0,d7
+	move.w	d2,d7
+	movea.l	F_ESC(sp),a5
+	suba.l	d7,a5
+	endm
+
+; a record's count is checked against the guarded bytes (d4) before it is read,
+; its x, y and pixels with its count
 u_rec:
 	move.l	a4,F_REC(sp)
-	move.l	a4,d7
-	subq.l	#2,d7
-	cmp.l	d4,d7
-	bcs	.g1
+	lea	-2(a4),a0
+	cmpa.l	d4,a0
+	bcs	.g1			; the count's 2 bytes
 	moveq	#0,d1
 	move.w	-(a4),d1		; LODSW
-	beq	u_end
-	lsr.w	#1,d1			; n; C: coded
+	lsr.w	#1,d1			; n; C: coded; Z, C clear: the end
 	bcs	u_coded
+	beq	u_end
 	move.l	a4,d7
 	subq.l	#4,d7
 	sub.l	d1,d7
 	cmp.l	d4,d7
-	bcs	.g2
-	bsr	u_row			; d2 DI, d5 AX, d6 BX; Z: no
-	beq	u_cont
-	move.w	d5,d0
-	move.w	d6,d3
-	moveq	#0,d7
-	move.w	d2,d7
-	movea.l	F_ESC(sp),a5
-	suba.l	d7,a5
-	bsr	mark
-.nm:	bsr	copy_bytes
+	bcs	.g			; 2 + 4 + n bytes
+	UROW	d1
+	move.w	d5,d0			; AX
+	move.w	d6,d3			; BX
+	MARKD
+	COPYN
 	bra	u_rec
-.g2:	addq.l	#4,d1			; the record's bytes: 2 + 4 + n
-	addq.l	#2,d1
+.g:	addq.l	#6,d1
 	move.l	d1,d7
-	bra	.g
+	bra	u_more
 .g1:	moveq	#2,d7
-.g:	movea.l	F_REC(sp),a4
-	bsr	src_more
-	tst.l	d7
-	beq	u_cont
-	movea.l	F_REC(sp),a4
-	bra	u_rec
+	bra	u_more
 
 u_coded:
 	move.l	a4,d7
@@ -572,53 +649,25 @@ u_coded:
 	sub.l	d1,d7
 	sub.l	d1,d7
 	cmp.l	d4,d7
-	bcs	.g2
-	bsr	u_row
-	beq	u_cont
+	bcs	.g			; 2 + 4 + 2n bytes at most
+	UROW	d1
 	move.w	d5,d0			; AX (SHL AX,1)
 	move.w	d1,d3			; BX: MOV BX, CX
 	move.w	d1,F_N(sp)
-	moveq	#0,d7
-	move.w	d2,d7
-	movea.l	F_ESC(sp),a5
-	suba.l	d7,a5
-	bsr	mark
-.nm:	TOKENS	u_tokc,u_rec
-.g2:	add.l	d1,d1
+	MARKD
+	TOKENS	u_tokc,u_rec
+.g:	add.l	d1,d1
 	addq.l	#6,d1
 	move.l	d1,d7
-	movea.l	F_REC(sp),a4
+	bra	u_more
+
+; d7.l bytes from F_REC guarded, then the record again (else its continuation)
+u_more:	movea.l	F_REC(sp),a4
 	bsr	src_more
 	tst.l	d7
 	beq	u_cont
 	movea.l	F_REC(sp),a4
 	bra	u_rec
-
-; an unclipped record's x and y (+00F6D-00F84) for d1.l pixels: d2 DI, d5 AX
-; (2 * (y + y0)), d6 BX (the row table's word's offset); Z set: the word at
-; FFFFh or DI + d1 past 64 KiB
-u_row:
-	move.w	-(a4),d2
-	add.w	F_X+S(sp),d2
-	move.w	-(a4),d5
-	add.w	F_Y+S(sp),d5
-	add.w	d5,d5
-	move.w	d5,d6
-	add.w	F_TAB+S(sp),d6
-	cmp.w	#$ffff,d6
-	beq	.no
-	move.w	#$7ffe,d7
-	sub.w	d6,d7
-	add.w	(a2,d7.w),d2		; ADD DI, SS:[BX]
-	moveq	#0,d7
-	move.w	d2,d7
-	add.l	d1,d7
-	cmp.l	#$10000,d7
-	bhi	.no
-	moveq	#1,d7
-	rts
-.no:	moveq	#0,d7
-	rts
 
 u_end:	; OR AX,AX with AX 0, the JE to +00FC2
 	moveq	#0,d0
@@ -644,32 +693,25 @@ u_tokc:	moveq	#0,d1
 	bra	img_resume
 
 ; ---- the clipped path (+00FDD) ----
-c_rec:
+c_rec:	; the count checked before it is read, the rest with it, as u_rec's
 	move.l	a4,F_REC(sp)
-	move.l	a4,d7
-	subq.l	#2,d7
-	cmp.l	d4,d7
+	lea	-2(a4),a0
+	cmpa.l	d4,a0
 	bcs	.g1
 	moveq	#0,d1
 	move.w	-(a4),d1		; LODSW
 	lsr.w	#1,d1			; SHR AX,1
 	beq	c_end
-	scs	d6
-	move.l	d1,d7
-	tst.b	d6
-	beq	.lit
-	add.l	d7,d7
-.lit:	addq.l	#4,d7
-	neg.l	d7
-	add.l	a4,d7
+	bcs	.cod
+	move.l	a4,d7
+	subq.l	#4,d7
+	sub.l	d1,d7
 	cmp.l	d4,d7
-	bcs	.g2
+	bcs	.g2			; 2 + 4 + n bytes
 	move.w	-(a4),d2
 	add.w	F_X(sp),d2		; DX: x
 	move.w	-(a4),d5
 	add.w	F_Y(sp),d5		; AX: y
-	tst.b	d6
-	bne	c_coded
 	cmp.w	F_YMIN(sp),d5
 	blt	.sy
 	cmp.w	F_YMAX(sp),d5
@@ -741,8 +783,8 @@ c_rec:
 	move.w	d6,d1			; the copy's bytes
 	movea.l	F_ESC(sp),a5
 	suba.l	d7,a5
-	bsr	mark
-.nm:	bsr	copy_bytes
+	MARKD
+	COPYN
 	movea.l	F_SVA4(sp),a4
 	bra	c_rec
 	; skipped (+0104E): SI past it, CX n
@@ -757,10 +799,19 @@ c_rec:
 	move.w	d1,F_CX(sp)
 	suba.l	d1,a4
 	bra	c_rec
-.g2:	tst.b	d6
-	beq	.g3
-	add.l	d1,d1
-.g3:	addq.l	#6,d1
+.cod:	move.l	a4,d7
+	subq.l	#4,d7
+	sub.l	d1,d7
+	sub.l	d1,d7
+	cmp.l	d4,d7
+	bcs	.g2c			; 2 + 4 + 2n bytes at most
+	move.w	-(a4),d2
+	add.w	F_X(sp),d2		; DX: x
+	move.w	-(a4),d5
+	add.w	F_Y(sp),d5		; AX: y
+	bra	c_coded
+.g2c:	add.l	d1,d1
+.g2:	addq.l	#6,d1
 	move.l	d1,d7
 	bra	.g
 .g1:	moveq	#2,d7
