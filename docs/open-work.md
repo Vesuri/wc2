@@ -83,91 +83,21 @@ Items are in work order; numbers are identifiers and are not reused.
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.
     Built: P7.11 N1 (TM.DRV's drawer), N2 (strchr, strcpy, strlen), N3 (SUPERTM.DRV's
-    drawer, the allocator `WC2.EXE+16254`'s walk with the helper `+56E50` in place).
+    drawer, the allocator `WC2.EXE+16254`'s walk with the helper `+56E50` in place), N5
+    (TM.DRV's row blit, D24), N6 (the key reader's scan, D25).
     Authorized (owner, 2026-12-02), not built: the pointer helpers `+56E80` (23 far call
     sites) and `+56EB0` (11) as rows of their own, priced first on a profile of N3's image
     (`+56E50`'s stub cell was 3.22% self of a scene load, mostly from the allocator's walk).
-40. The intro's pace (P7, owner 2026-12-02): the ORIGIN PRESENTS group lasts 107.6 s on the
-    68030 model against the PC's 24.95 s, its first frame 3.88 s after MUSIC.A00's open
-    (MEASURED: `perf_menu.py --scene titles`; the PC's IRQ 8 events in m3's
-    trace); 100.8 s with the string natives (P7.11 N2), 69.3 s with the runtime steps
-    (I1: the EMS frame's slide in the music tick without page copies, INT 67h's short
-    path, DOS reads by longs), 51.5 s with SUPERTM.DRV's drawer and the allocator native
-    (P7.11 N3; the A/B's medians). The retrace stays on PAL's 50 Hz (D22). Priced on a
-    profile of N3's image (MEASURED, self share): present's compare 8.8% of the starfield,
-    the drawer loops about 22%, the c2p 15.8%, the strchr helpers' flag work 1-2%, FM a
-    fixed 5-8%; all authorized (owner, 2026-12-04, D23), FM live, never prerendered.
-    Measured dead end (2026-12-04): the key reader's scan `WC2.EXE+10213` as a native
-    with strchr computed in place (N4, authorized that day) passed its oracle test, 21
-    plants and host lockstep, and gained nothing: the group 51,300 / 51,260 / 51,320 →
-    51,720 / 51,740 / 51,560 ms, starfield and station frame medians unchanged (A/B, 3
-    interleaved runs an arm). The key reader runs inside `+106CD`'s work, which runs once
-    the tick `[D130h]` passes the deadline `[A354h]` (DERIVED). Why it gained nothing
-    (MEASURED 2026-12-06, starfield profiles of the frozen N3 and N4 arms, `perf_menu.py
-    --scene starfield --profile`, 100 and 98 fields): generated code 22.41% → 17.92%, the
-    runtime 59.22% → 63.85%; strchr 4.59%, `str_flags` 1.91% and most of `__set_flags`
-    2.32% gave way to `rt_hle_key_scan` 11.85%, `key_flags` 1.06%, `key_meet` 0.65%. The
-    skip string `DS:A346h` holds 13 scan codes (the keypad's) and the gate `[D174h]` is 1
-    in the intro, so the native was entered 256 times a reader call (243 re-entries at
-    `+1034F` after each code's keyboard-state read at `+10230`, which stays generated as
-    the keyboard interrupt's state), each repeating the stub and range checks, the
-    string's length walk, the scan and the exit's eight stack words with a parity-built
-    FLAGS word: about 950 cycle units an entry (DERIVED: 11.7 M / (48 × 256)). A gain
-    needs the per-code cost below strchr's call path: the membership decided without
-    re-validating on every re-entry, or the keyboard-state read inside the row (an
-    owner question: it is the handler's footprint, I2). Done (N6, owner 2026-12-06, D25):
-    the whole scan in one entry, the skip string's codes as a set built once an entry and
-    the keyboard state read in the row (`hle.csv` `computes` and `syncs`, the references
-    re-recorded): the group 45,460-45,840 → 38,360-38,560 ms, the starfield's frame means
-    69.2-71.9 → 54.3-55.5 ms (not overlapping, against V1's image).
-    The group's timeline (MEASURED 2026-12-05: `perf_menu.py --scene titles --timeline` on
-    N3's image; the PC's presents from host lockstep m2 by service event, timed by m2's
-    IRQ 0s at the game's 60 Hz, PIT divisor 4DAEh): the same 489 presents on both; the
-    PC's loads end 0.33 s after the open and its first frame comes at 1.33 s, the Amiga's
-    at 1.3 s and 2.36 s. Frames 1-401 (the starfield) take 26.7 ms a frame on the PC
-    (1 or 2 ticks) and 85.6 on the Amiga: 23.6 s of the 26.4 s difference. Frames 402-486
-    run at the PC's 5-tick limiter on both (83.3 and 86.2 ms). The gaps between: 0.90 /
-    1.38 s, 3.43 / 3.38 s, 1.30 / 2.10 s; the end 0.32 / 0.74 s. The starfield is
-    work-bound: N3's profile has no wait in it, and `+106CD` (46 calls a frame, 0.3% self)
-    is a dispatcher called from the frame's work. The earlier record that the starfield and
-    the station ran at the limiter's rate was wrong (INFERRED from those calls); the
-    station is not re-measured.
-    The starfield's frame priced (MEASURED 2026-12-05, N3's profile of frames 1-401,
-    inclusive share): SUPERTM.DRV's drawer native 23.9% (its coded records 16.4%, of which
-    the walk over skipped records about 10%; the fills 4.9%), TM.DRV's row blit `+0199C`
-    8.4% (native since N5, D24: frame means 78.7-81.3 → 72.4-74.5 ms), present 27.7%
-    (the compare 9%, the c2p 15.4%), the key reader 14.1% (native since N6), FM and the rest about 22%. A
-    present changes 31,284 of 64,000 pixels in 221 rects on average. D23's four steps:
-    - The compare runs only over the rows `rt_vram_mark` marked, by longs, but gcc's loop
-      (`video.c` `present`) takes 9 instructions a long (241,032 longs in 99 fields, about
-      4.5% of the frame) and the changed blocks' copy 3 (158,255, 1.5%): instruction-bound,
-      not bandwidth-bound as first recorded (MEASURED: `profile_report.py --pcs present`
-      on the D arm). Done (V1): `rt_changed_blocks` in 68k (`video_blocks.s`, CMPM.L
-      unrolled 8 a block, the history in guest memory's order): the group −2.7%; the
-      starfield's frame means overlap.
-    - The c2p kernel runs at about 12 cycles a pixel, Kalms' `c2p1x1_8_c5_030_2` rate; its
-      per-call overhead is 0.8%: no step.
-    - Measured dead ends (interleaved A/B, 3 runs an arm, each change's oracle test,
-      plants and lockstep m1b, m2, m3 ok): the drawer's skipped-record walk by control
-      without the per-pixel loop, and strchr's PUSHF word from the translator's
-      `__flags_word` in place of the natives' own: the group 51,140-51,360 (N3),
-      50,500-51,180 (walk), 50,320-51,340 ms (both); the starfield's frame means
-      82.4-85.5, 82.0-84.8, 82.3-84.1 ms. The ranges overlap: no gain claimed, dropped.
-      The walk's new cost was not profiled; why about 10% of the frame showed no gain is
-      not known.
-    N6's starfield priced (MEASURED 2026-12-06, `perf_menu.py --scene starfield --profile
-    --keep-capture` on N6's image, 99 fields, self share; `profile_report.py --pcs`): the
-    c2p 23.0% (Kalms' kernel, no step); SUPERTM.DRV's drawer `c_coded` 17.4%, of which the
-    walk over rows outside the clip 8.3% (399,342 controls, 7 instructions a control, the
-    original's algorithm), `fill_bytes` 4.3%, `c_rec` 1.8%; the row blit 6.5% (its long
-    copy 4.6%: memory-bound); the compare `rt_changed_blocks` 6.0%; the present's C 6.6%
-    (`present` 3.0%, `finishDisplayUpdate` 2.8%, `Wc2::present` 0.8%, spread over per-row
-    and per-block control); FM about 5% (`render` 3.2%, `fm_field` 1.8%); generated code
-    12.9% (`+4B920` 3.0%, `+499AB` 1.5%); the key scan 0.5%. No authorized step left is
-    priced to close 54.8 → 26.7 ms: the largest items are bandwidth (c2p, copy, compare)
-    and the walk, whose by-control rewrite already showed no gain.
-    Acceptance per step: the group's length and the starfield's and the station's frame
-    medians in interleaved A/B runs; host lockstep m2 and m3.
+    Closed (owner 2026-12-06, D26): open-work 40, the intro's pace (steps in
+    [speed-plan.md](speed-plan.md), I1, V1, N3, N5, N6). Left as priced on N6's image
+    (MEASURED 2026-12-06, starfield, self share): the c2p 23.0% (Kalms' kernel), the
+    drawer's `c_coded` 17.4% (its walk over rows outside the clip 8.3%, the original's
+    algorithm), the row blit 6.5% and the compare 6.0% (both memory-bound), the present's
+    C 6.6%, FM about 5%, generated code 12.9%. Measured dead ends (interleaved A/B, 3 runs
+    an arm, ranges overlapping): the key scan as a native re-entered per scan code (N4:
+    the stub and range checks, the string walk and the exit's stack words repeated 256
+    times a call, about 950 cycle units an entry); the drawer's skipped-record walk by
+    control without the per-pixel loop; strchr's PUSHF word from `__flags_word`.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
     stored to video memory and no frame presented" (`tests/host_run.py`, the present check
     from `0c14ffa`): m1 ends after the mode set's clear and before the first present; the
