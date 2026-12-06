@@ -32,7 +32,13 @@ test, to the POP BP before its RETF `+01A43`, owner 2026-12-06, D24),
 `src/runtime/compute_row_blit.s` with the original as its oracle (`tests/test_row_blit.py`,
 `make t-row-blit`): the rows as longs, one `rt_vram_mark` per run of abutting destination
 rows; it declines unless the destination stays apart from the source, SS's 64 KiB and
-TM.DRV's code, and the CS variables apart from SS and the source's descriptor.
+TM.DRV's code, and the CS variables apart from SS and the source's descriptor. `key_scan`,
+the key reader `WC2.EXE+10100`'s scan over every scan code (`+10213` to `+10359`, owner
+2026-12-04 and D25), `src/runtime/compute_keys.s` with the original as its oracle
+(`tests/test_keys.py`, `make t-keys`): strchr (`+56EF0`, behind stub 1967's far jump,
+`computes`) as a 256-bit set of the codes it finds built once an entry, each other code's
+keyboard state `DS:[SI+D184h]` read in the row (`syncs` `+10230`); a code whose state is
+not 0 continues at the endpoint `+10240` and comes back at the re-entry `+1034F`.
 
 Enabled: the user-authorized (2026-10-21, native-plan U2)
 transform from `xform20`, since 2026-10-24 (U10, F3b) the whole `B52D`
@@ -271,6 +277,33 @@ before relying on it: BFD1 re-admits at each scanline head (DF = 0, ES and SS
 The IRQ0 footprint check (`irq.check_rows`) takes a row with exits by its proved
 body: the stretches from an exit to the next entry stay generated, sync accesses
 included (plant `compute-exit-body`).
+
+Computed callees (user 2026-12-04). Optional `computes` on a row with `exits` lists
+the entries of callees whose calls are continuation exits but which the native
+computes in place (key_scan: strchr `+56EF0` behind the exit `+10224`). Such a callee
+is atomic to the interrupt like the body: its flow (`emit.Program.callee_body`: no
+call, interrupt, far jump or fault, all flow resolved) loses its loop heads from the
+sync set, and any other sync point in it rejects the row (`irq.check_rows`). A POPF
+that restores its own PUSHF's word (`annotations/flags.csv`) with no instruction
+between them able to change IF (`irq.Proof.if_kept`) is no sync point: IF goes
+neither 1→0 nor 0→1 there (strchr's `+56F12`, strcpy's `+56F7C`, `+1007A`, `+56D2B`,
+`+56E37`).
+
+Admitted sync accesses (owner 2026-12-06, D25). Optional `syncs` on a compute row lists
+instructions in its body whose sync accesses (`irq-sync.csv`) the owner admits there:
+`compute.validate` accepts them (`compute.admitted`: listed, an access, nothing else
+forbidden), the generated program drops them from the sync set with the body's loop heads
+(no poll in generated code, no delivery in the reference, which is re-recorded), and
+`irq.check_rows` rejects any other sync access in the body and any listed instruction that
+is no sync access there. key_scan admits `+10230`, the key table's read.
+The host IRQ monitor (`tests/irq_monitor.py`) passes the native's reads that the
+admitted accesses' sync rows cover, counted as sync sites under the native's name (m1b:
+112,986 for `rt_hle_key_scan`), and fails any other; host_run's `irq-admit` plant drops
+the admissions (caught at m1b).
+Checks: `t-unit-test_irq_footprint` (the POPF rule with a POPF still clear as its control,
+the callee free of sync points, the admission exactly `+10230` and polling nowhere,
+`compute.admitted`'s controls) and `t-sab-irq` (`sti-in-pair`, `rule-off`,
+`admission-off`, `admission-stale`).
 Checks: each row's differential from every entry (`t-rasterize`,
 `t-edge-submit`, `t-terrain-select`, `t-terrain-polygons`, `t-ground-vertices`) and sabotage.
 

@@ -12,7 +12,13 @@ generated text, and the host monitor's buffer rule holds per byte
 instruction of the INT 0Fh handler (the smallest) and must fail its analysis with
 its message, and each keyboard plant the intercept's (KEY_PLANTS: its entry state
 without the BIOS stub's, the proof without irq-stops.csv); each buffer-rule and
-hold plant must fail its check."""
+hold plant must fail its check. Paired POPFs (user 2026-12-04): strchr's (flags.csv,
+nothing between its PUSHF and POPF can change IF) is no sync point, one whose interior
+can is still a clear point (the control), and the key reader's row computes strchr in
+place (hle.csv computes) with no sync point in it; its key-table read is admitted in the
+row (hle.csv syncs, D25) and polls nowhere; PROOF_PLANTS: an STI inside the pair, the
+rule off (the computed callee then holds a sync point), the admission off (the row then
+holds a sync access) and an admission of no sync access."""
 from collections import Counter
 from pathlib import Path
 import argparse
@@ -31,6 +37,10 @@ KEY = (EXE, 0x0FD93)       # the INT 15h keyboard intercept
 KEY_TABLE = (0xD184, 0xD283)   # its key-down table (WC2.EXE+103BB, +103CA)
 TICKS = (0xD130, 0xD137)   # WC2.EXE+0FD70..+0FD7C: two tick dwords
 HELD = {(EXE, 0x12A0A), (EXE, 0x12A2A), (EXE, 0x12B6F)}   # LES, LES, ADC (make gen)
+STRCHR_POPF = (EXE, 0x56F12)   # flags.csv pair from +56EF4: PUSHF, CLD, the scan, POPF
+CLEAR_POPF = (EXE, 0x10465)    # the pair from +1041A: its interior can change IF
+KEY_SCAN = (EXE, 0x10213)      # hle.csv key_scan, computes 0x56ef0
+KEY_STATE = (EXE, 0x10230)     # its admitted sync access (hle.csv syncs, D25): the key table's read
 
 
 def edit(prog, node, **change):
@@ -81,6 +91,49 @@ PLANTS = {'unsaved-register': unsaved_register, 'undeclared-port': undeclared_po
 KEY_PLANTS = {'bare-entry': bare_entry, 'no-stop': no_stop}
 
 
+def sti_in_pair(prog):
+    # strchr's CLD -> STI: its POPF may then clear IF again
+    edit(prog, (EXE, 0x56EF5), op='sti')
+    return lambda proof: proof.sync_points().get(STRCHR_POPF) == 'clear'
+
+
+def rule_off(prog):
+    # the paired-POPF rule off: the callee the key reader's row computes holds a sync point
+    irq.Proof.if_kept = lambda self, save, restore: False
+    return lambda proof: any('computes callee code at' in e for e in proof.errors)
+
+
+def admission_off(prog):
+    # the key reader's row without its admission (D25): its key-table read rejects it
+    prog.compute_syncs.pop(KEY_SCAN)
+    return lambda proof: any(f'contains sync access {irq.site(KEY_STATE)}' in e for e in proof.errors)
+
+
+def admission_stale(prog):
+    # an admission of an instruction that is no sync access in the row
+    prog.compute_syncs[KEY_SCAN] = {KEY_STATE, (EXE, 0x10237)}
+    return lambda proof: any('no sync access in its body' in e for e in proof.errors)
+
+
+PROOF_PLANTS = {'sti-in-pair': sti_in_pair, 'rule-off': rule_off, 'admission-off': admission_off,
+                'admission-stale': admission_stale}
+
+
+def proof_plant(units, name):
+    kept, cld = irq.Proof.if_kept, units[EXE].insns[0x56EF5]   # the plants edit the shared units
+    try:
+        prog = emit.Program(units, sync={})
+        caught = PROOF_PLANTS[name](prog)
+        proof = irq.Proof(prog)
+        hit = caught(proof)     # before the restore: sync_points reads the units
+    finally:
+        irq.Proof.if_kept = kept
+        units[EXE].insns[0x56EF5] = cld
+    if not hit:
+        raise AssertionError(f'{name} escaped ({proof.errors[:3]})')
+    return 'ok'
+
+
 def check(proof):
     proof.raise_errors()
     assert set(proof.fps) == set(irq.HANDLERS), sorted(proof.fps)
@@ -99,11 +152,31 @@ def check(proof):
     sync = {(n, cls, lo) for n, cls, lo, *_ in proof.sync}
     assert ((EXE, 0x4565A), '1976', 0xA530) in sync     # irq-sync.csv
     assert HELD <= proof.held <= {n for n, *_ in proof.sync}, sorted(proof.held)
+    points = proof.sync_points()
+    assert STRCHR_POPF not in points, points.get(STRCHR_POPF)
+    assert points.get(CLEAR_POPF) == 'clear', points.get(CLEAR_POPF)    # the rule's control
+    callee = proof.prog.compute_callee_nodes.get(KEY_SCAN, set())
+    assert STRCHR_POPF in callee and not callee & set(points), sorted(callee & set(points))
+    assert proof.prog.compute_syncs.get(KEY_SCAN) == {KEY_STATE}, proof.prog.compute_syncs.get(KEY_SCAN)
+    assert points.get(KEY_STATE) == 'access', points.get(KEY_STATE)     # admitted, still a sync access
+    # compute.validate's side of the admission: only the listed access, only as an access, only in its row
+    from types import SimpleNamespace
+    from translator import compute
+    other = (EXE, 0x10247)
+    view = SimpleNamespace(compute_syncs=proof.prog.compute_syncs, units=proof.prog.units,
+                           node_insn=proof.prog.node_insn, diagnostic_hooks=set(),
+                           sync={KEY_STATE: 'access', other: 'access'})
+    assert compute.admitted(view, KEY_SCAN, KEY_STATE)
+    assert not compute.admitted(view, KEY_SCAN, other)                   # not listed
+    assert not compute.admitted(view, (EXE, 0x56EF0), KEY_STATE)         # another row
+    view.sync[KEY_STATE] = 'clear'
+    assert not compute.admitted(view, KEY_SCAN, KEY_STATE)               # no sync access
     csv = ROOT / 'build/gen/irq-footprint.csv'
     if csv.exists():
         want = csv.read_text().splitlines()[1:]
         assert proof.rows() == want, 'build/gen/irq-footprint.csv is stale: run make gen'
         assert emit.held_points() == proof.held, 'build/gen/irq-hold.csv is stale: run make gen'
+        assert KEY_STATE not in emit.sync_points(), 'the admitted access still polls (D25)'
         texts = {m: (ROOT / f'build/gen/{m}.s').read_text() for m in {n[0] for n in proof.held}}
         held_text(texts, proof.held)
     return len(proof.sync)
@@ -205,6 +278,9 @@ if __name__ == '__main__':
         units = cfg.build()
         for name in [*PLANTS, *KEY_PLANTS]:
             print('caught', name, plant(units, name), flush=True)
+        units = cfg.build()     # the handler plants above leave their edits in the units
+        for name in PROOF_PLANTS:
+            print('caught', name, proof_plant(units, name), flush=True)
         for name, races in BUFFER_PLANTS.items():
             try:
                 buffer_rule(races)

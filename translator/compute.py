@@ -15,6 +15,14 @@ the row would meet the IRQ0 handler's footprint) and external effects."""
             getattr(p, 'sync', {}).get(n, 'loop') != 'loop' or effect(p, n))
 
 
+def admitted(p, row, n):
+    """hle.csv syncs (D25): a sync access the owner admitted in this row, in its root
+flow only, and nothing else forbidden there."""
+    return (n in getattr(p, 'compute_syncs', {}).get(row, ()) and
+            getattr(p, 'sync', {}).get(n) == 'access' and not effect(p, n) and
+            n not in p.diagnostic_hooks and n not in getattr(p, 'diagnostic_reps', {}))
+
+
 def effect(p, n):
     """Runtime, device and interrupt-control effects: outside every contract.
 U8: a REP is no effect."""
@@ -107,8 +115,8 @@ The walk is no callee here: its cells are not guest IR (D16).
                 raise LowerError(f'compute: unresolved flow {n}')
             if root and (n[0] != first[0] or not first[1] <= n[1] < limit):
                 raise LowerError(f'compute: flow outside the declared range at {n}')
-            if forbidden(p, n) or n in p.hle and n != first or n in getattr(p, 'entry_of', {}) \
-                    and p.entry_of[n][0] != first:
+            if forbidden(p, n) and not admitted(p, first, n) or n in p.hle and n != first \
+                    or n in getattr(p, 'entry_of', {}) and p.entry_of[n][0] != first:
                 raise LowerError(f'compute: sync point, hook or external effect at {n}')
             nodes.add(n)
             i = p.node_insn(n)

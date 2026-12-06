@@ -511,6 +511,8 @@ class Program:
         self.compute_exits: dict[tuple[str, int], tuple] = {}
         self.compute_entries: dict[tuple[str, int], tuple] = {}   # row -> re-entry hooks
         self.entry_of: dict[tuple[str, int], tuple] = {}   # re-entry -> (row, d7 index)
+        self.compute_callees: dict[tuple[str, int], tuple] = {}   # row -> callees computed in place
+        self.compute_syncs: dict[tuple[str, int], set] = {}   # row -> sync accesses admitted (D25)
         for r in image.rows("hle.csv"):
             mod, first, last = r["module"], int(r["first"], 16), int(r["last"], 16)
             u = self.units[mod]
@@ -557,6 +559,30 @@ class Program:
                 self.compute_entries[(mod, first)] = entries
                 for k, e in enumerate(entries):
                     self.entry_of[e] = ((mod, first), 1 + k)
+            if r.get('computes'):
+                # the callees of continuation-exit calls that the native computes in
+                # place: atomic to the interrupt like the row's body (RC5)
+                if not r.get('exits'):
+                    raise LowerError('hle.csv: computes needs continuation exits')
+                try:
+                    callees = tuple((mod, int(x, 16)) for x in r['computes'].split())
+                except ValueError as error:
+                    raise LowerError('hle.csv: invalid computes') from error
+                if any(o not in u.insns for _, o in callees):
+                    raise LowerError('hle.csv: computed callee is no instruction')
+                self.compute_callees[(mod, first)] = callees
+            if r.get('syncs'):
+                # the owner admits these instructions' sync accesses in the row (D25):
+                # the reference takes no interrupt inside it once re-recorded
+                if kind != 'compute':
+                    raise LowerError('hle.csv: syncs needs a compute row')
+                try:
+                    admitted = {(mod, int(x, 16)) for x in r['syncs'].split()}
+                except ValueError as error:
+                    raise LowerError('hle.csv: invalid syncs') from error
+                if any(o not in u.insns for _, o in admitted):
+                    raise LowerError('hle.csv: admitted sync access is no instruction')
+                self.compute_syncs[(mod, first)] = admitted
             if kind not in {'hook', 'compute'}:
                 raise LowerError(f'hle.csv: unknown kind {kind}')
             if kind == 'compute':
@@ -657,10 +683,15 @@ class Program:
         # them). U8: every root return or endpoint is a resume; a native may
         # also continue at a root loop head. A row with several dispatches on d7.
         self.compute_resumes: dict[tuple[str, int], list] = {}
+        self.compute_callee_nodes = {n: set().union(*(self.callee_body(c) for c in cs))
+                                     for n, cs in self.compute_callees.items()}
         for n, row in self.compute_bodies.items():
-            for h in row.body & loops:
+            for h in (row.body | self.compute_callee_nodes.get(n, set())) & loops:
                 if self.sync.get(h) == "loop":
                     del self.sync[h]
+            for a in self.compute_syncs.get(n, set()) & row.body:
+                if self.sync.get(a) == "access":
+                    del self.sync[a]    # D25: no delivery inside the row
             if len(row.returns) + len(row.loops) > 1 or n in self.compute_entries:
                 self.compute_resumes[n] = [*row.returns, *row.loops]
         self.loop_heads = set(self.sync)
@@ -793,6 +824,28 @@ class Program:
         sw, tr = self.indirect.get((mod, off), ([], []))
         self.entries.update(sw + tr)
         return list(sw) if sw else [UNKNOWN] + ([SMC] if not far and self.near_walks(mod, off) else [])
+
+    def callee_body(self, entry) -> set:
+        """hle.csv computes: a callee computed in place, its flow from the entry to
+        its returns; it may make no call, interrupt, far jump or fault, nor leave
+        resolved flow (the native stands for all of it)."""
+        seen, stack = {entry}, [entry]
+        while stack:
+            n = stack.pop()
+            if self.is_ret(n):
+                continue
+            i = self.node_insn(n)
+            if i.op in ("call", "callf", "int", "into", "jmpf", "iret", "hlt", "div", "idiv", "aam"):
+                raise LowerError(f"hle.csv computes {entry[0]}+{entry[1]:05X}: {i.op} at "
+                                 f"{n[0]}+{n[1]:05X}")
+            for x in self.succ[n]:
+                if x in (UNKNOWN, SMC) or (x != RET and x not in self.succ):
+                    raise LowerError(f"hle.csv computes {entry[0]}+{entry[1]:05X}: unresolved "
+                                     f"flow at {n[0]}+{n[1]:05X}")
+                if x != RET and x not in seen:
+                    seen.add(x)
+                    stack.append(x)
+        return seen
 
     def reach(self, t, cache: dict) -> tuple[set, set]:
         """rets reachable from entry t without entering a call (a call continues at

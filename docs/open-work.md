@@ -115,9 +115,11 @@ Items are in work order; numbers are identifiers and are not reused.
     FLAGS word: about 950 cycle units an entry (DERIVED: 11.7 M / (48 × 256)). A gain
     needs the per-code cost below strchr's call path: the membership decided without
     re-validating on every re-entry, or the keyboard-state read inside the row (an
-    owner question: it is the handler's footprint, I2). It needed a compute-contract extension (a POPF that restores its own PUSHF's
-    word with nothing between able to change IF is no sync point; `hle.csv` `computes` for
-    a callee a native computes in place, with plants), dropped with it.
+    owner question: it is the handler's footprint, I2). Done (N6, owner 2026-12-06, D25):
+    the whole scan in one entry, the skip string's codes as a set built once an entry and
+    the keyboard state read in the row (`hle.csv` `computes` and `syncs`, the references
+    re-recorded): the group 45,460-45,840 → 38,360-38,560 ms, the starfield's frame means
+    69.2-71.9 → 54.3-55.5 ms (not overlapping, against V1's image).
     The group's timeline (MEASURED 2026-12-05: `perf_menu.py --scene titles --timeline` on
     N3's image; the PC's presents from host lockstep m2 by service event, timed by m2's
     IRQ 0s at the game's 60 Hz, PIT divisor 4DAEh): the same 489 presents on both; the
@@ -134,7 +136,7 @@ Items are in work order; numbers are identifiers and are not reused.
     inclusive share): SUPERTM.DRV's drawer native 23.9% (its coded records 16.4%, of which
     the walk over skipped records about 10%; the fills 4.9%), TM.DRV's row blit `+0199C`
     8.4% (native since N5, D24: frame means 78.7-81.3 → 72.4-74.5 ms), present 27.7%
-    (the compare 9%, the c2p 15.4%), the key reader 14.1%, FM and the rest about 22%. A
+    (the compare 9%, the c2p 15.4%), the key reader 14.1% (native since N6), FM and the rest about 22%. A
     present changes 31,284 of 64,000 pixels in 221 rects on average. D23's four steps:
     - The compare runs only over the rows `rt_vram_mark` marked, by longs, but gcc's loop
       (`video.c` `present`) takes 9 instructions a long (241,032 longs in 99 fields, about
@@ -153,7 +155,7 @@ Items are in work order; numbers are identifiers and are not reused.
       82.4-85.5, 82.0-84.8, 82.3-84.1 ms. The ranges overlap: no gain claimed, dropped.
       The walk's new cost was not profiled; why about 10% of the frame showed no gain is
       not known.
-    No authorized step left is priced to close 85.6 → 26.7 ms. Next: the key reader's cost inside `+106CD`, the walk's 10%.
+    No authorized step left is priced to close 85.6 → 26.7 ms. Next: a profile of N6's image, then the c2p and the walk's 10%.
     Acceptance per step: the group's length and the starfield's and the station's frame
     medians in interleaved A/B runs; host lockstep m2 and m3.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels

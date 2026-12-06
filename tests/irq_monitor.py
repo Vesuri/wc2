@@ -140,6 +140,13 @@ class Monitor:
                     (r["class"], int(r["first"], 16), int(r["last"], 16)))
         if self.depth is None:
             raise ValueError(f"{footprint}: no stack row")
+        # a compute row's admitted sync accesses (hle.csv syncs, D25): its native may
+        # read what those accesses' sync rows cover; irq-admit admits none
+        self.admitted: dict[str, list] = {}
+        for r in csv.DictReader((REPO / "annotations/hle.csv").open()):
+            if r.get("syncs") and sabotage != "irq-admit":
+                self.admitted["rt_hle_" + r["service"]] = \
+                    [(r["module"], int(o, 16)) for o in r["syncs"].split()]
         if sabotage == "irq-footprint" and self.dropped is None:
             raise ValueError(f"{footprint}: no row {DROP} to drop")
         self.bounds = [(c, f, last, w, lo, hi - (sabotage == "irq-bounds" and hi > lo))
@@ -423,6 +430,14 @@ class Monitor:
             return
         if self.h.in_service or (not generated and who.split(".")[0] in INTERRUPT_SIDE):
             self.services[f"{who} {self.cls_of(lin)}"] += 1
+        elif not generated and not write and who in self.admitted:
+            if self.h.state(11, 1) == 0:
+                self.masked[who] += 1
+            elif any(self.covered(n, lin, size) for n in self.admitted[who]):
+                self.found[who] += 1
+            else:
+                self.fail(f"native read of {lin:05X} ({self.cls_of(lin)}) meets the footprint "
+                          f"at {who}, not an admitted sync access's range")
         elif not generated:
             self.fail(f"runtime {'write' if write else 'read'} of {lin:05X} meets the footprint "
                       f"at {who}")

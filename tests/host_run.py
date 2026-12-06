@@ -331,6 +331,7 @@ SABOTAGE = {
     "irq-footprint": "the monitor's footprint without the INT 08h handler's tick-count write row (I3)",
     "irq-sync": "the monitor's footprint without sync rows (I3)",
     "irq-bounds": "the monitor's irq-bounds.csv bounds one lower at their top (I3)",
+    "irq-admit": "the monitor without hle.csv's admitted sync accesses (D25; fires where the key reader scans)",
     "irq-buffers": "the monitor without annotations/irq-buffers.csv's writers (I3; fires at m5 and m6)",
     "sb-block": "the second DSP block's length one byte long (the block oracle)",
     "sb-irq": "an IRQ 7 posted with the first replayed interrupt, no DSP block playing",
@@ -362,7 +363,8 @@ SABOTAGE_CATCH = {"sb-block": "SB blocks", "sb-irq": "IRQ 7 without a DSP block"
                   "dsp-status": "the model's 2a", "key-hook": "keyboard intercept",
                   "hook-cf": "svc_ret int 16", "int16-zf": "zf=", "pit": "PIT",
                   "idle": "console read with no key buffered", "idle-stack": "idle wait: stack",
-                  "stall": "stalled: no service event", "irq-buffers": "buffer at"}
+                  "stall": "stalled: no service event", "irq-buffers": "buffer at",
+                  "irq-admit": "meets the footprint at rt_hle_key_scan"}
 SPEECH = ("sb-block", "dsp-status")
 KEYED = ("key-hook", "hook-cf", "int16-zf")
 IDLED = ("idle", "idle-stack")     # a milestone whose reference waits in DOS's idle stub
@@ -1587,6 +1589,11 @@ class Host:
             guard.join()
         if self.stalled:
             self.stalled += f" at {self.where()}"
+            if self.irq_i < len(self.irqs):
+                svc, lab, hits, vec = self.irqs[self.irq_i]
+                self.stalled += f"; next reference irq #{self.irq_i} (vector {vec:02X}h) at {lab} " \
+                                f"svc={svc} hits={hits}, here {self.visits.get(lab, 0)} visits " \
+                                f"since service event {self.visit_n}"
         if err:
             print(f"unicorn error {U.uc.uc_strerror(err).decode()} pc={self.r('pc'):x}")
             self.exit = -1
