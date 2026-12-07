@@ -37,8 +37,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 # amiga/play_walk.sh's route to the briefing's Esc, without its stick steps; its waits
-# end on mx+0 (no motion) where it marks, so the first mark is the window's.
-ROUTE = ("uBUTTONS.V00:esc*10,d300:my-20,uCAMPAIGN.S00:lmb,uOPTIONS.V00:esc*10,t1000:mx+0,"
+# end on mx+0 (no motion) where it marks, so the first mark is the window's. One Esc
+# after CAMPAIGN.S00, then the personnel screen's OPTIONS.V00 waited for with no key:
+# the one Esc skips to it (OPTIONS.V00 59 fields later; MEASURED, the opens and presses
+# logged). The old uOPTIONS.V00:esc step stalled on the title menu in 3 of 8 runs
+# (MEASURED, the stalled frame); its second Esc, 60 fields after the first, meeting the
+# load is DERIVED from those timings. This route marked in 6 of 6 runs (MEASURED).
+ROUTE = ("uBUTTONS.V00:esc*10,d300:my-20,uCAMPAIGN.S00:lmb,d3:esc*10,fOPTIONS.V00:mx+0,t1000:mx+0,"
          "w:shift+c,t150:a,t50:enter,t100:b,t50:enter,t100:d,t50:enter,fMUSIC.A00:mx+0,"
          "uCAMPAIGN.S00:lmb,uMESSAGE.V00:esc*10")
 # From the briefing's Esc, in published frames, the window mark (shot). MEASURED on the
