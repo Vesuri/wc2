@@ -50,7 +50,12 @@ ROUTE = ("uBUTTONS.V00:esc*10,d300:my-20,uCAMPAIGN.S00:lmb,d3:esc*10,fOPTIONS.V0
 # 68030 model (2026-11-24): the first flight frame 8 frames after the Esc, 4 or fewer
 # objects a frame before the autopilot; the autopilot held 30 fields 301 frames after
 # the Esc drops out at Nav 1 after about 60 frames, and its next 190 frames draw 8 to 13.
-SCENES = {"quiet": "n200:shot", "fight": "n300:mx+0,n1:a*30,n100:shot"}
+# Both scenes set the frame duration to 6 ticks first (D27): Alt+keypad + (PC 4Eh, raw
+# 5Eh) twice from the default 4, WC2.EXE+05060's `+1` to 03CA:011B; the game showed
+# "7/60th SEC FRAME DURATION" 3 frames later (MEASURED 2026-12-07, the frame dumped).
+# The presses fall inside the waits, the totals unchanged.
+PACE = "n20:alt+$5e,n10:alt+$5e,"
+SCENES = {"quiet": PACE + "n170:shot", "fight": PACE + "n270:mx+0,n1:a*30,n100:shot"}
 
 
 def check_emulator() -> str:

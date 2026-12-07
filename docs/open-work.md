@@ -38,13 +38,9 @@ Items are in work order; numbers are identifiers and are not reused.
     natives authorized by D28); each: its oracle or unit test with plants, host lockstep
     on the milestones that run its code, the quiet and fight fixtures in interleaved A/B
     (3 runs an arm, drawn visits and their intervals, non-overlapping):
-    C0. The fixtures' route and the frame duration: `w:shift+c` missed the personnel
-        screen in 3 of 8 runs on N6's image (0 of 2 on V1's), each an Esc of
-        `uOPTIONS.V00:esc*10` reaching it (the frame at the stall: the title menu); the
-        route stops Esc at the intro's last scene `LAUNGAME.V12` and waits for
-        `OPTIONS.V00` with no key. The route sets the frame duration to 6 ticks
-        (Alt+keypad, 7/60 shown), then the baseline: drawn and undrawn visits in both
-        scenes. Acceptance: 6 of 6 quiet runs mark; the game shows 7/60.
+    C0. The baseline: drawn and undrawn visits in both scenes at 6 ticks (the fixtures'
+        route marks in 6 of 6 runs, b2d67f4; both scenes set the frame duration first,
+        `tools/perf_flight.py` `PACE`, the game showing 7/60), taken as C1's A arm.
     C1. The D9 marks (runtime, no native): about 530 k, a call of about 230 units a
         stored byte in the glyph and static loops. A row's span widened to present's
         32-pixel blocks (it compares and converts whole blocks: the rects unchanged) and
