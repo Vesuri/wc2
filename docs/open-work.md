@@ -6,6 +6,61 @@ Items are in work order; numbers are identifiers and are not reused.
 
 ## P7: performance (port-plan P7, the CD32 WC1 as the inspiration)
 
+48. Flight pace (P7, owner 2026-12-07): the cockpit view is far slower than the autopilot's.
+    MEASURED 2026-12-07 on `cbe7f0c`'s image, 68030 model, `perf_flight.py --keep-capture`
+    (100-field profiles; `profile_tree.py` for inclusive costs): quiet flight a drawn frame
+    every 133.8 ms (15 in the window), the Nav 1 fight 134.3 ms (12), the autopilot 31 drawn
+    frames in its window (a temporary scene, the mark 10 frames after A; no limiter wait).
+    Cycle units a drawn frame: autopilot 3.3 M, quiet 6.7 M, fight 8.4 M. Where the fight
+    goes (self share unless incl.):
+    - the 3D maths module `R:0E9B`: 18.2% (divide `+0E9B4` 8.1%, 2,927 units a call;
+      multiply `+0EA42` 3.8%; ratio `+0ECEE` 3.0%; 64-bit root `+0EBF8` 1.3%; length
+      `+0EDBD` 1.1%; near multiply `+0ED8E` 0.9%); the same in the autopilot (18.9%);
+    - the limiter's wait `+10636`: 13.4% idle (quiet 11.3%): the runs fall in the mode
+      where every second visit draws nothing (speed-plan §1, what picks it not known);
+    - the D9 marks of the drivers' stores to A000h: `rt_vram_mark` and `vram_span` 6.9%,
+      27,976 calls (one a stored byte in the glyph and static loops, about 230 units each);
+    - the HUD glyphs `TM.DRV+02C07` 6.5% incl., 72 glyphs a drawn frame (a byte a pixel:
+      LODSB, a remap through `cs:2AEFh`, FFh skipped, store): none in the autopilot;
+    - the cockpit's composition `SUPERTM.DRV+07460` (span-list copy, REP MOVSW/MOVSB a
+      span) 6.1% incl., 509 k units a drawn frame against the autopilot's 279 k, and the
+      displays' static `+074D2` 3.6% (a byte a pixel from the BIOS ROM at F000h through
+      a pseudo-random walk);
+    - geometry `+0DE57` 9.2% incl. (with the maths), EMS `rt_ems_ds_miss` 2.2% and the
+      drivers' memory callback `+15831`, the per-tick callers `+48C63` 8.3% and `+3D5F4`
+      5.8% incl. (not identified), present 4.2%.
+    The CD32 WC1's maths is WC1's module with the same tables (wc1-cross-reference.md);
+    its bytes are original material, reference only: its methods (DIVU when the divisor
+    fits 16 bits, the 24.8 product by MULS.L and ROR.L #8) guide the natives, and WC2's
+    own results are the oracle (the CD32 returns 7FFFFFFFh on a zero divisor and on
+    overflow, WC2 does not).
+    Steps, in order; each: its oracle or unit test with plants, host lockstep m2-m6 where
+    its code runs, the quiet and fight fixtures in interleaved A/B (3 runs an arm,
+    drawn-frame means, non-overlapping):
+    1. The fixture's route: `w:shift+c` misses the personnel screen in about 1 run of 3
+       (MEASURED 2026-12-07: 3 of 8 runs on N6's image, 0 of 2 on V1's, with and without
+       breakpoints), so a run never marks; the A/Bs need a route that marks every time.
+       Acceptance: 6 of 6 quiet runs mark.
+    2. The D9 marks without a call a byte (runtime and translator, no native): a store
+       inside the row span already marked returns at once, or a driver loop's stores
+       marked once at its exit. Acceptance: the display queue and video tests with their
+       plants, lockstep m2-m6, the fight's mark share below 2%.
+    3. The 3D maths module as natives (needs the owner's authorization, routine by
+       routine: divide, multiply, near multiply, ratio lookup, 64-bit root, length):
+       68030 DIVS.L/DIVU.L and MULS.L in place of the 40-step RCL loops, exact to WC2's
+       x86 under Unicorn (random and edge corpora: zero, signs, overflow). Expected:
+       18% to about 3% of the fight and the autopilot.
+    4. The HUD glyphs `TM.DRV+02C07` as a native (needs authorization): the remap table
+       and the FFh skip per glyph row, one mark a row. Expected: 6.5% to about 1%.
+    5. The composition: REP MOVSW/MOVSB lowered to a long copy with one mark (translator,
+       every caller, also `+0364A`); then, if still heavy, `+07460` and the static
+       `+074D2` as natives (needs authorization; the static reads the host's BIOS ROM
+       model bytes, as the reference's).
+    6. The limiter's mode: after steps 2-5, what makes every second visit draw nothing
+       (the game's own frame skip, INFERRED), so the A/B metric stays the drawn frame;
+       then the per-tick callers `+48C63` and `+3D5F4` and the EMS misses, priced.
+    Acceptance: the bar (design.md D16: a drawn frame every 100 ms in quiet flight and at
+    the median fight frame on the 68030 model) on the fixtures.
 46. Validation turnaround (owner 2026-12-04, before the next native step): N4's job took
     gen 11 min, checks 12, host 11, re-record of 10 milestones 15, lockstep over 2 h
     (MEASURED from its files; lockstep in the background class held m3, m5 and m6 at 35-70%
