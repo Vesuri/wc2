@@ -319,6 +319,7 @@ SABOTAGE = {
     "psp": "one PSP byte changed at the guest entry",
     "dac": "one DAC gun off at each DAC change",
     "vram": "stores to video memory not marked (rt_vram_mark returns at once)",
+    "vram-cache": "rt_vram_mark's cache passes every store at or above the last marked span's start (its end test dropped)",
     "far": "every dispatch row near-only (rt_dispatch_far must stop, R14e)",
     "retrace": "one VGA status read answered with bit 3 flipped",
     "irq-stack": "rt_irq_async runs the IRQ0 handler on the interrupted stack (private SS:SP not set, I4)",
@@ -544,6 +545,12 @@ class Host:
         e.write(self.syms["rt_present_due"], b"\1")  # a vertical blank is always due
         if sabotage == "vram":
             e.write(self.syms["rt_vram_mark"], b"\x4e\x75")  # rts
+        if sabotage == "vram-cache":    # add.l d7,d6; cmp.l rt_vram_cache_hi,d6; bhi.s -> nop
+            a = self.syms["rt_vram_mark"]
+            code = e.read(a, 0x40)
+            k = code.index(bytes.fromhex("dc87bcb9")) + 8
+            assert code[k] == 0x62, "rt_vram_mark: no bhi.s after the cache's end test"
+            e.write(a + k, bytes.fromhex("4e71"))
         if sabotage in ("irq-stack", "irq-state", "irq-sentinel", "irq-offset"):
             a = self.syms["rt_irq_async"]
             code = e.read(a, self.syms["rt_irq_async_back"] + 0x40 - a)

@@ -101,6 +101,9 @@ static void set_mode(void)
 struct vram_row { uint16_t lo, hi; };
 struct vram_row rt_vram_rows[200];
 uint16_t rt_vram_top = 200, rt_vram_bottom = 0;
+/* the last row span marked, linear [lo, hi): stores inside it widen nothing
+ * (rt_vram_mark); hi 0 after present clears the marks */
+uint32_t rt_vram_cache_lo, rt_vram_cache_hi;
 uint16_t rt_vdrv_depth;          /* calls into the graphics driver in progress */
 static uint8_t published;        /* a driver call that changed rows has returned */
 static uint8_t drawn;            /* ... since the last poll: the poll ends a drawn frame */
@@ -167,6 +170,7 @@ static uint16_t changed_blocks(int r, uint16_t x0, uint16_t x1)
 static void present(void)
 {
     int32_t n = 0, first = 0;
+    rt_vram_cache_hi = 0;           /* the marks are cleared below */
     /* The pointer masked at the last present: from VGA memory again (pointer.c). */
     for (uint16_t y = rt_pointer.masked_y0; y < rt_pointer.masked_y1; ++y) {
         struct vram_row *row = &rt_vram_rows[y];

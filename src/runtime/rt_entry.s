@@ -80,6 +80,8 @@ G_DS	equ	1
 	xref	rt_ret_mismatch_c
 	xref	rt_stop_unknown_c
 	xref	rt_vram_rows
+	xref	rt_vram_cache_lo
+	xref	rt_vram_cache_hi
 	xref	rt_ems_es_c
 	xref	rt_ems_segments
 	xref	rt_ems_restore_c
@@ -951,7 +953,11 @@ rt_run_guest:
 ; D9 display. Before a graphics driver store to segment A000h: bytes
 ; [d7.w, d7.w + d6.l) (the offset wraps at 64 KiB) widen the changed rows,
 ; clipped to the 320x200 frame. Per row (rt_vram_rows) the changed columns
-; [lo, hi), hi = 0 for none; a store spanning rows marks them whole.
+; [lo, hi), hi = 0 for none; a store spanning rows marks them whole. A row's
+; span is widened to present's 32-pixel blocks (video.c present converts and
+; compares whole blocks), and the last one marked (rt_vram_cache_lo/hi, linear,
+; reset by present) lets a store inside it return at once: the drivers' loops
+; that store a byte at a time (the HUD glyphs, the cockpit's static).
 ; d6/d7/a0 clobbered.
 rt_vram_mark:
 	tst.w	rt_vdrv_depth
@@ -960,8 +966,15 @@ rt_vram_mark:
 	sub.l	#rt_vram_mark,(a7)	; as an offset any build's map names
 	jsr	rt_vram_stray		; video memory outside a driver call
 .inside:
-	movem.l	d0-d2,-(a7)
 	and.l	#$ffff,d7
+	cmp.l	rt_vram_cache_lo,d7	; inside the last row span marked: nothing to widen
+	blo.s	.slow
+	add.l	d7,d6
+	cmp.l	rt_vram_cache_hi,d6
+	bhi.s	.back
+	rts
+.back:	sub.l	d7,d6
+.slow:	movem.l	d0-d2,-(a7)
 	move.l	d7,d0
 	add.l	d6,d0			; end, exclusive
 	cmp.l	#$10000,d0
@@ -982,7 +995,7 @@ vram_span:
 	bls.s	.clip
 	move.l	#64000,d0
 .clip:	cmp.l	d0,d7
-	bhs.s	.done
+	bhs.w	.done
 	subq.l	#1,d0			; last byte
 	lea	vram_row(pc),a0		; offset / 320 = (offset >> 6) / 5
 	move.w	d7,d1
@@ -1017,18 +1030,34 @@ vram_span:
 	cmp.w	d2,d6
 	bne.s	.rows
 	addq.w	#1,d0			; column end
+	and.w	#$ffe0,d7		; widened to present's 32-pixel blocks
+	add.w	#31,d0
+	and.w	#$ffe0,d0
 	tst.w	2(a0)
 	beq.s	.new
 	cmp.w	(a0),d7
 	bhs.s	.lo
 	move.w	d7,(a0)
 .lo:	cmp.w	2(a0),d0
-	bls.s	.done
+	bls.s	.cache
 	move.w	d0,2(a0)
+	bra.s	.cache
+.new:	move.w	d7,(a0)
+	move.w	d0,2(a0)
+.cache:	move.l	d2,d1			; the row's span, linear, for rt_vram_mark's test
+	lsl.l	#6,d1
+	move.l	d1,d0
+	lsl.l	#2,d0
+	add.l	d0,d1			; row * 320
+	moveq	#0,d0
+	move.w	(a0),d0
+	add.l	d1,d0
+	move.l	d0,rt_vram_cache_lo
+	moveq	#0,d0
+	move.w	2(a0),d0
+	add.l	d1,d0
+	move.l	d0,rt_vram_cache_hi
 .done:	rts
-.new:	move.w	d7,(a0)+
-	move.w	d0,(a0)
-	rts
 .rows:	sub.w	d2,d6			; rows - 1
 .row:	move.l	#320,(a0)+		; lo 0, hi 320
 	dbf	d6,.row
