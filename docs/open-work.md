@@ -37,7 +37,8 @@ Items are in work order; numbers are identifiers and are not reused.
     Steps, in order; each: its oracle or unit test with plants, host lockstep m2-m6 where
     its code runs, the quiet and fight fixtures in interleaved A/B (3 runs an arm,
     drawn-frame means, non-overlapping):
-    1. The fixture's route: `w:shift+c` misses the personnel screen in about 1 run of 3
+    1. The fixture's route, and the frame duration set to 6 ticks in it (D27): `w:shift+c`
+       misses the personnel screen in about 1 run of 3
        (MEASURED 2026-12-07: 3 of 8 runs on N6's image, 0 of 2 on V1's, with and without
        breakpoints), so a run never marks; the A/Bs need a route that marks every time.
        Acceptance: 6 of 6 quiet runs mark.
@@ -59,8 +60,15 @@ Items are in work order; numbers are identifiers and are not reused.
     6. The limiter's mode: after steps 2-5, what makes every second visit draw nothing
        (the game's own frame skip, INFERRED), so the A/B metric stays the drawn frame;
        then the per-tick callers `+48C63` and `+3D5F4` and the EMS misses, priced.
-    Acceptance: the bar (design.md D16: a drawn frame every 100 ms in quiet flight and at
-    the median fight frame on the 68030 model) on the fixtures.
+    The pacing (MEASURED 2026-12-07, the fixtures' visits of `R_0813C`): the engine holds
+    its frame duration on average, 66.4 ms a visit in the fight and 67.5 in quiet flight
+    against 4 ticks' 66.7 ms; a drawn visit takes 80-100 ms and the next draws nothing in
+    20-40 ms, the limiter padding it: the original's own catch-up (DERIVED), so the
+    limiter's wait is not a cost but the light visits' padding. The autopilot's
+    animation is not paced by the frame duration and draws every frame.
+    Acceptance (D27): with the frame duration set to 6 ticks (Alt+keypad, 7/60 shown;
+    the fixtures' route sets it) every visit draws, at 100 ms, in quiet flight and the
+    Nav 1 fight on the 68030 model.
 46. Validation turnaround (owner 2026-12-04, before the next native step): N4's job took
     gen 11 min, checks 12, host 11, re-record of 10 milestones 15, lockstep over 2 h
     (MEASURED from its files; lockstep in the background class held m3, m5 and m6 at 35-70%
