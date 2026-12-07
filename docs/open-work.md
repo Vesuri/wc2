@@ -34,32 +34,44 @@ Items are in work order; numbers are identifiers and are not reused.
     fits 16 bits, the 24.8 product by MULS.L and ROR.L #8) guide the natives, and WC2's
     own results are the oracle (the CD32 returns 7FFFFFFFh on a zero divisor and on
     overflow, WC2 does not).
-    Steps, in order; each: its oracle or unit test with plants, host lockstep m2-m6 where
-    its code runs, the quiet and fight fixtures in interleaved A/B (3 runs an arm,
-    drawn-frame means, non-overlapping):
-    1. The fixture's route, and the frame duration set to 6 ticks in it (D27): `w:shift+c`
-       misses the personnel screen in about 1 run of 3
-       (MEASURED 2026-12-07: 3 of 8 runs on N6's image, 0 of 2 on V1's, with and without
-       breakpoints), so a run never marks; the A/Bs need a route that marks every time.
-       Acceptance: 6 of 6 quiet runs mark.
-    2. The D9 marks without a call a byte (runtime and translator, no native): a store
-       inside the row span already marked returns at once, or a driver loop's stores
-       marked once at its exit. Acceptance: the display queue and video tests with their
-       plants, lockstep m2-m6, the fight's mark share below 2%.
-    3. The 3D maths module as natives (needs the owner's authorization, routine by
-       routine: divide, multiply, near multiply, ratio lookup, 64-bit root, length):
-       68030 DIVS.L/DIVU.L and MULS.L in place of the 40-step RCL loops, exact to WC2's
-       x86 under Unicorn (random and edge corpora: zero, signs, overflow). Expected:
-       18% to about 3% of the fight and the autopilot.
-    4. The HUD glyphs `TM.DRV+02C07` as a native (needs authorization): the remap table
-       and the FFh skip per glyph row, one mark a row. Expected: 6.5% to about 1%.
-    5. The composition: REP MOVSW/MOVSB lowered to a long copy with one mark (translator,
-       every caller, also `+0364A`); then, if still heavy, `+07460` and the static
-       `+074D2` as natives (needs authorization; the static reads the host's BIOS ROM
-       model bytes, as the reference's).
-    6. The limiter's mode: after steps 2-5, what makes every second visit draw nothing
-       (the game's own frame skip, INFERRED), so the A/B metric stays the drawn frame;
-       then the per-tick callers `+48C63` and `+3D5F4` and the EMS misses, priced.
+    Steps, in order (costs a drawn visit of the fight, cycle units, about 50 k a ms; the
+    natives authorized by D28); each: its oracle or unit test with plants, host lockstep
+    on the milestones that run its code, the quiet and fight fixtures in interleaved A/B
+    (3 runs an arm, drawn visits and their intervals, non-overlapping):
+    C0. The fixtures' route and the frame duration: `w:shift+c` missed the personnel
+        screen in 3 of 8 runs on N6's image (0 of 2 on V1's), each an Esc of
+        `uOPTIONS.V00:esc*10` reaching it (the frame at the stall: the title menu); the
+        route stops Esc at the intro's last scene `LAUNGAME.V12` and waits for
+        `OPTIONS.V00` with no key. The route sets the frame duration to 6 ticks
+        (Alt+keypad, 7/60 shown), then the baseline: drawn and undrawn visits in both
+        scenes. Acceptance: 6 of 6 quiet runs mark; the game shows 7/60.
+    C1. The D9 marks (runtime, no native): about 530 k, a call of about 230 units a
+        stored byte in the glyph and static loops. A row's span widened to present's
+        32-pixel blocks (it compares and converts whole blocks: the rects unchanged) and
+        the last span marked cached, so a store inside it returns in 8 instructions;
+        present resets the cache. Plants `vram`, `vram-cache` (host). Expected 100 k.
+    C2. The HUD glyphs `TM.DRV+02C07` as a native: about 510 k, 72 glyphs, a pixel by
+        LODSB, the remap through `cs:2AEFh`, the FFh skip and a store at about 16 units an
+        x86 instruction; native: a glyph row in a register loop, the remap table by an
+        address register, one mark a row; oracle the original under Unicorn on recorded
+        entries. Expected 60 k.
+    C3. The composition `SUPERTM.DRV+07460`: about 510 k against the autopilot's 279 k, a
+        REP MOVSW and REP MOVSB a span. First the span lengths priced; the translator's
+        REP MOVSW fast path has a fixed cost of about 34 instructions and counts at or
+        below `REP_SHORT` take the element body: that cost cut for every caller (also
+        `+0364A`); then a native if still heavy. Expected about 280 k.
+    C4. The displays' static `SUPERTM.DRV+074D2`: about 300 k, a byte a pixel through a
+        pseudo-random walk over the BIOS ROM at F000h (the host's ROM model bytes, as the
+        generated code reads them); after C1, a native if still above 2%. Expected 50 k.
+    C5. The 3D maths module `R:0E9B` as natives: about 1.53 M (divide `+0E9B4`, multiply
+        `+0EA42`, near multiply `+0ED8E`, ratio lookup `+0ECEE`, 64-bit root `+0EBF8`,
+        length `+0EDBD`): 68030 DIVS.L/DIVU.L and MULS.L in place of the 40-step RCL
+        loops, the CD32's methods as the guide, exact to WC2's x86 under Unicorn (random
+        and edge corpora: zero, signs, overflow). Expected 250 k, in the autopilot too.
+    C6. Priced again: the per-tick callers `+48C63` and `+3D5F4` (not identified), EMS
+        (`rt_ems_ds_miss`, `+15831`), geometry `+0DE57`.
+    C1-C4 about 1.3 M (26 ms) of a drawn visit's 80-100 ms, C5 about 1.3 M more
+    (DERIVED from the shares).
     The pacing (MEASURED 2026-12-07, the fixtures' visits of `R_0813C`): the engine holds
     its frame duration on average, 66.4 ms a visit in the fight and 67.5 in quiet flight
     against 4 ticks' 66.7 ms; a drawn visit takes 80-100 ms and the next draws nothing in
