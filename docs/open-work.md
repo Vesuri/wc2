@@ -48,12 +48,15 @@ Items are in work order; numbers are identifiers and are not reused.
     profile to 3.5-3.6% and the limiter's wait 23.3-24.7% to 25.0-27.2%, quiet 3.8% to
     2.8-2.9% (ranges apart), about 250 k units a drawn visit (DERIVED; the plan expected
     430 k: the calls remain, a `jsr` and two compares a stored byte, for C2-C4 to remove);
-    the visit intervals unchanged at field resolution.
-    C2. The HUD glyphs `TM.DRV+02C07` as a native: about 510 k, 72 glyphs, a pixel by
-        LODSB, the remap through `cs:2AEFh`, the FFh skip and a store at about 16 units an
-        x86 instruction; native: a glyph row in a register loop, the remap table by an
-        address register, one mark a row; oracle the original under Unicorn on recorded
-        entries. Expected 60 k.
+    the visit intervals unchanged at field resolution. C2, the HUD glyphs `TM.DRV+02C07` as
+    a native (`compute_glyph.s`, both the remap and the copy): the generated routine about
+    7,700 units a call in quiet flight and 8,000-8,600 in the fight, the native about
+    3,200 (its share over the generated arm's call counts; quiet 2.0-2.1% of the profile
+    to 0.85-0.91%, the fight 3.7-6.2% to 1.1-2.1%, ranges apart; MEASURED 2026-12-07, `tmp`
+    session ab49), the remap loop about 40 cycles a pixel; the marks unchanged at about
+    3%: a call a row, each a new row (the slow path). In 1 of 3 quiet runs on C2's image
+    every visit drew, at 100 ms (5 fields each), the 2 others 7 and 3 fields: quiet flight
+    is at the edge.
     C3. The composition `SUPERTM.DRV+07460`: about 510 k against the autopilot's 279 k, a
         REP MOVSW and REP MOVSB a span. First the span lengths priced; the translator's
         REP MOVSW fast path has a fixed cost of about 34 instructions and counts at or
