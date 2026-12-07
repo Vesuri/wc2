@@ -38,14 +38,17 @@ Items are in work order; numbers are identifiers and are not reused.
     natives authorized by D28); each: its oracle or unit test with plants, host lockstep
     on the milestones that run its code, the quiet and fight fixtures in interleaved A/B
     (3 runs an arm, drawn visits and their intervals, non-overlapping):
-    C0. The baseline: drawn and undrawn visits in both scenes at 6 ticks (the fixtures'
-        route marks in 6 of 6 runs, b2d67f4; both scenes set the frame duration first,
-        `tools/perf_flight.py` `PACE`, the game showing 7/60), taken as C1's A arm.
-    C1. The D9 marks (runtime, no native): about 530 k, a call of about 230 units a
-        stored byte in the glyph and static loops. A row's span widened to present's
-        32-pixel blocks (it compares and converts whole blocks: the rects unchanged) and
-        the last span marked cached, so a store inside it returns in 8 instructions;
-        present resets the cache. Plants `vram`, `vram-cache` (host). Expected 100 k.
+    At 6 ticks (MEASURED 2026-12-07, `tmp` session ab48, 3 runs an arm, intervals in
+    fields): every second visit draws in both scenes, a drawn visit 7 fields (140 ms) and
+    the next 3 (60 ms), a drawn frame every 200 ms; the limiter's wait 37% of the quiet
+    profile and 23-25% of the fight's. Every visit drawing needs a drawn visit's 140 ms
+    under 100 ms: about 2 M units cut (DERIVED). Done: the fixtures' route marks in 6 of 6
+    runs (b2d67f4) and sets 6 ticks (aa8f55b); C1, the D9 marks' row spans widened to
+    32-pixel blocks and the last span cached (e1a06c2): the fight's marks 5.9-6.2% of the
+    profile to 3.5-3.6% and the limiter's wait 23.3-24.7% to 25.0-27.2%, quiet 3.8% to
+    2.8-2.9% (ranges apart), about 250 k units a drawn visit (DERIVED; the plan expected
+    430 k: the calls remain, a `jsr` and two compares a stored byte, for C2-C4 to remove);
+    the visit intervals unchanged at field resolution.
     C2. The HUD glyphs `TM.DRV+02C07` as a native: about 510 k, 72 glyphs, a pixel by
         LODSB, the remap through `cs:2AEFh`, the FFh skip and a store at about 16 units an
         x86 instruction; native: a glyph row in a register loop, the remap table by an
@@ -66,8 +69,7 @@ Items are in work order; numbers are identifiers and are not reused.
         and edge corpora: zero, signs, overflow). Expected 250 k, in the autopilot too.
     C6. Priced again: the per-tick callers `+48C63` and `+3D5F4` (not identified), EMS
         (`rt_ems_ds_miss`, `+15831`), geometry `+0DE57`.
-    C1-C4 about 1.3 M (26 ms) of a drawn visit's 80-100 ms, C5 about 1.3 M more
-    (DERIVED from the shares).
+    C2-C4 about 0.9 M of a drawn visit, C5 about 1.3 M more (DERIVED from the shares).
     The pacing (MEASURED 2026-12-07, the fixtures' visits of `R_0813C`): the engine holds
     its frame duration on average, 66.4 ms a visit in the fight and 67.5 in quiet flight
     against 4 ticks' 66.7 ms; a drawn visit takes 80-100 ms and the next draws nothing in
