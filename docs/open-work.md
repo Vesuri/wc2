@@ -81,6 +81,20 @@ Items are in work order; numbers are identifiers and are not reused.
     Acceptance (D27): with the frame duration set to 6 ticks (Alt+keypad, 7/60 shown;
     the fixtures' route sets it) every visit draws, at 100 ms, in quiet flight and the
     Nav 1 fight on the 68030 model.
+49. FM key-on timing (P7, from AmigaXDev 5fb1bb8, 2026-12-07): `Audio.cpp` takes the
+    key-on edges once a field (`rt_opl_keyon`, `fm_field`, restarts staged for the
+    vertical blank), so a restart lands on a field, up to 20 ms from its driver tick.
+    AmigaXDev's `share/dos-runtime` adds `rt_opl_keyon_at[9]` (the `rt_irq0_runs` at each
+    channel's last key-on edge, written in the OPL key-on path; PORT.md after
+    FILE_BUFFER_RELEASE). Here the runtime is SWOTL's copy, not that share: the record
+    ported into `rt_entry.s`'s key-on path (upstream.md row; 5fb1bb8's `opl_keyon`, which
+    matches this copy's three key-on lines, with `rt_irq0_runs` from `machine.c`; not in
+    the snapshot), then scheme 1 (the guest's
+    IRQ0 is this port's CIA tick): a restart armed for the tick N after its key-on's,
+    its DMA started from that tick's interrupt; a key-on older than the field's ticks at
+    the field's start as now; the DMA-off window rule kept. Acceptance: a smoke check that
+    a key-on restart lands on its tick, with a plant restarting at the field caught; the
+    FM checks and their plants.
 46. Validation turnaround (owner 2026-12-04, before the next native step): N4's job took
     gen 11 min, checks 12, host 11, re-record of 10 milestones 15, lockstep over 2 h
     (MEASURED from its files; lockstep in the background class held m3, m5 and m6 at 35-70%
