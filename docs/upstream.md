@@ -21,6 +21,15 @@ otherwise.
 | `Makefile` | targets merged into the existing one |
 | `docs/`: `translator-design`, `translation-lessons`, `x86-notes`, `amiga-arch`, `amiga-lessons`, `native-compute`, `irq-plan`, `sound-plan`, `speed-plan`, `pointer-plan`, `perf-method`, `headless-fsuae`, `toolchain`, `phases`, `method-lessons` | copied with a banner: the rules apply, the facts are SWOTL's until re-derived |
 
+## Translator: AmigaXDev's shared translator (D29)
+
+`translator/` is vendored from AmigaXDev's shared x86 translator by `amigaxdev.x86tr sync`
+(first at `58c5b88`); `translator/VENDOR` records the commit and file hashes and
+`make gen-check` verifies them. WC2's facts (variants, options, modules, IRQ handlers and
+ports) are in `port/__init__.py` and `annotations/modules.csv`, `irq-handlers.csv`,
+`irq-ports.csv`. The translator rows below are history: translator changes go to
+AmigaXDev and arrive by a sync.
+
 ## From X-Wing
 
 X-Wing took the same SWOTL commit through its own P3–P6 for Borland 80186 code. Port-plan P3
@@ -265,3 +274,4 @@ it applies upstream (`up`), is WC2 only (`wc2`) or is a rename (`ren`).
 | Open-work 48 C1: `rt_vram_mark` widens a row's span to the present's 32-pixel blocks and caches the last span marked (`rt_vram_cache_lo`/`_hi`, linear), so a store inside it returns at once; present clears the cache; host plant `vram-cache` | `src/runtime/rt_entry.s`, `src/runtime/video.c`, `tests/host_run.py` | wc2 |
 | Open-work 48 C2: `compute_glyph.o` and `t-glyph` / `t-sab-glyph` in the lists | `Makefile`, `amiga/Makefile` | wc2 |
 | Open-work 48 C3: `compute_compose.o` and `t-compose` / `t-sab-compose` in the lists | `Makefile`, `amiga/Makefile` | wc2 |
+| D29: the translator vendored from AmigaXDev `58c5b88` (bodies and the Amiga code identical; 12 irq-footprint rows added, each inside an existing row); the tests follow it: OUTS (6Eh, 6Fh) compared by the decoder test and both space differentials, a REP string op to the oracle; `test_smc_flow`'s fixture gives `liveness` its `calls` and empty overlays, guards, natives, resumes; the admission-guard plant takes `forbidden`'s `ports` and `device` | `tests/test_decode.py`, `tests/x86_diff.py`, `tests/test_smc_flow.py`, `tests/test_compute_contract.py`, `Makefile` | wc2 |

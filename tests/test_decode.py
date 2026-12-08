@@ -31,11 +31,11 @@ from translator.decode import CC, DecodeError, Far, Imm, Insn, Mem, Reg, Rel, de
 
 CS_NAME = {"cdq": "cwd", "cwde": "cbw", "lcall": "callf", "ljmp": "jmpf", "xlatb": "xlat",
            "iret": "iret", "salc": None}
-# 186+/286 opcodes outside the forms of translator/decode.py (pusha/popa, bound, ins/outs,
+# 186+/286 opcodes outside the forms of translator/decode.py (pusha/popa, bound, ins,
 # 0Fh), FPU escapes, WAIT, LOCK, INT1, SALC: not in the swept code.
-UNSUPPORTED = {0x0F, *range(0x60, 0x68), 0x6C, 0x6D, 0x6E, 0x6F, 0x9B, 0xD6, *range(0xD8, 0xE0),
+UNSUPPORTED = {0x0F, *range(0x60, 0x68), 0x6C, 0x6D, 0x9B, 0xD6, *range(0xD8, 0xE0),
                0xF0, 0xF1}
-STRING = {"movs", "cmps", "stos", "lods", "scas"}
+STRING = {"movs", "cmps", "stos", "lods", "scas", "outs"}
 MD = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_16)
 MD.detail = True
 
@@ -94,7 +94,7 @@ def compare(code: bytes, ip: int, n: Insn) -> str | None:
     if (size, mn) != (osize, omn):
         return f"capstone {c.mnemonic} {c.op_str} ({size}) vs {n} ({osize})"
     if omn in STRING:
-        if (rep or None) != orep and not (omn in ("movs", "stos", "lods") and rep and orep):
+        if (rep or None) != orep and not (omn in ("movs", "stos", "lods", "outs") and rep and orep):
             return f"rep {rep} vs {orep}"
         segs = [o[2] for o in ops if o[0] == "mem" and o[3] == "si"]
         if segs and segs[0] != oseg and not (segs[0] == "ds" and oseg is None):

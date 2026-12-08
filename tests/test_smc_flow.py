@@ -27,8 +27,10 @@ class WalkFlags(unittest.TestCase):
         p = emit.Program.__new__(emit.Program)
         p.succ = {call: [emit.SMC], after: []}
         p.call_site = {call: after}
+        p.calls = [(call, after, [emit.SMC])]  # walk_calls: an indirect call, no walk entry
         p.node_insn = insns.get
         p.dispatch, p.saves = set(), {}
+        p.ovls, p.guard_nodes, p.hle, p.compute_resumes = [], set(), {}, {}
         p.live_in, p.live_out = {}, {}
         p.walk_preserves_flags = True
         p.liveness()

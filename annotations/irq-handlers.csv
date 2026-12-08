@@ -1,0 +1,5 @@
+module,offset,vector,kind,reason
+WC2.EXE,0FD10,08,hardware,"INT 08h: set through INT 21h AH=25h, entered in the traces (MEASURED, external-surface.md)"
+WC2.EXE,148E0,08,hardware,"INT 08h, the second handler (MEASURED)"
+WC2.EXE,06F3F,0F,hardware,"IRQ 7 (INT 0Fh), the Sound Blaster transfers (MEASURED)"
+WC2.EXE,0FD93,15,hardware,"INT 15h, the keyboard intercept the BIOS INT 09h handler calls (input.c)"

@@ -28,7 +28,8 @@ running under DOSBox-X is the ground truth. Start with [docs/open-work.md](docs/
   interrupts are loud stops until deliberately supported.
 - Guest code reaches the Amiga only as translator output. Never hand-port a guest routine
   to C or asm, never edit generated files (`build/gen/`), never fix output by hand: fix the
-  translator or `annotations/` and regenerate.
+  translator or `annotations/` and regenerate. `translator/` is vendored from AmigaXDev
+  (D29): change it there and sync, never locally.
 - Hand-written code is the runtime and platform layer only, named by surface item, never by
   guest address (`make lint`). Native replacement of a guest routine needs the owner's
   per-routine authorization and an `annotations/hle.csv` row with reason and oracle.

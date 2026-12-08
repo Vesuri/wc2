@@ -1,8 +1,7 @@
 """Lift a decoded real-mode instruction to IR (translator/ir.py).
 
-Secret Weapons of Luftwaffe's lifter with X-Wing's 80186 forms (X-Wing `3dea12a`,
-docs/upstream.md): `push imm`, `imul r16,r/m16,imm` (CF=OF = product not representable
-in 16 bits), shifts and rotates by an immediate count (masked to 5 bits; count 0 changes
+The 8086 instruction set with the 80186 forms: `push imm`, `imul r16,r/m16,imm`
+(CF=OF = product not representable in 16 bits), shifts and rotates by an immediate count (masked to 5 bits; count 0 changes
 nothing), `enter size,level` (level masked to 5 bits) and `leave`.
 
 Real-mode semantics as executed by a 386 in real mode (the reference
@@ -17,8 +16,13 @@ from __future__ import annotations
 
 from .decode import Far, Imm, Insn, Mem, Reg, Rel
 from .ir import Op, T
+from . import port
 
-STRING = ("movs", "cmps", "stos", "lods", "scas")
+# far CALL/JMP [m]: the segment word at linear base+offset+2 (port.VARIANTS
+# "far_pointer_unwrapped"); else at offset+2 mod 64 KiB, like LES/LDS.
+FAR_UNWRAPPED = port.variant("far_pointer_unwrapped")
+
+STRING = ("movs", "cmps", "stos", "lods", "scas", "outs")
 
 
 class LiftError(Exception):
@@ -84,10 +88,19 @@ class _B:
         else:
             raise LiftError(f"write {o!r}")
 
-    def far_ptr(self, m: Mem) -> tuple[T, T]:
+    def far_ptr(self, m: Mem, wrap: bool = True) -> tuple[T, T]:
+        """Far pointer in memory. `wrap`: the segment word at offset+2 mod 64 KiB
+        (LES/LDS); else at linear base+offset+2, as DOSBox-X (x86-notes
+        "Real-mode details")."""
         seg, off = self.ea(m)
         lo = self.v("load", 16, seg, off)
-        hi = self.v("load", 16, seg, self.v("add", 16, off, 2))
+        if wrap:
+            at = self.v("add", 16, off, 2)
+        elif isinstance(off, int):
+            at = self.v("const", 32, off + 2)
+        else:
+            at = self.v("add", 32, self.v("zext", 32, off), 2)
+        hi = self.v("load", 16, seg, at)
         return hi, lo
 
     def push(self, val) -> None:
@@ -343,7 +356,7 @@ def lift(i: Insn) -> list[Op]:
         if isinstance(ops[0], Far):
             seg, off = ops[0].seg, ops[0].off
         else:
-            seg, off = b.far_ptr(ops[0])
+            seg, off = b.far_ptr(ops[0], wrap=not FAR_UNWRAPPED)
         if op == "callf":
             b.push(b.get("cs"))
             b.push(i.next_ip)
@@ -386,7 +399,7 @@ def string(b: _B, i: Insn) -> None:
         b.at(top)
         b.e("br", b.v("eq", 1, b.get("cx"), 0), end)
     step = b.v("select", 16, b.v("flag", 1, "DF"), (-k) & 0xFFFF, k)
-    if op in ("movs", "cmps", "lods"):
+    if op in ("movs", "cmps", "lods", "outs"):
         si = b.get("si")
         x = b.v("load", w, b.get(src), si)
         b.e("put", "si", b.v("add", 16, si, step))
@@ -403,6 +416,8 @@ def string(b: _B, i: Insn) -> None:
         b.e("put", "di", b.v("add", 16, di, step))
     if op == "lods":
         b.e("put", "al" if w == 8 else "ax", x)
+    if op == "outs":
+        b.e("out", b.get("dx"), x)
     if i.rep:
         b.e("put", "cx", b.v("sub", 16, b.get("cx"), 1))
         if op in ("cmps", "scas"):

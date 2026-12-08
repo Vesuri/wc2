@@ -1,0 +1,15 @@
+port,name,device,in,reason
+20,PIC EOI,,,MEASURED in the traces (external-surface.md)
+40,PIT counter 0,,,STRAX's delay loop
+43,PIT control,,,
+388,OPL index,1,,STRAX's OPL writes: through rt_out8
+389,OPL data,1,,
+22A,SB DSP read,,,the IRQ 7 handler's Sound Blaster DSP
+22C,SB DSP write,,,
+22E,SB DSP status,,,
+02,DMA address 1,,,its DMA channel 1 programming
+03,DMA count 1,,,
+0A,DMA mask,,,
+0B,DMA mode,,,
+0C,DMA flip-flop,,,
+83,DMA page 1,,,

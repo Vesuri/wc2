@@ -134,6 +134,7 @@ gen:
 
 gen-check:
 	$(PYTHON) -m translator.check gen --regen
+	PYTHONPATH=$(HOME)/.local/share/amiga/pylib $(PYTHON) -m amigaxdev.x86tr verify .
 
 lint:
 	$(PYTHON) -m translator.check lint

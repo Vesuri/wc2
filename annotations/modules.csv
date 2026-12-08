@@ -1,0 +1,5 @@
+module,tag,driver_seg,reason
+WC2.EXE,R,,the root
+TM.DRV,TM,3CE9,"graphics driver at its measured segment (docs/drivers.md)"
+SUPERTM.DRV,STM,3FCB,"graphics driver at its measured segment"
+STRAX.DRV,SX,4723,"sound driver at its measured segment"

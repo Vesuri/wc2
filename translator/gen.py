@@ -4,17 +4,18 @@ Output per module `build/gen/<module>.ir` (decoded IR listing) and
 `build/gen/<module>.s` (68020, Motorola syntax, translator/emit.py), plus
 `build/gen/support.s` (flag/BCD helpers) and `build/gen/program.s` (assembly root:
 state equates, runtime xrefs, module includes, dispatch table); never edited by hand
-(G1). Header: generator version, SHA-256 of the inputs (translator sources,
-tools/wc2_model.py, annotations/, the module file) and of the body.
-Alignment pads (R8, emit.align) are sized here: the program is assembled
+(G1). Header: generator version (port.VERSION), SHA-256 of the inputs (translator
+sources, port/ and the image model, annotations/ with prose columns as presence only,
+the module file) and of the body.
+Alignment pads (emit.align) are sized here: the program is assembled
 with vasm and pads grown in two-byte steps until every requested residue
 is verified in the assembled object. Nonconvergence fails generation.
 Prints the audit (spills, flag materializations, dispatcher exits, stop
 sites, return checks) against tests/audit.csv, where a count above its
 expected value fails, and the coverage report (G6): executed instruction
-starts of the trace corpus as translated / self-modified (D16, not yet
+starts of the trace corpus as translated / self-modified (not yet
 lowered) / HLE / unclassified; unclassified ones fail. Writes
-build/gen/irq-footprint.csv (translator/irq.py, docs/irq-plan.md I2); a
+build/gen/irq-footprint.csv (translator/irq.py, the footprint proof); a
 footprint violation fails generation.
 """
 
@@ -33,13 +34,13 @@ from pathlib import Path
 import csv
 from collections import Counter
 
-from . import cfg, emit, image, irq, support
+from . import cfg, emit, image, irq, port, support
 from .sem import lift
 
-VERSION = "wc2-gen 3 (ir, 68020)"
-# translator/irq.py's footprint proof of WC2's handlers (INT 08h, 0Fh): it writes
-# irq-footprint.csv and gives the sync points
-IRQ_PROOF = True
+VERSION = port.VERSION
+# translator/irq.py's footprint proof of the game's handlers (the asynchronous interrupt
+# option): it writes irq-footprint.csv and gives the sync points.
+IRQ_PROOF = port.OPTIONS["interrupts"] == "async"
 AUDIT = image.REPO / "tests/audit.csv"
 SUPPORT = "support"
 POLLS = "poll-points.csv"
@@ -53,14 +54,43 @@ M = image.M
 
 def inputs_digest(module: str) -> str:
     h = hashlib.sha256()
-    files = sorted((image.REPO / "translator").glob("*.py")) + [image.REPO / "tools/wc2_model.py"]
+    files = sorted(f for f in Path(__file__).resolve().parent.rglob("*.py") if "__pycache__" not in f.parts) + port.files()
     files += sorted(image.ANNOTATIONS.glob("*.csv"))
     if module not in (SUPPORT, PROGRAM):
         files.append(M.module_path(module))
     for f in files:
-        h.update(f.relative_to(image.REPO).as_posix().encode() + b"\0")
-        h.update(f.read_bytes())
+        h.update(rel(f).encode() + b"\0")
+        h.update(digest_bytes(f))
     return h.hexdigest()
+
+
+def rel(f: Path) -> str:
+    """A digested file's name: project-relative, the translator's as translator/NAME
+    wherever the tree is (vendored or canonical)."""
+    f = Path(f)
+    if f.resolve().parent == Path(__file__).resolve().parent:
+        return f"translator/{f.name}"
+    return f.relative_to(image.REPO).as_posix()
+
+
+# Prose columns the generator reads only for presence (emit.py: a
+# compute row needs a reason and an oracle): their text is digested as present or
+# absent, so editing it leaves the generated files fresh.
+PROSE = {"hle.csv": ("reason", "oracle")}
+
+
+def digest_bytes(f) -> bytes:
+    cols = PROSE.get(f.name) if f.parent == image.ANNOTATIONS else None
+    if not cols:
+        return f.read_bytes()
+    with f.open(newline="") as fh:
+        rows = list(csv.reader(fh))
+    at = [rows[0].index(c) for c in cols]
+    for r in rows[1:]:
+        for i in at:
+            if i < len(r):
+                r[i] = "1" if r[i] else ""
+    return "\n".join("\0".join(r) for r in rows).encode()
 
 
 def header(module: str, body: bytes) -> bytes:
@@ -180,7 +210,7 @@ def sync_only_gap(lines: list[str], k: int, target: str) -> bool:
     j, sync = k + 1, False
     while j < len(lines):
         x = lines[j].strip()
-        if x == "ifd WC2_SYNC":
+        if x == f"ifd {emit.SYNC_SYMBOL}":
             while j < len(lines) and lines[j].strip() != "endif":
                 j += 1
             j, sync = j + 1, True
@@ -196,15 +226,15 @@ def sync_only_gap(lines: list[str], k: int, target: str) -> bool:
 def sync_sizes(texts: dict[str, list[str]], modules: list[str], stats: Counter) -> None:
     """Give each unsized branch of the module texts the size vasm chooses for it in
     the sync image, so production assembles with fixed branch sizes: vasm 1.9 can run
-    out of passes sizing the production image (SUPERTM.DRV and WC2.EXE with the R6
-    copies, 2026-11-28), while the sync image converges. Production removes only
-    sync-image code (`ifd WC2_SYNC`), so its distances are no longer and each size
+    out of passes sizing the production image (large modules with guarded copies),
+    while the sync image converges. Production removes only
+    sync-image code (`ifd` the sync symbol), so its distances are no longer and each size
     stays in range; the sync image assembles as vasm sized it. Left unsized: a branch
     vasm dropped (no bytes) and one whose gap is sync-only (production: next line)."""
     with tempfile.TemporaryDirectory() as tmp:
         for f, lines in texts.items():
             (Path(tmp) / f).write_text("\n".join(lines) + "\n")
-        subprocess.run([VASM, "-quiet", "-m68020", "-Felf", "-x", "-nowarn=62", "-DWC2_SYNC=1",
+        subprocess.run([VASM, "-quiet", "-m68020", "-Felf", "-x", "-nowarn=62", f"-D{emit.SYNC_SYMBOL}=1",
                         "-L", "p.lst", "-Lnf", "-o", "p.o", "program.s"], cwd=tmp, check=True)
         size, src = {}, None
         with open(Path(tmp) / "p.lst") as lst:
@@ -238,9 +268,9 @@ def generate(out: Path, program: emit.Program | None = None) -> tuple[dict[str, 
     out.mkdir(parents=True, exist_ok=True)
     proof = None
     if program is None and units and IRQ_PROOF:
-        # I2/I8: the footprint proof on the program with loop heads only gives the
+        # The footprint proof on the program with loop heads only gives the
         # sync points (irq.Proof.sync_points); they are leaders of the generated one
-        proof = irq.prove(emit.Program(units, sync={}))
+        proof = irq.prove(emit.Program(units, sync={}), gen=True)
     prog = program if program is not None else emit.Program(
         units, sync=proof.sync_points() if proof else {}, held=proof.held if proof else set())
     total, per = Counter(), {}
@@ -248,7 +278,7 @@ def generate(out: Path, program: emit.Program | None = None) -> tuple[dict[str, 
     texts: dict[str, list[str]] = {}
     for name, u in units.items():
         if not u.insns and not u.smc_entries:
-            continue  # DATA.OVL: DGROUP, no code
+            continue  # a data-only module (DGROUP): no code
         write(out, f"{name}.ir", name, listing(u))
         lines, stats = prog.module_text(name)
         texts[f"{name}.s"] = lines
@@ -259,9 +289,10 @@ def generate(out: Path, program: emit.Program | None = None) -> tuple[dict[str, 
     texts["support.s"] = support.HELPERS.rstrip("\n").split("\n")
     texts["program.s"] = (support.equates() + prog.program_text(files)).rstrip("\n").split("\n")
     pads = Counter()
-    sync_sizes(texts, files[:-1], pads)
-    print(f"branches sized from the sync image {pads['branch sized from the sync image']}, "
-          f"left to vasm {pads['branch left to vasm']}")
+    if port.variant("sync_sizes"):
+        sync_sizes(texts, files[:-1], pads)
+        print(f"branches sized from the sync image {pads['branch sized from the sync image']}, "
+              f"left to vasm {pads['branch left to vasm']}")
     pad(texts, pads)
     if pads["aligned label"]:
         print(f"aligned labels {pads['aligned label']}, missed {pads['alignment missed']}; "
@@ -273,21 +304,20 @@ def generate(out: Path, program: emit.Program | None = None) -> tuple[dict[str, 
     write(out, "program.s", PROGRAM, (support.equates() + prog.program_text(files)).encode())
     # the state-block equates for the native compute rows (compute_native.s)
     write(out, "equates.i", PROGRAM, support.equates().encode())
-    # D8/I8 sync points for the reference tracer (WC2_POLLS): DOSBox-X takes
+    # sync points for the reference tracer: the reference emulator takes
     # hardware interrupts only there, so the host can replay them exactly
     (out / POLLS).write_text("module,offset,kind\n" + "".join(
         f"{m},0x{o:05x},{prog.sync[(m, o)]}\n" for m, o in sorted(prog.loop_heads)))
     # the sync instructions emitted under rt_irq_hold (irq.Proof.check_atomic)
     (out / HOLD).write_text("module,offset\n" + "".join(f"{m},0x{o:05x}\n" for m, o in sorted(prog.held)))
-    # R27 sites for tools/outline_sites.py: jcc, its fall-through range, target,
-    # the instruction after whose run the range goes. Not a site: a jcc R32 fused
-    # over the jump after it (emit.fuse_jumps; it branches elsewhere then)
+    # outline sites for the port's outline tool: jcc, its fall-through range, target,
+    # the instruction after whose run the range goes
     (out / OUTLINE).write_text("label,first,last,target,ends,place,outlined\n" + "".join(
         f"{lab},{a},{b},{t},{int(e)},{pl},{int(on)}\n"
         for lab, (a, b, t, e, pl, on) in sorted(prog.outline_sites.items())
-        if lab not in prog.fused_jumps))
+        if not port.variant("outline_unfused") or lab not in prog.fused_jumps))
     if proof is not None:
-        # I2: the IRQ0 handler's footprint and every main-code access classified
+        # The IRQ0 handler's footprint and every main-code access classified
         # against it (translator/irq.py); a violation fails generation
         (out / FOOTPRINT).write_text("kind,class,first,last,access,where\n"
                                      + "".join(r + "\n" for r in proof.rows()))
@@ -295,12 +325,14 @@ def generate(out: Path, program: emit.Program | None = None) -> tuple[dict[str, 
     return units, total, per
 
 
-AUDITED = (*emit.LOWER_AUDITED, "guarded copy audit excess")
+AUDITED = emit.LOWER_AUDITED + (("guarded copy audit excess",) if port.variant("audit_copies_apart") else ())
 
 
 def audit(total: Counter, per: dict[str, Counter]) -> int:
-    with AUDIT.open() as f:
-        expected = {r["counter"]: (int(r["expected"]), r["reason"]) for r in csv.DictReader(f)}
+    expected = {}
+    if AUDIT.exists():     # no tests/audit.csv: every audited counter is expected 0
+        with AUDIT.open() as f:
+            expected = {r["counter"]: (int(r["expected"]), r["reason"]) for r in csv.DictReader(f)}
     cols = ("guest instructions", "68k lines", "CCR fused", "flag store", "flag merge",
             "flag load", "return check", "dispatcher exit", "stop_unknown site")
     print(f"{'module':13}" + "".join(f"{c.split()[0][:10]:>11}" for c in cols))
@@ -313,8 +345,9 @@ def audit(total: Counter, per: dict[str, Counter]) -> int:
         mark = "FAIL" if got > want else "ok" if got == want else "below (update tests/audit.csv)"
         bad += got > want
         print(f"audit {c:28} {got:7} expected {want:7} {mark}: {why}")
-    print(f"guarded copies (R6) {total['guarded copy']}: {total['audited events in guarded copies']} "
-          "audited events, outside the totals above, each matched in the exact code")
+    if port.variant("audit_copies_apart"):
+        print(f"guarded copies {total['guarded copy']}: {total['audited events in guarded copies']} "
+              "audited events, outside the totals above, each matched in the exact code")
     return bad
 
 
@@ -323,6 +356,7 @@ def coverage(units: dict[str, cfg.Unit]) -> int:
     executed = M.executed(traces)
     smc = image.smc_regions()
     hle = image.rows("hle.csv")
+    stubs = port.OPTIONS["overlays"] == "stubs"
     print(f"{'module':13} {'executed':>9} {'translated':>10} {'self-mod':>9} {'HLE':>5} {'unclass':>8}")
     bad = 0
     for name, u in units.items():
@@ -330,8 +364,8 @@ def coverage(units: dict[str, cfg.Unit]) -> int:
         tr = sm = hl = un = 0
         for off in starts:
             if any(lo <= off <= hi for lo, hi in smc.get(name, ())) or \
-                    name == M.ROOT and M.STUBS[0] <= off < M.STUBS[1]:
-                sm += 1     # a self-modified region or a VROOMM stub cell (two forms)
+                    stubs and name == M.ROOT and M.STUBS[0] <= off < M.STUBS[1]:
+                sm += 1     # a self-modified region or an overlay stub cell (two forms)
             elif any(r["module"] == name and int(r["first"], 16) <= off <= int(r["last"], 16)
                      for r in hle):
                 hl += 1
@@ -343,6 +377,9 @@ def coverage(units: dict[str, cfg.Unit]) -> int:
         if starts:
             print(f"{name:13} {len(starts):9} {tr:10} {sm:9} {hl:5} {un:8}")
     print(f"HLE table entries: {len(hle)}; traces: {len(traces)} (counts are instruction starts)")
+    for msg in port.hook("coverage_checks")(traces):     # the port's own coverage rules
+        print(msg)
+        bad += 1
     return bad
 
 
@@ -350,7 +387,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--no-coverage", action="store_true")
+    ap.add_argument("--fresh", action="store_true",
+                    help="generate nothing: exit 1 unless every module in --out is generated from the "
+                         "current inputs (a ledger --tool: a stale build/gen stops a check)")
     args = ap.parse_args()
+    if args.fresh:
+        from . import fresh
+        return fresh.main(args.out, inputs_digest)
     units, total, per = generate(args.out)
     failed = audit(total, per)
     if args.no_coverage:

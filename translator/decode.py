@@ -1,10 +1,11 @@
-"""Table-driven real-mode decoder (D13: own decoder, Capstone cross-check in tests).
+"""Table-driven real-mode decoder (its own; the tests cross-check it with Capstone).
 
-Secret Weapons of Luftwaffe's 8086 decoder with X-Wing's 80186 forms (X-Wing `3dea12a`,
-docs/upstream.md): `push imm` (68h, 6Ah), `imul r16,r/m16,imm` (69h, 6Bh), shifts and
-rotates by an immediate count (C0h, C1h), `enter` (C8h) and `leave` (C9h). WC2's sweep
-uses 68h, 6Ah, C0h, C1h and C9h (docs/external-surface.md, MEASURED). The other 186+
-opcodes (0Fh, `pusha`/`popa`, `bound`, `ins`/`outs`: none in the sweep), the
+The 8086 instruction set with these 80186 forms: `push imm` (68h, 6Ah), `imul
+r16,r/m16,imm` (69h, 6Bh), shifts and rotates by an immediate count (C0h, C1h),
+`enter` (C8h), `leave` (C9h) and `outs` (6Eh, 6Fh), unless the port's CPU option is
+"8086" (CPU, from port.OPTIONS on first use): then they raise DecodeError too. The other
+186+ opcodes (0Fh,
+`pusha`/`popa`, `bound`, `ins`), the
 ESC/WAIT/LOCK prefixes, `pop cs`, `mov cs` and the undefined group aliases raise
 DecodeError, so they fail loudly.
 """
@@ -51,6 +52,21 @@ class Imm:
 
 
 @dataclass(frozen=True)
+class RtImm:
+    """An immediate the program patches at run time (annotations/self-modifying.csv
+    kind `operand`), read from its code bytes when the instruction runs: `at` the 68k
+    effective address of its first byte (a word: the native word), `size` its bytes, `sx`
+    an imm8 sign-extended to `width`. Only the 68020 lowering sees it (emit.operand_insn)."""
+    width: int
+    at: str
+    size: int
+    sx: bool = False
+
+    def __str__(self) -> str:
+        return f"<run-time imm{self.size * 8} at {self.at}>"
+
+
+@dataclass(frozen=True)
 class Mem:
     width: int              # 8, 16, or 32 (far pointer)
     seg: str                # effective segment
@@ -58,6 +74,7 @@ class Mem:
     index: str | None
     disp: int               # 16-bit
     override: bool = False
+    disp_at: str | None = None  # a run-time displacement, the 68k address of its word
 
     def __str__(self) -> str:
         parts = [r for r in (self.base, self.index) if r]
@@ -105,7 +122,7 @@ class Insn:
 
     def __str__(self) -> str:
         name = f"j{self.cc}" if self.op == "jcc" else self.op
-        if self.op in ("movs", "cmps", "stos", "lods", "scas"):
+        if self.op in ("movs", "cmps", "stos", "lods", "scas", "outs"):
             name += "b" if self.width == 8 else "w"
         if self.rep:
             name = f"{self.rep} {name}"
@@ -147,6 +164,20 @@ def _modrm(r: _Reader, width: int, seg: str | None):
     return mod, reg, Mem(width, seg or default, base, index, disp, seg is not None)
 
 
+# The 80186 opcodes the decoder knows: push imm, imul imm, shifts by an immediate,
+# enter, leave, outs
+FORMS_186 = frozenset({0x68, 0x6A, 0x69, 0x6B, 0xC0, 0xC1, 0xC8, 0xC9, 0x6E, 0x6F})
+CPU: str | None = None      # "8086" or "8086+186"; None: the port's option
+
+
+def forms_186() -> bool:
+    global CPU
+    if CPU is None:
+        from . import port
+        CPU = port.OPTIONS["cpu"]
+    return CPU != "8086"
+
+
 def decode(code: bytes, ip: int, pos: int = 0) -> Insn:
     """Decode one instruction from code[pos:] at guest IP `ip`."""
     r = _Reader(code, pos)
@@ -164,9 +195,12 @@ def decode(code: bytes, ip: int, pos: int = 0) -> Insn:
         if r.pos - pos > 8:
             raise DecodeError("prefix run")
 
+    if b in FORMS_186 and not forms_186():
+        raise DecodeError(f"{b:02X}: an 80186 form under the 8086 CPU option")
+
     def mk(op, width=0, operands=(), cc=None):
         size = r.pos - pos
-        string = op in ("movs", "cmps", "stos", "lods", "scas")
+        string = op in ("movs", "cmps", "stos", "lods", "scas", "outs")
         rp = rep
         if rp and not string:
             raise DecodeError(f"rep prefix on {op}")
@@ -247,6 +281,8 @@ def decode(code: bytes, ip: int, pos: int = 0) -> Insn:
     if b in simple:
         op, w = simple[b]
         return mk(op, w)
+    if b in (0x6E, 0x6F):
+        return mk("outs", 8 if b == 0x6E else 16)
     if b in (0x9A, 0xEA):
         off = r.u16()
         return mk("callf" if b == 0x9A else "jmpf", 0, (Far(r.u16(), off),))
