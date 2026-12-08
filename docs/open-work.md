@@ -56,12 +56,12 @@ Items are in work order; numbers are identifiers and are not reused.
     session ab49), the remap loop about 40 cycles a pixel; the marks unchanged at about
     3%: a call a row, each a new row (the slow path). In 1 of 3 quiet runs on C2's image
     every visit drew, at 100 ms (5 fields each), the 2 others 7 and 3 fields: quiet flight
-    is at the edge.
-    C3. The composition `SUPERTM.DRV+07460`: about 510 k against the autopilot's 279 k, a
-        REP MOVSW and REP MOVSB a span. First the span lengths priced; the translator's
-        REP MOVSW fast path has a fixed cost of about 34 instructions and counts at or
-        below `REP_SHORT` take the element body: that cost cut for every caller (also
-        `+0364A`); then a native if still heavy. Expected about 280 k.
+    is at the edge. C3, the composition `SUPERTM.DRV+07460` as a native
+    (`compute_compose.s`, the spans as longs): its share 4.9-5.7% of the profile to
+    1.9-2.4% in both scenes (ranges apart; MEASURED 2026-12-08, `tmp` session ab50, against
+    C2's image), about 300 k units a drawn visit saved, about 240 k left (the plan expected
+    280 k): the per-span work of the checks' pass and the copy's over 403 spans (DERIVED);
+    the visits still 7 and 3 fields.
     C4. The displays' static `SUPERTM.DRV+074D2`: about 300 k, a byte a pixel through a
         pseudo-random walk over the BIOS ROM at F000h (the host's ROM model bytes, as the
         generated code reads them); after C1, a native if still above 2%. Expected 50 k.
@@ -82,6 +82,18 @@ Items are in work order; numbers are identifiers and are not reused.
     Acceptance (D27): with the frame duration set to 6 ticks (Alt+keypad, 7/60 shown;
     the fixtures' route sets it) every visit draws, at 100 ms, in quiet flight and the
     Nav 1 fight on the 68030 model.
+50. Fixtures from a save game (owner 2026-12-08): every fixture run creates a pilot
+    (`tools/perf_flight.py` `ROUTE`: the intro, the menus, the personnel screen, the
+    briefing); the route's front part is where its misses and the hang of a quiet run
+    (2026-12-07, killed at the 2 h limit) came from. A tool (`tools/make_save.py`) runs
+    the original under DOSBox-X headless through pilot creation to the first point the
+    game saves (where WC2 allows a save: to be established) and keeps the save in `ref/`
+    (byte-derived: never committed; its name and hash in `docs/source-inventory.md`);
+    the Amiga fixtures load it from the title menu, their marks unchanged in flight.
+    Then, separately, the host milestones that fly (m4-m6, m5f) from the same save in
+    both the original and the port (a re-record). Acceptance: the save's hash checked
+    by the fixtures; 6 of 6 quiet and fight runs mark from it; the time to the mark a
+    run before and after (MEASURED).
 49. FM key-on timing (P7, from AmigaXDev 5fb1bb8, 2026-12-07): `Audio.cpp` takes the
     key-on edges once a field (`rt_opl_keyon`, `fm_field`, restarts staged for the
     vertical blank), so a restart lands on a field, up to 20 ms from its driver tick.

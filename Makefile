@@ -190,14 +190,14 @@ BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
 TESTS = t-lint t-decode t-guards $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
-	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph
+	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 test-sabotage: gen-check
 	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph \
+		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose \
 		t-sab-video-blocks
 
 t-lint:
@@ -285,6 +285,14 @@ t-glyph:
 	$(call RUN,glyph,$(PYTHON) tests/test_glyph.py)
 t-sab-glyph:
 	$(call RUN,sabotage-glyph,$(PYTHON) tests/test_glyph.py --sabotage)
+# SUPERTM.DRV's span copy (compose, src/runtime/compute_compose.s, open-work 48 C3, D28)
+# against the original on the recorded entries (tools/native_entries.py compose
+# SUPERTM.DRV+7460 1,20,100 --milestones m4) and synthetic span lists, both EMS harness
+# modes; plants.
+t-compose:
+	$(call RUN,compose,$(PYTHON) tests/test_compose.py)
+t-sab-compose:
+	$(call RUN,sabotage-compose,$(PYTHON) tests/test_compose.py --sabotage)
 
 # Host image: the generated program and the runtime for tests/host_run.py (P5).
 AMIGA_TOOLCHAIN ?= $(HOME)/.local/opt
@@ -294,7 +302,7 @@ VASMELF  = $(VASM) -quiet -m68020 -Felf -x -nowarn=62
 RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Isrc/runtime -DWC2_SYNC
 RUNTIME_C = $(wildcard src/runtime/*.c)
-HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/video_blocks.o build/host/compute_image.o build/host/compute_stm_image.o build/host/compute_string.o build/host/compute_alloc.o build/host/compute_row_blit.o build/host/compute_keys.o build/host/compute_glyph.o \
+HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/video_blocks.o build/host/compute_image.o build/host/compute_stm_image.o build/host/compute_string.o build/host/compute_alloc.o build/host/compute_row_blit.o build/host/compute_keys.o build/host/compute_glyph.o build/host/compute_compose.o \
 	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/program.o
 
 build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)

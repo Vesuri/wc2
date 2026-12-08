@@ -264,3 +264,4 @@ it applies upstream (`up`), is WC2 only (`wc2`) or is a rename (`ren`).
 | P7.11 N6: `compute_keys.o` and `t-keys` / `t-sab-keys` in the lists | `Makefile`, `amiga/Makefile` | wc2 |
 | Open-work 48 C1: `rt_vram_mark` widens a row's span to the present's 32-pixel blocks and caches the last span marked (`rt_vram_cache_lo`/`_hi`, linear), so a store inside it returns at once; present clears the cache; host plant `vram-cache` | `src/runtime/rt_entry.s`, `src/runtime/video.c`, `tests/host_run.py` | wc2 |
 | Open-work 48 C2: `compute_glyph.o` and `t-glyph` / `t-sab-glyph` in the lists | `Makefile`, `amiga/Makefile` | wc2 |
+| Open-work 48 C3: `compute_compose.o` and `t-compose` / `t-sab-compose` in the lists | `Makefile`, `amiga/Makefile` | wc2 |
