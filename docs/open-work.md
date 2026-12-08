@@ -102,10 +102,19 @@ Items are in work order; numbers are identifiers and are not reused.
       mission plays the story scenes (`INCIDENT.S00`, `LANDGAME`, `LOVE.V00`, the launch)
       and stops before the first flight frame with error 017 after `SPEECH.S05` fails to
       open (not installed); the normal route's first flight opens `LAUNGAME.V05`/`V12`.
-    Next: find the series and mission of the normal route's first flight (`s0 m1` and
-    the like, the quarters' "Fly mission" each), or close the item. Acceptance as
-    before: the fixtures start from it and mark in flight; 6 of 6 quiet and fight runs;
-    the time to the mark before and after (MEASURED).
+    - The single-mission launch (WC1's switches, wcnews.com update 14189: `WC Origin s1
+      m1 as1 l`; series from 1): `WC2 Origin s1 m0 l` with the installed `STARTGLB.000`
+      copied to `GAMEDAT/TEMPGLOB.000` (the globals `[CF3A]` that `l` reads) reaches
+      the normal route's first flight: the 50th flight frame's DAC identical to m4's,
+      its VRAM 59 of 64,000 bytes apart; the first flight frame at 37.8 M instructions
+      against m4's 3,308 M. Without `TEMPGLOB.000` it stops with error 017 (the
+      control); `s0` stops on `altships.000, packet 98`; `s1 m1 as1 l` flies the
+      Concordia leg (2684 km); `as0` changes nothing at m0.
+    Next: the fixtures launch `WC2 Origin s1 m0 l` with that copy, after the owner's
+    word on flying the debug game (perf-method.md: the plain game until now); then
+    the same for the host milestones that fly. Acceptance: the fixtures mark in flight
+    from it; 6 of 6 quiet and fight runs; the time to the mark before and after
+    (MEASURED).
 49. FM key-on timing (P7, from AmigaXDev 5fb1bb8, 2026-12-07): `Audio.cpp` takes the
     key-on edges once a field (`rt_opl_keyon`, `fm_field`, restarts staged for the
     vertical blank), so a restart lands on a field, up to 20 ms from its driver tick.
