@@ -85,15 +85,27 @@ Items are in work order; numbers are identifiers and are not reused.
 50. Fixtures from a save game (owner 2026-12-08): every fixture run creates a pilot
     (`tools/perf_flight.py` `ROUTE`: the intro, the menus, the personnel screen, the
     briefing); the route's front part is where its misses and the hang of a quiet run
-    (2026-12-07, killed at the 2 h limit) came from. A tool (`tools/make_save.py`) runs
-    the original under DOSBox-X headless through pilot creation to the first point the
-    game saves (where WC2 allows a save: to be established) and keeps the save in `ref/`
-    (byte-derived: never committed; its name and hash in `docs/source-inventory.md`);
-    the Amiga fixtures load it from the title menu, their marks unchanged in flight.
-    Then, separately, the host milestones that fly (m4-m6, m5f) from the same save in
-    both the original and the port (a re-record). Acceptance: the save's hash checked
-    by the fixtures; 6 of 6 quiet and fight runs mark from it; the time to the mark a
-    run before and after (MEASURED).
+    (2026-12-07, killed at the 2 h limit) came from. Facts (MEASURED 2026-12-08 under
+    DOSBox-X, `tools/pc_run.py --stage` and `--launch`):
+    - A save cannot skip pilot creation: the title menu shows only "Start New Game" with
+      or without `SAVEGAME.WC2` (pilot creation's or m6's); the personnel screen's
+      [T]ransfer imports a Wing Commander, Secret Missions 1 or 2 pilot; saves load only
+      at the quarters terminal, after a pilot exists.
+    - The game's debug start (owner 2026-12-08: try it): the argument parser
+      (`WC2.EXE+39FE0`, table `CS:0C76`) takes, after `Origin`, `sN` (series, `[00D2]`),
+      `mN` or `mA`-`mD` (mission, `[00D0]`, 0-3), both setting `[8BA3]`, and `l`
+      (`[00CE]`). `WC2 Origin l s0 m0` fails cold with error 017 (`+50C77` allocates from
+      a null `[CF3A]`: the globals `STARTGLB.000` loads in the normal flow).
+      `WC2 Origin s0 m0`: "Start New Game" reaches the quarters 600 ticks later (no
+      intro, no pilot file); its hotspots: the airlock "Exit to DOS", the middle opening
+      "Fly mission" (pointer `mx-2,my+25` from the menu's), the right door inert. Fly
+      mission plays the story scenes (`INCIDENT.S00`, `LANDGAME`, `LOVE.V00`, the launch)
+      and stops before the first flight frame with error 017 after `SPEECH.S05` fails to
+      open (not installed); the normal route's first flight opens `LAUNGAME.V05`/`V12`.
+    Next: find the series and mission of the normal route's first flight (`s0 m1` and
+    the like, the quarters' "Fly mission" each), or close the item. Acceptance as
+    before: the fixtures start from it and mark in flight; 6 of 6 quiet and fight runs;
+    the time to the mark before and after (MEASURED).
 49. FM key-on timing (P7, from AmigaXDev 5fb1bb8, 2026-12-07): `Audio.cpp` takes the
     key-on edges once a field (`rt_opl_keyon`, `fm_field`, restarts staged for the
     vertical blank), so a restart lands on a field, up to 20 ms from its driver tick.

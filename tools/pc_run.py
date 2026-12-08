@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import fixture_inputs
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -66,6 +67,9 @@ def main() -> int:
     parser.add_argument("--key-hold", type=int, default=None)
     parser.add_argument("--missing-file", action="append", default=[],
                         help="omit a named file from the disposable fixture copy")
+    parser.add_argument("--stage", action="append", default=[], metavar="SRC=DEST",
+                        help="copy a file into the disposable root (DEST relative to the game "
+                             "directory, e.g. a save: ref/saves/X=GAMEDAT/SAVEGAME.WC2)")
     parser.add_argument("--launch", default=LAUNCH)
     parser.add_argument("--services", action="store_true",
                         help="log every software INT from module code with entry/return registers")
@@ -89,6 +93,15 @@ def main() -> int:
     root = prepare(run)
     fixture_inputs.stage_missing(root, missing)
     fixture_inputs.record(run, missing)
+    for spec in args.stage:
+        src, _, dest = spec.partition("=")
+        if not dest:
+            parser.error(f"--stage {spec}: SRC=DEST")
+        target = root / GAME_DIR / dest
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / src, target)
+        (run / "staged.txt").open("a").write(
+            f"{dest} {hashlib.sha256(target.read_bytes()).hexdigest()} {src}\n")
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy",
                WC2_TRACE="1", WC2_TRACE_DIR=str(run / "trace"),
                WC2_FIXED_FILE_CLOCK="1",
