@@ -1066,6 +1066,9 @@ static BPTR wb_old_dir = 0;
 static BPTR wb_dir = 0;
 static char *wb_keys = 0;
 static ULONG wb_keys_bytes = 0;
+#ifndef WC2_RELEASE
+static char wb_args[127];       /* ARGS= copied: the icon is freed before the run */
+#endif
 
 static int wb_options(void)
 {
@@ -1095,6 +1098,20 @@ static int wb_options(void)
 #ifndef WC2_RELEASE
         if (FindToolType(types, (STRPTR)"BENCH")) rt_bench = 1;
         if (FindToolType(types, (STRPTR)"MUSIC")) rt_music_skip = 0;
+        const char *args = (const char *)FindToolType(types, (STRPTR)"ARGS");
+        if (args) {
+            ULONG n = 0;
+            while (args[n] && n < sizeof wb_args - 1) {
+                wb_args[n] = args[n];
+                ++n;
+            }
+            if (args[n]) {
+                plat_log("WC2 ARGS longer than 126 characters");
+                ok = 0;
+            }
+            wb_args[n] = 0;
+            rt_command_tail = wb_args;
+        }
         const char *keys = (const char *)FindToolType(types, (STRPTR)"KEYS");
         if (keys) {
             ULONG n = 0;
@@ -1125,7 +1142,7 @@ static int wb_options(void)
 /* Shell start: ReadArgs, so the keywords are case-insensitive, `?` prompts
  * with the template and a bad line fails with the DOS error. ReadArgs reads
  * the line from Input()'s buffer, where the Shell and the WHDLoad slave's
- * RunCommand put it. KEYS points into the RDArgs until the close. */
+ * RunCommand put it. KEYS and ARGS point into the RDArgs until the close. */
 static struct RDArgs *shell_args = 0;
 
 #ifdef WC2_RELEASE
@@ -1133,8 +1150,8 @@ static struct RDArgs *shell_args = 0;
 #define SHELL_TEMPLATE "ANALOGJOYSTICK/S"
 enum { ARG_ANALOGJOYSTICK, ARG_COUNT };
 #else
-#define SHELL_TEMPLATE "ANALOGJOYSTICK/S,MUSIC/S,BENCH/S,KEYS/K"
-enum { ARG_ANALOGJOYSTICK, ARG_MUSIC, ARG_BENCH, ARG_KEYS, ARG_COUNT };
+#define SHELL_TEMPLATE "ANALOGJOYSTICK/S,MUSIC/S,BENCH/S,KEYS/K,ARGS/K"
+enum { ARG_ANALOGJOYSTICK, ARG_MUSIC, ARG_BENCH, ARG_KEYS, ARG_ARGS, ARG_COUNT };
 #endif
 
 static int shell_options(void)
@@ -1152,6 +1169,7 @@ static int shell_options(void)
     if (values[ARG_MUSIC]) rt_music_skip = 0;   /* diagnostic: music records start their songs */
     if (values[ARG_BENCH]) rt_bench = 1;        /* frame bench: ticks from guest progress, no CIA timer */
     if (values[ARG_KEYS]) key_script = (const char *)values[ARG_KEYS];
+    if (values[ARG_ARGS]) rt_command_tail = (const char *)values[ARG_ARGS];  /* the game's command tail */
 #endif
     return 1;
 }

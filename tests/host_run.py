@@ -67,6 +67,7 @@ REPO = image.REPO
 ELF = REPO / "build/host/wc2.elf"
 MEM = 0x01000000          # flat map: code, data, stack, guest RAM
 STACK_TOP = 0x00FF0000
+TAIL_AT = STACK_TOP + 0x100   # the launch's command tail string (rt_command_tail), above the stack
 BLOCK = 0x00400000        # src/platform/host/host.c HOST_BLOCK
 GUEST_BYTES = 0x110000
 TOP = BLOCK + GUEST_BYTES - 1   # rt_guest: guest linear L at TOP - L (reversed)
@@ -354,6 +355,8 @@ SABOTAGE = {
     "ems-leave-refresh": "an interrupt's return that hides a page leaves the EMS guard's table as the handler left it (ems.c rt_ems_irq_leave's refresh call dropped)",
     "stall": "the code at R_0FA8F (a poll point m1 reaches) replaced by a 68k bra.s *: the guest "
              "spins with no service or interrupt (the run's watchdog, at 20 s)",
+    "tail": "the launch's command tail given to rt_command_tail in swapped case: machine.c's "
+            "PSP tail differs from the launch's (milestones with a launch)",
     "time-limit": "the run's time limit at 2 s of CPU time: the watchdog must stop the run "
                   "and name the limit (the control that the limit is CPU-timed and reported)",
 }
@@ -366,7 +369,7 @@ SABOTAGE_CATCH = {"sb-block": "SB blocks", "sb-irq": "IRQ 7 without a DSP block"
                   "dsp-status": "the model's 2a", "key-hook": "keyboard intercept",
                   "hook-cf": "svc_ret int 16", "int16-zf": "zf=", "pit": "PIT",
                   "idle": "console read with no key buffered", "idle-stack": "idle wait: stack",
-                  "stall": "stalled: no service event", "time-limit": "time limit: 2 s of CPU time", "irq-buffers": "buffer at",
+                  "stall": "stalled: no service event", "time-limit": "time limit: 2 s of CPU time", "tail": "from rt_command_tail", "irq-buffers": "buffer at",
                   "irq-admit": "meets the footprint at rt_hle_key_scan"}
 SPEECH = ("sb-block", "dsp-status")
 KEYED = ("key-hook", "hook-cf", "int16-zf")
@@ -454,6 +457,7 @@ class Host:
     # class defaults for a bare host (tests/test_host_replay_visits.py)
     sabotage = None
     hooking = False     # inside rt_key_hook
+    psp_bad = None
     early = stalled = timed_out = retrace_bad = display_miss = irq_lost = None
     stall = 300
     _masked = None
@@ -873,15 +877,19 @@ class Host:
                 return
             self.watching = True
             # The reference shell's launch with arguments (milestones.csv launch,
-            # `WC2 Origin -k`): machine.c's PSP has none, so its command tail
-            # and FCBs 1 and 2 are written here before the first guest instruction
+            # `WC2 Origin -k`): machine.c built its command tail and FCBs 1 and 2
+            # from rt_command_tail (run); checked here against psp_arguments, the
+            # model measured on the reference, before the first guest instruction
             if self.rom:
                 self.e.write(TOP - (ROM[1] - 1), self.rom[::-1])
             if self.launch:
                 psp = (self.u32(self.syms["load_segment"]) - 0x10) * 16
                 for off, data in psp_arguments(self.launch).items():
-                    for k, b in enumerate(data):
-                        self.e.write(TOP - psp - off - k, bytes([b]))
+                    got = bytes(self.mem(TOP - psp - off - k, 1)[0] for k in range(len(data)))
+                    if got != data:
+                        self.psp_bad = f"PSP+{off:02X}h from rt_command_tail: {got!r}, the launch's {data!r}"
+                        self.e.stop()
+                        return
             if self.sabotage == "stall":     # before the code is translated
                 self.e.write(self.syms["R_0FA8F"], b"\x60\xfe")
             if self.sabotage == "psp":
@@ -916,7 +924,7 @@ class Host:
     def problem_now(self) -> str | None:
         """A problem the checks after the run will report (stop_early)."""
         mon = getattr(getattr(self, "irq", None), "problems", None)
-        return self.services.bad or self.irq_lost or self.retrace_bad or self.display_miss or \
+        return self.psp_bad or self.services.bad or self.irq_lost or self.retrace_bad or self.display_miss or \
             (mon[0] if mon else None)
 
     def where(self, pc: int | None = None) -> str:
@@ -1568,6 +1576,15 @@ class Host:
         self.e.hook_range(U.HOOK_CODE, back, self.syms["rt_irq_back"], self.syms["rt_irq_back"])
         self.e.reg_write(U.M68K["sr"], 0x2700)
         self.e.reg_write(U.M68K["a7"], STACK_TOP)
+        if self.launch:     # the platform's command tail (runtime.h rt_command_tail)
+            prog, _, tail = self.launch.partition(" ")
+            if prog.upper() != "WC2":
+                raise ValueError(f"launch of {prog}: the host runs WC2.EXE")
+            if tail:
+                if self.sabotage == "tail":
+                    tail = tail.swapcase()
+                self.e.write(TAIL_AT, tail.encode("ascii") + b"\0")
+                self.e.write(self.syms["rt_command_tail"], TAIL_AT.to_bytes(4, "big"))
         self.halted = False
         # watchdog: a problem the checks will report stops the run at once, and so
         # do a stall (no service event and no replayed interrupt for self.stall s) and
@@ -2099,6 +2116,8 @@ def main(argv=None) -> int:
                 continue
             if not args.plants and name in BUFFERED and args.milestone not in BUFFERED[name]:
                 continue
+            if not args.plants and name == "tail" and not milestone_script(args.milestone)["launch"]:
+                continue
             problems = check(args.milestone, args.timeout, None, name, stall=args.stall)
             catch = SABOTAGE_CATCH.get(name, "")
             hit = [p for p in problems if catch in p]
@@ -2628,6 +2647,8 @@ def check(milestone: str, timeout: int, amiga: Path | None, sabotage: str | None
     w = h.watch
     print(f"memory watch: {w.seen[0]} reads, {w.seen[1]} writes; {w.passed[0]} and {w.passed[1]} "
           f"passed to the Python hooks, {w.counted} counted as covered sync accesses")
+    if h.psp_bad:
+        problems.append(h.psp_bad)
     if h.timed_out:
         problems.append(h.timed_out)
     if h.stalled:

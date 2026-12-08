@@ -45,13 +45,19 @@ in the [port plan](port-plan.md#p7-performance-gate-7).
     lockstep passes.
 - **Frames fixtures** (`tools/perf_flight.py OUT --scene quiet|fight`,
   `amiga/perf_flight.gdb`): the non-release Amiga image, the frame time the owner sees.
-  - **Route:** a `KEYS` script (`src/platform/amiga/amiga_platform.c`), `play_walk.sh`'s
-    route through the opening, the pilot file and the briefing's Esc into the first flight.
-    From there its steps count published frames (`nN`, `amiga_presents`), so the window
-    starts at the same point of the flight in every build. quiet: 200 frames after the Esc.
-    fight: the autopilot held 30 fields 301 frames after the Esc, which drops out at Nav 1
-    into the Sartha attack, and the mark 100 frames later. The Amiga start has no command
-    tail, so the fixtures fly the plain game, not the references' `WC2 Origin -k`.
+  - **Route:** the game's single-mission start (owner 2026-12-08, open-work 50): `WC2
+    Origin s1 m0 l` (the `ARGS` tool type, `rt_command_tail`) with the installed
+    `STARTGLB.000` copied to `GAMEDAT/TEMPGLOB.000`, straight into the first flight's Nav 1
+    leg; the `KEYS` script (`src/platform/amiga/amiga_platform.c`) waits for `MESSAGE.V00`'s
+    one open. `--launch plain` keeps `play_walk.sh`'s route through the opening, the pilot
+    file and the briefing's Esc (`MESSAGE.V00` its anchor too). From the anchor the steps
+    count published frames (`nN`, `amiga_presents`), so the window starts at the same point
+    of the flight in every build. quiet: 200 frames after it. fight: the autopilot held 30
+    fields 301 frames after it, which drops out at Nav 1 into the Sartha attack, and the
+    mark 100 frames later. Debug mode writes `LOGFILE.TXT` at loads only. MEASURED
+    2026-12-08 on one image, one run each: fight mark at field 3004 (plain 4888), 99 s of
+    wall time (139); quiet 1940 (4317), 73 s (137); the windows alike (fight 13 objects a
+    drawn frame, quiet 4; drawn frames 200 ms apart in all four).
   - **Output:** at each of the next 60 visits to `R_0813C`, the field and the scaled objects
     drawn since the previous one (`STM_0153E`, `SUPERTM.DRV`'s entry 2); the intervals, and
     those between visits that drew; then a 100-field profile reported by

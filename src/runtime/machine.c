@@ -14,7 +14,7 @@ uint16_t rt_deliver_cs, rt_deliver_ip;
 void *rt_deliver_code;      /* the handler's translated entry (rt_lookup, far) */
 
 /* The reference launch (`WC2` in C:\\WING2, tools/pc_run.py) has no
- * arguments: an empty command tail and blank FCBs. Environment of the
+ * arguments: an empty command tail and blank FCBs (rt_command_tail 0). Environment of the
  * reference shell (its BLASTER line from reference/dosbox-x.conf), then the
  * program path. */
 static const char environment[] =
@@ -88,6 +88,48 @@ static void mcb(uint16_t seg, char type, uint16_t owner, uint16_t paras, const c
     put_bytes(a + 8, name, 8);
 }
 
+const char *rt_command_tail;
+
+/* The command tail at 80h (its length, a space and the text, CR) and FCBs 1
+ * and 2 at 5Ch and 6Ch as COMMAND.COM fills them through INT 21h AH=29h:
+ * drive 0, the first two words upper-cased and blank-padded (MEASURED for
+ * `WC2 Origin -k`: tail 0A " Origin -k" 0D, FCBs ORIGIN and -K; host_run.py
+ * psp_arguments). A name with a drive, an extension or a wildcard, or one
+ * longer than 8, is not modelled and stops. */
+static void command_tail(uint32_t p, const char *tail)
+{
+    uint32_t n = 0;
+    while (tail[n]) {
+        ++n;
+    }
+    if (n > 125) {
+        rt_stop("command tail longer than 126 bytes", n, 0);
+    }
+    wr8(p + 0x80, (uint8_t)(n + 1));
+    wr8(p + 0x81, ' ');
+    for (uint32_t k = 0; k < n; ++k) {
+        wr8(p + 0x82 + k, (uint8_t)tail[k]);
+    }
+    wr8(p + 0x82 + n, '\r');
+    const char *w = tail;
+    for (int f = 0; f < 2; ++f) {
+        uint32_t fcb = p + 0x5c + 0x10 * f;
+        while (*w == ' ') {
+            ++w;
+        }
+        int len = 0;
+        while (w[len] && w[len] != ' ') {
+            char c = w[len];
+            if (len == 8 || c == ':' || c == '.' || c == '*' || c == '?') {
+                rt_stop("FCB argument not modelled", (uint32_t)f, (uint32_t)len);
+            }
+            wr8(fcb + 1 + len, (uint8_t)(c >= 'a' && c <= 'z' ? c - 32 : c));
+            ++len;
+        }
+        w += len;
+    }
+}
+
 /* DOS 5 PSP as DOSBox-X builds it for EXEC from the shell. */
 static void psp(uint16_t seg)
 {
@@ -117,6 +159,9 @@ static void psp(uint16_t seg)
     }
     wr8(p + 0x80, 0);                   /* empty command tail */
     wr8(p + 0x81, '\r');
+    if (rt_command_tail && *rt_command_tail) {
+        command_tail(p, rt_command_tail);
+    }
 }
 
 static void fail_read(int32_t got, int32_t want)

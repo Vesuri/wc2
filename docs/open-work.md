@@ -82,39 +82,19 @@ Items are in work order; numbers are identifiers and are not reused.
     Acceptance (D27): with the frame duration set to 6 ticks (Alt+keypad, 7/60 shown;
     the fixtures' route sets it) every visit draws, at 100 ms, in quiet flight and the
     Nav 1 fight on the 68030 model.
-50. Fixtures from a save game (owner 2026-12-08): every fixture run creates a pilot
-    (`tools/perf_flight.py` `ROUTE`: the intro, the menus, the personnel screen, the
-    briefing); the route's front part is where its misses and the hang of a quiet run
-    (2026-12-07, killed at the 2 h limit) came from. Facts (MEASURED 2026-12-08 under
-    DOSBox-X, `tools/pc_run.py --stage` and `--launch`):
-    - A save cannot skip pilot creation: the title menu shows only "Start New Game" with
-      or without `SAVEGAME.WC2` (pilot creation's or m6's); the personnel screen's
-      [T]ransfer imports a Wing Commander, Secret Missions 1 or 2 pilot; saves load only
-      at the quarters terminal, after a pilot exists.
-    - The game's debug start (owner 2026-12-08: try it): the argument parser
-      (`WC2.EXE+39FE0`, table `CS:0C76`) takes, after `Origin`, `sN` (series, `[00D2]`),
-      `mN` or `mA`-`mD` (mission, `[00D0]`, 0-3), both setting `[8BA3]`, and `l`
-      (`[00CE]`). `WC2 Origin l s0 m0` fails cold with error 017 (`+50C77` allocates from
-      a null `[CF3A]`: the globals `STARTGLB.000` loads in the normal flow).
-      `WC2 Origin s0 m0`: "Start New Game" reaches the quarters 600 ticks later (no
-      intro, no pilot file); its hotspots: the airlock "Exit to DOS", the middle opening
-      "Fly mission" (pointer `mx-2,my+25` from the menu's), the right door inert. Fly
-      mission plays the story scenes (`INCIDENT.S00`, `LANDGAME`, `LOVE.V00`, the launch)
-      and stops before the first flight frame with error 017 after `SPEECH.S05` fails to
-      open (not installed); the normal route's first flight opens `LAUNGAME.V05`/`V12`.
-    - The single-mission launch (WC1's switches, wcnews.com update 14189: `WC Origin s1
-      m1 as1 l`; series from 1): `WC2 Origin s1 m0 l` with the installed `STARTGLB.000`
-      copied to `GAMEDAT/TEMPGLOB.000` (the globals `[CF3A]` that `l` reads) reaches
-      the normal route's first flight: the 50th flight frame's DAC identical to m4's,
-      its VRAM 59 of 64,000 bytes apart; the first flight frame at 37.8 M instructions
-      against m4's 3,308 M. Without `TEMPGLOB.000` it stops with error 017 (the
-      control); `s0` stops on `altships.000, packet 98`; `s1 m1 as1 l` flies the
-      Concordia leg (2684 km); `as0` changes nothing at m0.
-    Next: the fixtures launch `WC2 Origin s1 m0 l` with that copy, after the owner's
-    word on flying the debug game (perf-method.md: the plain game until now); then
-    the same for the host milestones that fly. Acceptance: the fixtures mark in flight
-    from it; 6 of 6 quiet and fight runs; the time to the mark before and after
-    (MEASURED).
+50. Flying milestones from the single-mission start (owner 2026-12-08): the frames
+    fixtures launch `WC2 Origin s1 m0 l` with the installed `STARTGLB.000` copied to
+    `GAMEDAT/TEMPGLOB.000` (perf-method.md "Route"; a save cannot skip pilot creation:
+    saves load only at the quarters terminal, MEASURED). Under DOSBox-X that start
+    reaches the first flight frame at 37.8 M instructions against m4's 3,308 M (the
+    50th flight frame's DAC identical, VRAM 59 of 64,000 bytes apart; `s0` stops on
+    `altships.000`; without `TEMPGLOB.000` error 017; `s1 m1 as1 l` flies the Concordia
+    leg). Remaining: the host milestones that fly (m4, m5, m5f, m6, mx2) from it in both
+    the original (`pc_run.py --stage`, the launch) and the port (`host_run.py` gives the
+    launch to `rt_command_tail`; the stage copied in the host's game directory), their
+    references re-recorded. Acceptance: each milestone's lockstep passes from the new
+    start with every check and plant; its instructions to the end and its wall time
+    before and after (MEASURED).
 49. FM key-on timing (P7, from AmigaXDev 5fb1bb8, 2026-12-07): `Audio.cpp` takes the
     key-on edges once a field (`rt_opl_keyon`, `fm_field`, restarts staged for the
     vertical blank), so a restart lands on a field, up to 20 ms from its driver tick.

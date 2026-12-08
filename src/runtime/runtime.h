@@ -258,6 +258,11 @@ extern uint8_t rt_irq_saved[RT_STATE_BYTES + sizeof(struct rt_regs)];
 extern uint8_t rt_bench;
 void rt_bench_watch(void);
 
+/* The launch's command tail, the text after `WC2` (0: none, the reference
+ * launch), set by the platform before the start (the Amiga's ARGS): the PSP's
+ * tail at 80h and FCBs 1 and 2 as COMMAND.COM builds them (machine.c). */
+extern const char *rt_command_tail;
+
 /* input.c: the platform appends keyboard events (PC set 1 scan code, bit 7
  * break, RT_KEY_E0 for E0-prefixed keys), in sync builds (WC2_SYNC: host,
  * replay, bench) one per 09h interrupt it posts; production posts none and

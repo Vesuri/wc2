@@ -6,13 +6,18 @@
 
 From X-Wing's tools/perf_film.py (0d20bcd). The non-release image starts from its icon
 under amiga/debug.sh (WC2_WORKBENCH: the tool types carry the script) with a KEYS
-script (src/platform/amiga/amiga_platform.c): amiga/play_walk.sh's keyed route through
-the opening, the pilot file and the briefing into the first flight. From there its
+script (src/platform/amiga/amiga_platform.c). The default launch is the game's own
+single-mission start (owner 2026-12-08, open-work 50): `WC2 Origin s1 m0 l` (ARGS, the
+command tail) with the installed STARTGLB.000 copied to GAMEDAT/TEMPGLOB.000 (the globals
+`l` reads), straight into the first flight's Nav 1 leg without the opening, the pilot
+file or the briefing; debug mode writes LOGFILE.TXT at loads only (none between the
+first and the 50th flight frame, MEASURED under DOSBox-X). --launch plain keeps
+amiga/play_walk.sh's keyed route through the opening, the pilot file and the briefing
+(the plain game). From the anchor (MESSAGE.V00's one open in both launches) its
 steps count published frames (`nN`, the guest's plat_present calls), so the window
 starts at the same point of the flight in every build. quiet: SCENES' frames after the
 launch, before any fight. fight: the autopilot (A) from there, which drops out at Nav 1
-into the Sartha attack (docs/feasibility.md "Combat frame cost"; the Amiga has no
-command tail, so the plain game, not the references' `WC2 Origin -k`), and the mark
+into the Sartha attack (docs/feasibility.md "Combat frame cost"), and the mark
 inside the fight. amiga/perf_flight.gdb takes the field and the objects drawn at each
 of the next FRAMES visits to the flight frame label from the mark, then a 100-field
 profile, which tools/profile_report.py reports and which is then deleted.
@@ -55,6 +60,10 @@ ROUTE = ("uBUTTONS.V00:esc*10,d300:my-20,uCAMPAIGN.S00:lmb,d3:esc*10,fOPTIONS.V0
 # "7/60th SEC FRAME DURATION" 3 frames later (MEASURED 2026-12-07, the frame dumped).
 # The presses fall inside the waits, the totals unchanged.
 PACE = "n20:alt+$5e,n10:alt+$5e,"
+# The single-mission launch: no keys until MESSAGE.V00's open, the plain route's anchor.
+DEBUG_ROUTE = "fMESSAGE.V00:mx+0"
+DEBUG_ARGS = "Origin s1 m0 l"
+DEBUG_STAGE = "GAMEDAT/STARTGLB.000=GAMEDAT/TEMPGLOB.000"
 SCENES = {"quiet": PACE + "n170:shot", "fight": PACE + "n270:mx+0,n1:a*30,n100:shot"}
 
 
@@ -83,6 +92,8 @@ def main() -> int:
     ap.add_argument("--keep-capture", action="store_true",
                     help="keep the capture (for tools/cost_meter.py --calibrate)")
     ap.add_argument("--timeout", type=int, default=7200)
+    ap.add_argument("--launch", choices=("debug", "plain"), default="debug",
+                    help="debug: WC2 Origin s1 m0 l (default); plain: the keyed route")
     args = ap.parse_args()
     emulator = check_emulator()
     out = args.out.resolve()
@@ -95,7 +106,7 @@ def main() -> int:
     profile_line = f'monitor profile 100 "" "{os.path.relpath(capture, ROOT / "amiga")}"\n'
     text = text.replace('monitor profile 100 "" "@OUT@"\n', "" if args.no_profile else profile_line)
     (out / "fixture.gdb").write_text(text)
-    keys = f"{ROUTE},{SCENES[args.scene]}"
+    keys = f"{ROUTE if args.launch == 'plain' else DEBUG_ROUTE},{SCENES[args.scene]}"
     with socket.socket() as s:      # its own gdb stub port: fixtures may run side by side
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -103,6 +114,11 @@ def main() -> int:
                AMIGA_CPU=args.cpu, AMIGA_SETUP=f"a1200-0{args.cpu[3:5]}", JOY0="none", JOY1="none",
                WC2_ELF=str(args.elf.resolve()), WC2_WORKBENCH="1", WC2_TOOLTYPES=f"KEYS={keys}",
                EXTRA_ARGS="--uae_mmu_model=0")
+    if args.launch == "debug":
+        env.update(WC2_GAME_ARGS=DEBUG_ARGS, WC2_STAGE=DEBUG_STAGE)
+    else:
+        env.pop("WC2_GAME_ARGS", None)
+        env.pop("WC2_STAGE", None)
     for k in ("CPU", "FAST_KB", "FAST_MEMORY"):
         env.pop(k, None)
     with (out / "gdb.log").open("w") as log:
@@ -126,7 +142,7 @@ def main() -> int:
     div = [b - a for a, b in zip(drawn, drawn[1:])]
     if len(div) < 2:
         sys.exit(f"perf_flight: {len(drawn)} frames drew objects; no picture rate")
-    res = {"exe": str(args.exe), "scene": args.scene, "cpu": args.cpu, "fs-uae": emulator,
+    res = {"exe": str(args.exe), "scene": args.scene, "launch": args.launch, "cpu": args.cpu, "fs-uae": emulator,
            "frames": args.frames, "mark_field": mark, "fields": fields, "objects": objects,
            "intervals": iv, "median_ms": statistics.median(iv) * 20,
            "mean_ms": round(sum(iv) / len(iv) * 20, 1), "min_ms": min(iv) * 20, "max_ms": max(iv) * 20,

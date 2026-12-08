@@ -5,6 +5,10 @@
 # development model.
 # WC2_WORKBENCH=1: started from its icon by Workbench (SYS:WBStartup), tool
 # types from WC2_TOOLTYPES (words), instead of WC2_ARGS from the Shell.
+# WC2_GAME_ARGS: the game's command tail (e.g. "Origin s1 m0 l", runtime.h
+# rt_command_tail), one ARGS tool type beside WC2_TOOLTYPES.
+# WC2_STAGE: SRC=DEST copies inside the game directory after it is filled (words;
+# e.g. GAMEDAT/STARTGLB.000=GAMEDAT/TEMPGLOB.000 for the single-mission launch).
 # WC2_WORKBENCH_DRAWER=DRAWER: an installed WC2 drawer (tools/test_release_installer.py
 # --keep) started by Workbench from its WC2.info, a project icon whose default tool is
 # data/WC2 (X-Wing 7b3ab9d): the icon and data/ go to SYS:WBStartup as installed.
@@ -50,7 +54,10 @@ elif [ -n "${WC2_WORKBENCH:-}" ]; then
   printf '%s\n' 'DH0:c/SetPatch QUIET' 'DF0:C/Assign C: DF0:C' 'Assign LIBS: DF0:Libs' \
     'MakeDir RAM:ENV' 'Assign ENV: RAM:ENV' 'LoadWB' 'EndCLI >NIL:' > "$DH0/s/startup-sequence"
   # shellcheck disable=SC2086  # one tool type per word
-  python3 ../tools/tool_icon.py "$GAME/Wc2.info" ${WC2_TOOLTYPES:-} || exit 1
+  # shellcheck disable=SC2206
+  types=(${WC2_TOOLTYPES:-})
+  [ -n "${WC2_GAME_ARGS:-}" ] && types+=("ARGS=$WC2_GAME_ARGS")
+  python3 ../tools/tool_icon.py "$GAME/Wc2.info" ${types[@]+"${types[@]}"} || exit 1
 else
   rm -rf "$DH0/WBStartup"
   redirect=
@@ -67,6 +74,11 @@ if [ -z "${WC2_WORKBENCH_DRAWER:-}" ]; then
   # the installed game directory C:\WING2, the runtime's file root (dos.c),
   # writable (ref/ is read-only; MODE_OLDFILE opens read-write).
   rsync -a --exclude '*.pdf' ../ref/WING2/ "$GAME/" && chmod -R u+w "$GAME"
+  for spec in ${WC2_STAGE:-}; do
+    src="${spec%%=*}"; dest="${spec#*=}"
+    [ -f "$GAME/$src" ] && [ "$dest" != "$spec" ] || { echo "WC2_STAGE $spec: SRC=DEST in the game directory"; exit 1; }
+    cp -f "$GAME/$src" "$GAME/$dest" || exit 1
+  done
 fi
 rm -f "$RUN"/state/*.uss
 
