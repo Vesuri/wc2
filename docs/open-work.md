@@ -140,6 +140,16 @@ Items are in work order; numbers are identifiers and are not reused.
       each hooked instruction), hooked loads and stores 43% inclusive (each restores the CPU
       state from its block and toggles the JIT's write protection before memwatch.c runs).
       A next step works on Unicorn's side: fewer or narrower hooks, priced on a sample.
+    - Checks on AmigaXDev's result ledger (`amigaxdev.ledger`, shared-x86-translator.md
+      "Fast iteration"), starting from Ultima Underworld's runner (`562a856`, `aab5ffe`:
+      `tools/checks.py`, `tests/checks.csv`, `tests/check-groups.csv`, `make status`,
+      `check-run`, `check-audit`): each check declares its inputs, the annotation tables
+      measured by `--watch annotations --watch build/gen` (a read no input covers fails);
+      checks reading generated code take `--tool "python3 -m translator.gen --fresh"`;
+      then `amigaxdev.x86tr affected record/plan` selects the checks a body change
+      reaches. Acceptance: every `make test` check green through the runner, an audit
+      of K green checks rerun from scratch passes, and an undeclared table read fails
+      (the control).
     - A run checks the snapshots of every milestone whose trace is a prefix of its own.
     - Re-record only the milestones whose routes reach the changed poll points.
     Order of runs meanwhile: gen checks, the routine's test, m1b re-recorded and run, m2,
