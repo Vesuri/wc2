@@ -61,7 +61,9 @@ WC2's own (P7.3, 2026-11-25, MEASURED unless marked); SWOTL's §1 history is at 
   the VGA marks (`vram_span` 3.9–5.9%, `rt_vram_mark` 2.3–3.6%), `present` 4.2–7.3%,
   `fm_field` 1.9%, the DS guard (`rt_ems_ds` and `rt_ems_ds_miss` 1.0–2.9%, 4.9% at S2).
   Meter at HEAD: m4 363.60 M (−14.4% from P7.3's 424.9 M), m5f 382.39 M (−14.3% from
-  446.0 M). The native candidates re-ranked: §9.
+  446.0 M). The native candidates re-ranked: §9. m5f then moved to the single-mission
+  start (open-work 50), a new window: 349.61 M at the move (generated 260.00 M, runtime
+  89.31 M, poll tests 19.37%); earlier m5f figures compare only with each other.
 - **Where it stood at P7.3** (50 MHz 68030 model, the frames fixtures, 60 visits of the flight
   frame label `R_0813C`, P7.2's two runs and P7.3's third, each with a 100-field profile):
 

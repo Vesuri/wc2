@@ -102,6 +102,9 @@ def command(m: dict, run: str, host: bool = False) -> list[str]:
         cmd += ["--rep-chunks"]
     if m.get("launch"):
         cmd += ["--launch", m["launch"]]
+    for spec in (m.get("stage") or "").split():   # SRC=DEST in the game directory
+        src, _, dest = spec.partition("=")
+        cmd += ["--stage", f"ref/WING2/{src}={dest}"]
     if m.get("key_hold"):
         hold = int(m["key_hold"])
         if hold < 1:

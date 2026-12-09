@@ -921,6 +921,18 @@ class Host:
         self.halted = True
         self.e.stop()
 
+    def stage(self, spec: str) -> None:
+        """A milestone's stage SRC=DEST (milestones.csv, tools/pc_run.py --stage): the
+        game directory's file SRC as DEST, a file the guest finds as written; its
+        stamp the run's file clock (the reference's fixed host clock)."""
+        src, _, dest = spec.partition("=")
+        path = self.root / src
+        if not dest or not path.is_file():
+            raise ValueError(f"stage {spec}: SRC=DEST in the game directory")
+        self.written[dest.upper()] = bytearray(path.read_bytes())
+        self.file_stamps[dest.upper()] = dos_file_stamp(
+            self.file_clock if self.file_clock is not None else path.stat().st_mtime)
+
     def problem_now(self) -> str | None:
         """A problem the checks after the run will report (stop_early)."""
         mon = getattr(getattr(self, "irq", None), "problems", None)
@@ -1692,6 +1704,7 @@ def milestone_script(name: str) -> dict:
         keys.append((trigger(spec), key if key.startswith(("mx", "my", "mb")) else key_code(key)))
     return {"keys": keys, "snapshots": [trigger(t) for t in r["snapshots"].split()],
             "launch": r["launch"].partition(" ")[2] and r["launch"],
+            "stage": (r.get("stage") or "").split(),
             "frame": r["vga_mode"] == "13", "speech": "0f" in r["irqs"].split()}
 
 
@@ -2615,6 +2628,8 @@ def check(milestone: str, timeout: int, amiga: Path | None, sabotage: str | None
              dsp={port: port_runs(trace, (port,)) for port in (0x22C, 0x22E)})
     h.calendar_date, h.file_clock = reference_clocks(trace)
     h.launch = script["launch"]
+    for spec in script["stage"]:
+        h.stage(spec)
     h.rom = reference_rom()
     label = script["snapshots"][-1][0]
     script["irqs"], script["releases"] = reference_inputs(trace, exact_releases=True)
