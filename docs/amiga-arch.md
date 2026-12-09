@@ -245,7 +245,7 @@ taken low under a later open split the free block a large allocation needed unde
 WHDLoad). The game reads mostly 4 bytes after a seek (WC2.EXE+117F9, its file
 directories: 1,157 of m3's 1,508 reads, MEASURED); `tools/file_buffer_sweep.py`
 replays a reference's own file calls through `file_buffer.c` at each size (every count and
-position checked). Read and seek windows, MEASURED over m6's reference (`ref-m6-a`, 3,355
+position checked). Read and seek windows, MEASURED over m6's reference (`ref-m6-a` of the keyed route, before 2026-12-09, 3,355
 reads, 4,185 seeks; unbuffered 7,540): 1 KiB 3,279, 2 KiB 3,180, 4 KiB 3,112, 8 KiB 2,994,
 16 KiB 2,872, 32 KiB 2,715 (88, 90, 92, 94, 97 and 100% of 32 KiB's saving), bytes read
 beyond those used 6.4, 12.6, 28.1, 61.3, 132.9, 250.0%; over m3's (unbuffered 3,317):

@@ -114,6 +114,16 @@ put there, or lies in a read's trailing paragraph outside the module.
   `WC2.EXE+39FE0`): "Origin" sets `[00BC]`, `-k` then clears `[00C0]` (invincibility);
   Alt-Ins destroys the enemy fighters on the radar. It also writes `LOGFILE.TXT`. m5
   and m6 use it, so the reference reaches the landing without scripted combat.
+- The debug start without `l` (`WC2 Origin -k s1 m0`, `STARTGLB.000` staged as `TEMPGLOB.000`,
+  MEASURED): the quarters at 39 M instructions, no intro and no pilot file; the terminal creates
+  `SAVEGAME.WC2`. Fly mission is `mx-2000,my-2000,mx+312,my+101` and a click; Esc held 2 M
+  instructions, 40 times 10 ticks apart, skips the flight-deck scenes. With `l` the landing
+  request ends the program (INT 21h 4C00h, no debriefing).
+- Flight input (MEASURED): the game reads keys once a frame, so a key held less than a frame
+  (the default 120,000 instructions) can be missed: hold flight keys 1.5 M. Keypad + held 20 M
+  sets 250 kps (30 M: 390, the maximum). Space fires and switches the VDU to auto targeting,
+  which hides the radar's destination cross; A brings the navigation VDU back. Alt-Ins leaves
+  asteroids. In Nav 2's asteroid field the autopilot refuses ("Hazard Near", "Already Near").
 - Flight keys: A autopilot (refused with "Enemy Near" or "Hazard Near"); N opens the
   nav map, N cycles the destination, Enter keeps it, Esc reverts; C opens comms
   (1 Shadow, 2 Caernarvon; 1 Request landing); the keypad changes speed. The white
@@ -147,6 +157,6 @@ their RAM, VRAM and DAC are byte-identical (`tools/reference.py`).
 | m2 | 2100 ticks after "Start New Game": the intro | `SPEECH.S00` opened, IRQ 7 taken |
 | m3 | 13,700 ticks after the click: the pilot file | |
 | m4 | the first flight frame (`WC2.EXE+813c#1`), then 50 frames later | `STRAX.DRV` resident |
-| m5 | debug mode; autopilot and Alt-Ins through Nav 1, a 20M-instruction dive and a 3M climb into Nav 2, Enter on Nav 3 in the nav map, autopilot home, landing request: the radio debriefing, then the landing approach | two snapshots advance |
-| m5f | `WC2 Origin -k s1 m0 l` with the installed `GAMEDAT/STARTGLB.000` staged as `GAMEDAT/TEMPGLOB.000` (the `stage` column; open-work 50): the autopilot 616 ticks after the first flight frame, which drops out at Nav 1 into the Sartha attack, Backspace 600 ticks later; the first and the 50th flight frame (`WC2.EXE+813c`) after it, both at Nav 1 with an enemy bracketed (304.6 M instructions to the end, the keyed route's 3,599 M) (P7.2: the meter's fight window) | `SUPERTM.DRV` resident, `MESSAGE.V00` opened |
-| m6 | m5's route, then the quarters terminal: Enter, S, Enter (slot 0), name, Enter (save); L, Enter, Enter (load) | `SAVEGAME.WC2` opened (the exploration runs saw it written to slot 0, then read back) |
+| m5 | `WC2 Origin -k s1 m0` with `STARTGLB.000` staged (the quarters at once): Fly mission, Esc held through the flight-deck scenes (the first flight frame at 384 M instructions, 1,124 M without), autopilot and Alt-Ins through Nav 1, Nav 2 flown by hand in stop-and-aim legs (found by `tools/m5_route.py`), Nav 3 and home on autopilot, landing request: the radio debriefing, the landing, the quarters (2,863.1 M instructions and 1,582 s of host lockstep, the keyed route's 5,218.8 M and 3,231 s) | `LANDGAME.V05` opened |
+| m5f | `WC2 Origin -k s1 m0 l` with the installed `GAMEDAT/STARTGLB.000` staged as `GAMEDAT/TEMPGLOB.000` (the `stage` column; open-work 50): the autopilot 616 ticks after the first flight frame, which drops out at Nav 1 into the Sartha attack, Backspace 600 ticks later; the first and the 50th flight frame (`WC2.EXE+813c`) after it, both at Nav 1 with an enemy bracketed (304.6 M instructions and 113 s, the keyed route's 3,598.4 M and 1,094 s) (P7.2: the meter's fight window) | `SUPERTM.DRV` resident, `MESSAGE.V00` opened |
+| m6 | `WC2 Origin -k s1 m0` with `STARTGLB.000` staged: the quarters terminal: Enter, S, Enter (slot 0), name, Enter (save); L, Enter, Enter (load) (114.8 M instructions and 31 s, the keyed route's 5,525.5 M and 2,496 s) | `SAVEGAME.WC2` opened (created, slot 0 written, read back) |

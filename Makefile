@@ -362,9 +362,11 @@ test-host: host
 # AdLib FM on Paula (P6b.2), from X-Wing's Makefile (ba28410): the re-hoster
 # (src/platform/amiga/fm_paula.c) on the host references' OPL logs, checked against
 # Nuked OPL from the DOSBox-X tree (tools/build_dosbox_x.sh links tools/vendor/dosbox-x).
-# m6's log holds m1b-m5's (one route); mx1 and mx2 are the exit routes.
+# m4's log holds m1b-m3's (the keyed route to the first flight frame); m5's the quarters,
+# the flight and the landing, m6's the quarters terminal (both from WC2 Origin -k s1 m0);
+# mx1 and mx2 are the exit routes.
 NUKED = tools/vendor/dosbox-x/src/hardware
-FM_MILESTONES = m6 mx1 mx2
+FM_MILESTONES = m4 m5 m6 mx1 mx2
 FM_OPL = tmp/pc-runs/host-$(1)/trace/opl.csv
 build/tools/fm_check: tools/fm_check.cpp src/platform/amiga/fm_paula.c src/platform/amiga/fm_paula.h
 	mkdir -p build/tools

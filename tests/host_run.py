@@ -84,7 +84,7 @@ KEYS = {"enter": 0x1C0D, "esc": 0x011B, "space": 0x3920, "tab": 0x0F09, "backspa
                                              list(range(0x10, 0x1A)) + list(range(0x1E, 0x27))
                                              + list(range(0x2C, 0x33)))},
         **{str(k): (k + 1) << 8 | ord(str(k)) for k in range(1, 10)}, "0": 0x0B30,
-        "minus": 0x0C2D, "equals": 0x0D3D, "insert": 0x5200, "delete": 0x5300}
+        "minus": 0x0C2D, "equals": 0x0D3D, "insert": 0x5200, "delete": 0x5300, "kpplus": 0x4E2B}
 GREY = {KEYS[k] for k in ("up", "down", "left", "right", "insert", "delete")}  # E0-prefixed (DOSBox KBD_up..)
 # Modifier bits belong to scripted input, above the base BIOS key word.
 KEY_MODIFIERS = {"shift": 1 << 16, "ctrl": 1 << 17, "alt": 1 << 18}
@@ -334,7 +334,7 @@ SABOTAGE = {
     "irq-sync": "the monitor's footprint without sync rows (I3)",
     "irq-bounds": "the monitor's irq-bounds.csv bounds one lower at their top (I3)",
     "irq-admit": "the monitor without hle.csv's admitted sync accesses (D25; fires where the key reader scans)",
-    "irq-buffers": "the monitor without annotations/irq-buffers.csv's writers (I3; fires at m5 and m6)",
+    "irq-buffers": "the monitor without annotations/irq-buffers.csv's writers (I3; fires at m5)",
     "sb-block": "the second DSP block's length one byte long (the block oracle)",
     "sb-irq": "an IRQ 7 posted with the first replayed interrupt, no DSP block playing",
     "dsp-status": "the model's 22Eh status reporting no data after the DSP reset",
@@ -374,7 +374,7 @@ SABOTAGE_CATCH = {"sb-block": "SB blocks", "sb-irq": "IRQ 7 without a DSP block"
 SPEECH = ("sb-block", "dsp-status")
 KEYED = ("key-hook", "hook-cf", "int16-zf")
 IDLED = ("idle", "idle-stack")     # a milestone whose reference waits in DOS's idle stub
-BUFFERED = {"irq-buffers": ("m5", "m6")}   # the milestones whose routes run the listed writers
+BUFFERED = {"irq-buffers": ("m5",)}   # the milestones whose routes run the listed writers (m6: the terminal only)
 
 
 def dos_file_stamp(stamp):
