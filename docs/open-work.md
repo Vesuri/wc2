@@ -89,10 +89,14 @@ Items are in work order; numbers are identifiers and are not reused.
     reaches the first flight frame at 37.8 M instructions against m4's 3,308 M (the
     50th flight frame's DAC identical, VRAM 59 of 64,000 bytes apart; `s0` stops on
     `altships.000`; without `TEMPGLOB.000` error 017; `s1 m1 as1 l` flies the Concordia
-    leg). Remaining: the host milestones that fly (m4, m5, m5f, m6, mx2) from it in both
-    the original (`pc_run.py --stage`, the launch) and the port (`host_run.py` gives the
-    launch to `rt_command_tail`; the stage copied in the host's game directory), their
-    references re-recorded. Acceptance: each milestone's lockstep passes from the new
+    leg). m5f moved (milestones.csv `stage`; MEASURED, lockstep on this host: 304.6 M
+    instructions and 113 s against the keyed route's 3,598.4 M and 1,094 s); m4 and mx2
+    stay on the keyed route (owner 2026-12-08). Remaining: m5 and m6. At m5's Nav 1
+    autopilots this start leaves the ship 5,244 km from Nav 2 ("Already Near": the
+    autopilot refuses, the nav counts within about 1600 km) with Nav 2 to the right, so
+    the keyed route's dive flies away from it; m6 after an `l` launch may not reach the
+    quarters (to check); both need positive signals this start produces (it skips the
+    intro: no `SPEECH.S00`, no IRQ 0Fh). Acceptance: each milestone's lockstep passes from the new
     start with every check and plant; its instructions to the end and its wall time
     before and after (MEASURED).
 49. FM key-on timing (P7, from AmigaXDev 5fb1bb8, 2026-12-07): `Audio.cpp` takes the
