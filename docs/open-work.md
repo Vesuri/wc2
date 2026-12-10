@@ -73,9 +73,22 @@ Items are in work order; numbers are identifiers and are not reused.
     16.7%) to 43.0%: about 10% of the profile freed. The visits unchanged: every second
     visit draws, 200 ms between drawn frames in all six runs on the new image (the
     baseline's one quiet run that drew every visit at 100 ms is the edge noted at C2).
-    C5 rest: the ratio lookup `+0ECEE`, the length `+0EDBD` and the near multiply
-        `+0ED8E` (near helpers with table lookups); the multiply's hook overhead (its
-        callers' far calls into a 30-instruction routine).
+    C5 in part (`compute_length.s`): the vector length `+0EDBD` as one native with the
+    ratio lookup and the near multiply it calls twice each (the multiply after the ratio,
+    DX 0, is (r * M) >> 8 exactly: two MULU.L 64; two walks of the threshold tree in
+    registers; the stack below SP written last). The ratio and the near multiply alone as
+    natives were slower than the generated code (MEASURED 2026-12-10, `tmp` session ab52,
+    fight: the near multiply 0.67% of the profile to 1.53% with its stub and checks, the
+    ratio 2.29% to about 2.6%; a call's stub about 40 units and its checks about 134,
+    against the generated near multiply's 220 a call: DERIVED). The length native,
+    MEASURED 2026-12-10 (`tmp` session ab53, 3 runs an arm against C4/C5's image): the
+    length and its helpers 3.75-3.84% of the fight's profile to 1.03-1.09% (stub
+    included), quiet 4.36% to 1.19-1.24%; the limiter's wait quiet 42.9-43.0% to
+    44.6-44.8%, the fight 35.9-37.5% to 37.0-39.1% (overlapping); drawn frames every 200 ms
+    in all twelve runs. About 26 of the ratio's 3,044 calls (fight) come from elsewhere and
+    stay generated.
+    C5 rest: the multiply's hook overhead (its callers' far calls into a 30-instruction
+        routine).
     C6. Priced again: the per-tick callers `+48C63` and `+3D5F4` (not identified), EMS
         (`rt_ems_ds_miss`, `+15831`), geometry `+0DE57`.
     C2-C4 about 0.9 M of a drawn visit, C5 about 1.3 M more (DERIVED from the shares).

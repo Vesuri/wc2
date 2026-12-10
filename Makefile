@@ -192,13 +192,13 @@ BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
 TESTS = t-lint t-decode t-guards t-checks $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
-	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose t-static t-maths t-root
+	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose t-static t-maths t-root t-length
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 SAB_TESTS = t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-	t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose t-sab-static t-sab-maths t-sab-root \
+	t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose t-sab-static t-sab-maths t-sab-root t-sab-length \
 	t-sab-video-blocks t-sab-replay-visits
 test-sabotage: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(SAB_TESTS)
@@ -321,6 +321,13 @@ t-root:
 	$(call RUN,root,$(PYTHON) tests/test_root.py)
 t-sab-root:
 	$(call RUN,sabotage-root,$(PYTHON) tests/test_root.py --sabotage)
+# Its vector length with the ratio lookup and near multiply it calls (src/runtime/compute_length.s,
+# open-work 48 C5, D28) on the recorded entries (native_entries.py length WC2.EXE+EDBD
+# 1,20,100 --milestones m4) and corpora.
+t-length:
+	$(call RUN,length,$(PYTHON) tests/test_length.py)
+t-sab-length:
+	$(call RUN,sabotage-length,$(PYTHON) tests/test_length.py --sabotage)
 
 # Host image: the generated program and the runtime for tests/host_run.py (P5).
 AMIGA_TOOLCHAIN ?= $(HOME)/.local/opt
@@ -330,7 +337,7 @@ VASMELF  = $(VASM) -quiet -m68020 -Felf -x -nowarn=62
 RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Isrc/runtime -DWC2_SYNC
 RUNTIME_C = $(wildcard src/runtime/*.c)
-HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/video_blocks.o build/host/compute_image.o build/host/compute_stm_image.o build/host/compute_string.o build/host/compute_alloc.o build/host/compute_row_blit.o build/host/compute_keys.o build/host/compute_glyph.o build/host/compute_compose.o build/host/compute_static.o build/host/compute_maths.o build/host/compute_root.o \
+HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/video_blocks.o build/host/compute_image.o build/host/compute_stm_image.o build/host/compute_string.o build/host/compute_alloc.o build/host/compute_row_blit.o build/host/compute_keys.o build/host/compute_glyph.o build/host/compute_compose.o build/host/compute_static.o build/host/compute_maths.o build/host/compute_root.o build/host/compute_length.o \
 	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/program.o
 
 build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)
