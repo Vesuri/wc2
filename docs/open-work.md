@@ -82,8 +82,9 @@ Items are in work order; numbers are identifiers and are not reused.
     ratio 2.29% to about 2.6%; a call's stub about 40 units and its checks about 134,
     against the generated near multiply's 220 a call: DERIVED). The length native,
     MEASURED 2026-12-10 (`tmp` session ab53, 3 runs an arm against C4/C5's image): the
-    length and its helpers 3.75-3.84% of the fight's profile to 1.03-1.09% (stub
-    included), quiet 4.36% to 1.19-1.24%; the limiter's wait quiet 42.9-43.0% to
+    length and its helpers 3.75-3.84% of the fight's profile to 2.25-2.35% (the native
+    0.94-0.99%, its walk subroutine `ratio`, listed apart by the profile, 1.26-1.28%, the
+    stub 0.09%), quiet 4.36% to 2.63-2.67%; the limiter's wait quiet 42.9-43.0% to
     44.6-44.8%, the fight 35.9-37.5% to 37.0-39.1% (overlapping); drawn frames every 200 ms
     in all twelve runs. About 26 of the ratio's 3,044 calls (fight) come from elsewhere and
     stay generated.
