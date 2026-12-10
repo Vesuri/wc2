@@ -66,10 +66,12 @@ Items are in work order; numbers are identifiers and are not reused.
     the divide (DIVU.L 64/32 on |a| << 8), the multiply (MULU.L 64; the original's lost
     carry reaches only bits past the result) and the 64-bit root (long registers; T's
     ADC DI, 0 after INC SI takes Q's bit 31 too) as natives. MEASURED 2026-12-10 (`tmp`
-    session ab51, 3 runs an arm against 49's image), fight: the divide 5.9-6.0% of the
-    profile to 0.3% with its stub, the static 3.3% to 0.3%, the root 1.0% to 0.3%, the
-    multiply 2.6-2.8% to about 1.8% (the hook's stub and the generated RETF over 7,000
-    calls about 0.9%); the limiter's wait 26.8-26.9% to 36.2-37.8%, quiet 37.4% (one run
+    session ab51, 3 runs an arm against 49's image), fight: the divide and the multiply
+    together 8.6-8.8% of the profile to about 4.0% (`rt_hle_divide` 0.32-0.34%,
+    `rt_hle_multiply` 0.87-0.89%, their shared subroutines `mx_entry` 1.26-1.30%,
+    `mx_sign` 0.55-0.56%, `mx_args` 0.36-0.37%, the stubs 0.5%; corrected 2026-12-10:
+    the subroutines, listed apart by the profile, were first left out), the static 3.3%
+    to 0.3%, the root 1.0% to below the runtime list's cutoff (about 0.3%); the limiter's wait 26.8-26.9% to 36.2-37.8%, quiet 37.4% (one run
     16.7%) to 43.0%: about 10% of the profile freed. The visits unchanged: every second
     visit draws, 200 ms between drawn frames in all six runs on the new image (the
     baseline's one quiet run that drew every visit at 100 ms is the edge noted at C2).
