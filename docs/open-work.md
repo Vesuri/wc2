@@ -88,6 +88,23 @@ Items are in work order; numbers are identifiers and are not reused.
     Acceptance (D27): with the frame duration set to 6 ticks (Alt+keypad, 7/60 shown;
     the fixtures' route sets it) every visit draws, at 100 ms, in quiet flight and the
     Nav 1 fight on the 68030 model.
+51. Narrow check inputs (owner 2026-12-10): 153 of the 169 rows of `tests/checks.csv`
+    declare `@everything` (all of `src/runtime/`, `annotations/`, `build/gen/`,
+    `tests/*.py`, `tests/*.csv`, `tools/*.py`, the Makefile), so any commit that adds a
+    test or a runtime file stales the whole ledger: MEASURED 2026-12-10, open-work 48 C4
+    and C5's `make check-run TIER=2` about 2 h at 4 jobs, of which the host lockstep about
+    9 min; the decoder, the synthetic-corpus differentials, the FM checks and the unit
+    tests rerun on changes that cannot reach them. The read log of `tools/checks.py`
+    covers only `annotations/` and `build/gen/`.
+    Steps: the read log over every repository file a check's processes open or import
+    (Python modules, the files named to subprocesses, the Makefile recipes run), the
+    shared part asked of the AmigaXDev session (`amigaxdev.ledger`); each row's inputs
+    from what it reads, its groups split to match; a sabotage of the read log (an
+    undeclared read) caught.
+    Acceptance: adding a test file and its two rows stales only those rows; a runtime
+    source edit stales only the checks that build or run the runtime; a full
+    `make check-run TIER=2` and `make check-audit` on the narrowed table pass, and an
+    audit sample of 10 green checks rerun from scratch agrees.
 47. Natives that are transliterations (P7.11, owner rule 2026-12-05, AGENTS.md): each
     rewritten as real 68k code, or its measured cause recorded. Acceptance per routine: its
     oracle test and plants, host lockstep on its routes, a profile against the replaced
