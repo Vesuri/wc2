@@ -62,14 +62,20 @@ Items are in work order; numbers are identifiers and are not reused.
     C2's image), about 300 k units a drawn visit saved, about 240 k left (the plan expected
     280 k): the per-span work of the checks' pass and the copy's over 403 spans (DERIVED);
     the visits still 7 and 3 fields.
-    C4. The displays' static `SUPERTM.DRV+074D2`: about 300 k, a byte a pixel through a
-        pseudo-random walk over the BIOS ROM at F000h (the host's ROM model bytes, as the
-        generated code reads them); after C1, a native if still above 2%. Expected 50 k.
-    C5. The 3D maths module `R:0E9B` as natives: about 1.53 M (divide `+0E9B4`, multiply
-        `+0EA42`, near multiply `+0ED8E`, ratio lookup `+0ECEE`, 64-bit root `+0EBF8`,
-        length `+0EDBD`): 68030 DIVS.L/DIVU.L and MULS.L in place of the 40-step RCL
-        loops, the CD32's methods as the guide, exact to WC2's x86 under Unicorn (random
-        and edge corpora: zero, signs, overflow). Expected 250 k, in the autopilot too.
+    C4 and C5 in part (`compute_static.s`, `compute_maths.s`, `compute_root.s`): the static,
+    the divide (DIVU.L 64/32 on |a| << 8), the multiply (MULU.L 64; the original's lost
+    carry reaches only bits past the result) and the 64-bit root (long registers; T's
+    ADC DI, 0 after INC SI takes Q's bit 31 too) as natives. MEASURED 2026-12-10 (`tmp`
+    session ab51, 3 runs an arm against 49's image), fight: the divide 5.9-6.0% of the
+    profile to 0.3% with its stub, the static 3.3% to 0.3%, the root 1.0% to 0.3%, the
+    multiply 2.6-2.8% to about 1.8% (the hook's stub and the generated RETF over 7,000
+    calls about 0.9%); the limiter's wait 26.8-26.9% to 36.2-37.8%, quiet 37.4% (one run
+    16.7%) to 43.0%: about 10% of the profile freed. The visits unchanged: every second
+    visit draws, 200 ms between drawn frames in all six runs on the new image (the
+    baseline's one quiet run that drew every visit at 100 ms is the edge noted at C2).
+    C5 rest: the ratio lookup `+0ECEE`, the length `+0EDBD` and the near multiply
+        `+0ED8E` (near helpers with table lookups); the multiply's hook overhead (its
+        callers' far calls into a 30-instruction routine).
     C6. Priced again: the per-tick callers `+48C63` and `+3D5F4` (not identified), EMS
         (`rt_ems_ds_miss`, `+15831`), geometry `+0DE57`.
     C2-C4 about 0.9 M of a drawn visit, C5 about 1.3 M more (DERIVED from the shares).

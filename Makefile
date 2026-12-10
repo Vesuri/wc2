@@ -192,13 +192,13 @@ BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
 TESTS = t-lint t-decode t-guards t-checks $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
-	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose
+	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose t-static t-maths t-root
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 SAB_TESTS = t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-	t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose \
+	t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose t-sab-static t-sab-maths t-sab-root \
 	t-sab-video-blocks t-sab-replay-visits
 test-sabotage: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(SAB_TESTS)
@@ -301,6 +301,26 @@ t-compose:
 	$(call RUN,compose,$(PYTHON) tests/test_compose.py)
 t-sab-compose:
 	$(call RUN,sabotage-compose,$(PYTHON) tests/test_compose.py --sabotage)
+# SUPERTM.DRV's static (static, src/runtime/compute_static.s, open-work 48 C4, D28) against
+# the original on the recorded entries (tools/native_entries.py static SUPERTM.DRV+74D2
+# 1,20 --milestones m5f) and synthetic rectangles, both EMS harness modes; plants.
+t-static:
+	$(call RUN,static,$(PYTHON) tests/test_static.py)
+t-sab-static:
+	$(call RUN,sabotage-static,$(PYTHON) tests/test_static.py --sabotage)
+# The 3D maths module's divide and multiply (src/runtime/compute_maths.s, open-work 48 C5,
+# D28) on the recorded entries (native_entries.py divide WC2.EXE+E9B4 and multiply
+# WC2.EXE+EA42, 1,20,100 --milestones m4) and argument corpora; plants.
+t-maths:
+	$(call RUN,maths,$(PYTHON) tests/test_maths.py)
+t-sab-maths:
+	$(call RUN,sabotage-maths,$(PYTHON) tests/test_maths.py --sabotage)
+# Its 64-bit square root (src/runtime/compute_root.s, open-work 48 C5, D28) on the recorded
+# entries (native_entries.py root WC2.EXE+EBF8 1,20,100 --milestones m4) and value corpora.
+t-root:
+	$(call RUN,root,$(PYTHON) tests/test_root.py)
+t-sab-root:
+	$(call RUN,sabotage-root,$(PYTHON) tests/test_root.py --sabotage)
 
 # Host image: the generated program and the runtime for tests/host_run.py (P5).
 AMIGA_TOOLCHAIN ?= $(HOME)/.local/opt
@@ -310,7 +330,7 @@ VASMELF  = $(VASM) -quiet -m68020 -Felf -x -nowarn=62
 RT_CFLAGS = -m68020 -O2 -ffreestanding -nostdlib -fomit-frame-pointer \
 	-fno-tree-loop-distribute-patterns -Wall -Wextra -Werror -Isrc/runtime -DWC2_SYNC
 RUNTIME_C = $(wildcard src/runtime/*.c)
-HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/video_blocks.o build/host/compute_image.o build/host/compute_stm_image.o build/host/compute_string.o build/host/compute_alloc.o build/host/compute_row_blit.o build/host/compute_keys.o build/host/compute_glyph.o build/host/compute_compose.o \
+HOST_OBJ = build/host/host_s.o build/host/host.o build/host/rt_entry.o build/host/video_blocks.o build/host/compute_image.o build/host/compute_stm_image.o build/host/compute_string.o build/host/compute_alloc.o build/host/compute_row_blit.o build/host/compute_keys.o build/host/compute_glyph.o build/host/compute_compose.o build/host/compute_static.o build/host/compute_maths.o build/host/compute_root.o \
 	$(patsubst src/runtime/%.c,build/host/%.o,$(RUNTIME_C)) build/host/program.o
 
 build/host/program.o: build/gen/program.s $(wildcard build/gen/*.s)
