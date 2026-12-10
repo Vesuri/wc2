@@ -96,53 +96,6 @@ Items are in work order; numbers are identifiers and are not reused.
     the field's start as now; the DMA-off window rule kept. Acceptance: a smoke check that
     a key-on restart lands on its tick, with a plant restarting at the field caught; the
     FM checks and their plants.
-46. Validation turnaround (owner 2026-12-04, before the next native step): N4's job took
-    gen 11 min, checks 12, host 11, re-record of 10 milestones 15, lockstep over 2 h
-    (MEASURED from its files; lockstep in the background class held m3, m5 and m6 at 35-70%
-    of a core). Facts (MEASURED 2026-12-04):
-    - Host lockstep is Python-bound: under cProfile m1b's run spent 0.5 s of 90 in Unicorn
-      itself; the IRQ monitor's access hooks took about 38%, the runtime stubs and platform
-      hooks 25%, the poll replay (6 M poll visits, two hooks each) 8%.
-    - Routes nest event for event: m1b < m2 < m3, m5 < m6, m1b < mx1; m3 and m4 part 396
-      service events before m3's end, m4 and mx2 at 267074; m5, m6 and m5f (`-k`) part
-      from m4 at event 48. Checking m1b, m2 and m5 inside the longer runs saves 6.0 of
-      23.6 G instructions; the wall time stays bounded by m6 (5.5 G). Resuming from a
-      saved host state cannot run in parallel: a code change voids it.
-    Steps, each measured before and after on the same change, non-overlapping:
-    - Lockstep at nice 10, never in the background class (done in practice).
-    - Gen: `Program.outline_cold` cached its module's offsets and run ends with
-      `dict.setdefault`, which builds the default on every call (AmigaXDev's find in
-      Ultima Underworld): `make gen` 296 → 129 s, all 15 generated files identical but
-      header line 3 (done, MEASURED, two runs back to back at nice 10).
-    - The IRQ monitor's covered sync accesses counted in `tests/memwatch.c` (3.17 M of m1b's
-      3.19 M main accesses that reached Python): m1b 35.1 → 26.6 s, m2 326 → 222 s (done,
-      MEASURED: interleaved arms in copies of `tests/`, 3 m1b and 2 m2 runs an arm; the
-      monitor's records identical, its plants and `sabotage-irq` caught).
-    - Measured dead ends (2026-12-05, interleaved arms, records identical): `place()`'s
-      cache by value and the poll visit counts and gate in C gained nothing (m1b 27.5-32.5
-      s and m2 177-192 s in every arm), though cProfile gave them 16% and 15% of m2: its
-      per-call cost inflates the Python hooks. CPU time also rises with the host's load;
-      only interleaved arms count.
-    - Where m1b's time goes (MEASURED: macOS `sample`, 10 s, the emulating thread): code
-      hooks 48% inclusive (`helper_uc_tracecode` itself 16%: it walks every code hook at
-      each hooked instruction), hooked loads and stores 43% inclusive (each restores the CPU
-      state from its block and toggles the JIT's write protection before memwatch.c runs).
-      A next step works on Unicorn's side: fewer or narrower hooks, priced on a sample.
-    - Checks on AmigaXDev's result ledger (`amigaxdev.ledger`, shared-x86-translator.md
-      "Fast iteration"), starting from Ultima Underworld's runner (`562a856`, `aab5ffe`:
-      `tools/checks.py`, `tests/checks.csv`, `tests/check-groups.csv`, `make status`,
-      `check-run`, `check-audit`): each check declares its inputs, the annotation tables
-      measured by `--watch annotations --watch build/gen` (a read no input covers fails);
-      checks reading generated code take `--tool "python3 -m translator.gen --fresh"`;
-      then `amigaxdev.x86tr affected record/plan` selects the checks a body change
-      reaches. Acceptance: every `make test` check green through the runner, an audit
-      of K green checks rerun from scratch passes, and an undeclared table read fails
-      (the control).
-    - A run checks the snapshots of every milestone whose trace is a prefix of its own.
-    - Re-record only the milestones whose routes reach the changed poll points.
-    Order of runs meanwhile: gen checks, the routine's test, m1b re-recorded and run, m2,
-    then every milestone once before the commit. Acceptance: the full lockstep's wall time
-    and one re-record's, before and after, with every check and plant unchanged.
 47. Natives that are transliterations (P7.11, owner rule 2026-12-05, AGENTS.md): each
     rewritten as real 68k code, or its measured cause recorded. Acceptance per routine: its
     oracle test and plants, host lockstep on its routes, a profile against the replaced

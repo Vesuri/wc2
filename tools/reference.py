@@ -42,6 +42,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import fixture_inputs
+import poll_change
 
 REPO = Path(__file__).resolve().parent.parent
 HASHES = REPO / "tmp/reference-hashes.csv"
@@ -173,10 +174,26 @@ def main() -> int:
                     help="milestones in parallel (each runs two emulators)")
     ap.add_argument("--host", action="store_true",
                     help="host references (one run each, host-<name>; see the module text)")
+    ap.add_argument("--stale", action="store_true",
+                    help="only the milestones whose references the poll points' change reaches "
+                         "(tools/poll_change.py; a missing reference counts)")
     ap.add_argument("names", nargs="*")
     args = ap.parse_args()
     table = [m for m in csv.DictReader((REPO / args.table).open())
              if not args.names or m["name"] in args.names]
+    if args.stale:
+        keep = []
+        for m in table:
+            runs = [f"host-{m['name']}"] if args.host else [f"ref-{m['name']}-a", f"ref-{m['name']}-b"]
+            traces = [REPO / "tmp/pc-runs" / r / "trace" for r in runs]
+            verdicts = [poll_change.stale(t) if (t / "summary.txt").exists() else (True, "no reference")
+                        for t in traces]
+            stale = any(v[0] for v in verdicts)
+            print(f"{m['name']:18} {'re-record' if stale else 'kept'}: "
+                  f"{next((v[1] for v in verdicts if v[0]), verdicts[0][1])}", flush=True)
+            if stale:
+                keep.append(m)
+        table = keep
     previous = {}
     if HASHES.exists():
         previous = {r["name"]: r for r in csv.DictReader(HASHES.open())}

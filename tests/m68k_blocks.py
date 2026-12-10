@@ -740,7 +740,7 @@ def main(argv=None, on_batch=None) -> int:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--blocks", type=int, default=0, help="sample size (0: every block)")
     ap.add_argument("--states", type=int, default=2)
-    ap.add_argument("--only", default="", help="MODULE+offset of one block (prints its code)")
+    ap.add_argument("--only", default="", help="MODULE+offset,...: the executed blocks holding them (one: prints its code)")
     ap.add_argument("--walks", type=int, default=40, help="walk cases per region image")
     ap.add_argument("--shard", default="0/1",
                     help="k/n: the k-th of n disjoint parts (sampled blocks and the per-block "
@@ -791,12 +791,19 @@ def main(argv=None, on_batch=None) -> int:
     rng = random.Random(args.seed)
     picks = rng.sample(allb, min(args.blocks or len(allb), len(allb)))
     if args.only:
-        mo, of = args.only.split("+")
-        picks = [b for b in allb if b[0] == mo and b[1][0] == int(of, 16)]
-        lines, _ = p.module_text(mo)
-        first = emit.label(mo, picks[0][1][0])
-        k = lines.index(next(x for x in lines if x.startswith(first + ":")))
-        print("\n".join(lines[k:k + 400]).split(emit.label(mo, picks[0][1][-1]) + ":")[0][-6000:])
+        # a comma-separated list (Ultima Underworld's, aab5ffe): each MODULE+offset picks the
+        # executed blocks holding it (tools/affected.py passes changed labels), printed when
+        # it is the only one
+        want = {(mo, int(of, 16)) for mo, of in (x.split("+") for x in args.only.split(","))}
+        picks = [b for b in allb if any((b[0], o) in want for o in b[1])]
+        if not picks:
+            raise SystemExit(f"--only: no executed block holds {args.only}")
+        if len(want) == 1:
+            mo, run0 = picks[0]
+            lines, _ = p.module_text(mo)
+            head = emit.label(mo, run0[0])
+            k = lines.index(next(x for x in lines if x.startswith(head + ":")))
+            print("\n".join(lines[k:k + 400]).split(emit.label(mo, run0[-1]) + ":")[0][-6000:])
     h = X.Harness(args.seed)
     upper_rng = random.Random(5)
     m = D.M68k(h.bg, STUB_AT, {p.hle[n][1] for n in p.compute_rows})

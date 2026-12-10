@@ -92,8 +92,14 @@ def check_reference():
                 buttons.add(regs['bx'])
     assert calls == {0, 3, 4}, calls
     assert len(positions) > 1 and buttons == {0, 1}, (positions, buttons)
-    assert not any(v == 0x74 for _, _, _, v in H.reference_inputs(trace)[0])
-    print('mouse reference: reset, set position, moved positions and both button states covered')
+    # IRQ 12 (INT 74h) only into the BIOS's handler (F000h, target module '-'), which the
+    # host models; the game installs none (since 2026-12-09's re-record m2 takes three)
+    import csv
+    with (trace / 'interrupts.csv').open() as f:
+        irq12 = [r for r in csv.DictReader(f) if int(r['vector'], 16) == 0x74]
+    assert all(r['target_module'] == '-' and int(r['target_offset'], 16) >> 16 == 0xF for r in irq12), irq12
+    print(f'mouse reference: reset, set position, moved positions and both button states covered; '
+          f'{len(irq12)} IRQ 12 sites, all into the BIOS')
 
 
 if __name__ == '__main__':

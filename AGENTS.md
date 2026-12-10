@@ -70,7 +70,10 @@ running under DOSBox-X is the ground truth. Start with [docs/open-work.md](docs/
     that needs it.
   - Plants run when the check they test changes, at the shortest milestone where they fire.
   - Poll-point changes (`irq-sync.csv`): find every row in one `--stale-polls` pass on the
-    current references, then re-record once.
+    current references, then re-record once, only what the change reaches
+    (`tools/reference.py --stale`, with and without `--host`).
+  - Before a commit, `make status` and `make check-run` (`tests/checks.csv`); `make
+    test-affected` for a generated-code change.
   - Every milestone runs only at a phase gate. Long runs go in the background while other
     work goes on.
 - Fixes to files imported from Secret Weapons of Luftwaffe are logged in

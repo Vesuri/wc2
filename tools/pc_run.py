@@ -122,6 +122,9 @@ def main() -> int:
         env["WC2_REPLAY_PORTS"] = "1"
     if args.polls:
         env["WC2_POLLS"] = str(args.polls.resolve())
+        # the poll file the run used (tools/poll_change.py: a later poll change holds
+        # for this reference if none of the changed points ran in it)
+        shutil.copyfile(args.polls, run / "trace/polls.csv")
     if args.key_hold is not None:
         env["WC2_KEY_HOLD"] = str(args.key_hold)
     # -exit, not -silent: -silent also removes the Sound Blaster (WC2's speech)

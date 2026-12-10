@@ -97,8 +97,8 @@ def prepare(name, out, trace, sabotage=None, hash_step=HASH_STEP):
     if any(H.typematic(trace, script['keys'])):
         raise ValueError('typematic repeats: the replay feeds one make and break per key')
     reps = rep_replay.read(trace, required=True)
-    summary = dict(x.split('=', 1) for x in (trace / 'summary.txt').read_text().split())
-    assert int(summary['polls'], 16) == H.fnv(H.POLLS.read_bytes()), 'reference poll points differ'
+    stale, why = H.poll_change.stale(trace, H.POLLS.read_bytes())
+    assert not stale, f'reference {why}'
     services = H.reference_services(trace)
     retrace = H.port_runs(trace, (0x3DA,))
     pit = H.port_runs(trace, (0x40,))

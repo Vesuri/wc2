@@ -59,6 +59,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import uc as U  # noqa: E402
+import poll_change  # noqa: E402
 import rep_replay  # noqa: E402
 import irq_monitor  # noqa: E402
 from translator import emit, image  # noqa: E402
@@ -307,13 +308,6 @@ class KeyRelease:
         return self.skip is None or (target and self.visits > self.skip)
 
 
-def fnv(data: bytes) -> int:
-    h = 0xCBF29CE484222325
-    for b in data:
-        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
-    return h
-
-
 SABOTAGE = {
     "read": "first byte of each guest file read flipped",
     "ax": "AX of the tenth service result off by one",
@@ -456,6 +450,7 @@ def outside(stored: bytearray, inside: bytearray) -> list[int]:
 class Host:
     # class defaults for a bare host (tests/test_host_replay_visits.py)
     sabotage = None
+    launch = ""         # the command tail (rt_command_tail): none
     hooking = False     # inside rt_key_hook
     psp_bad = None
     early = stalled = timed_out = retrace_bad = display_miss = irq_lost = None
@@ -463,6 +458,9 @@ class Host:
     _masked = None
     _in_service = False
     watch = None
+    polls = None        # memwatch.c struct polls while Host.run runs
+    _sfx_cap = False
+    _posted_at = None
 
     def __init__(self, ref_root: Path, sabotage: str | None = None, elf: Path | None = None,
                  retrace: list | None = None, pit: list | None = None, dsp: dict | None = None):
@@ -963,6 +961,47 @@ class Host:
         self._masked.update(bytes_)
 
     @property
+    def sfx_cap(self) -> bool:
+        return self._sfx_cap
+
+    @sfx_cap.setter
+    def sfx_cap(self, on: bool) -> None:
+        self._sfx_cap = on
+        if self.polls is not None:
+            self.polls.sfx = int(on)       # memwatch.c: no count or poll during a capture
+
+    @property
+    def posted_at(self):
+        return self._posted_at
+
+    @posted_at.setter
+    def posted_at(self, at) -> None:
+        """(label, service events, a7) of the interrupt group just posted, or None
+        (memwatch.c watch_poll passes the poll that unwinds it)."""
+        self._posted_at = at
+        if self.polls is not None:
+            self.polls.posted, self.polls.posted_sp = (0, 0) if at is None else (1, at[2])
+
+    def want_irq(self) -> None:
+        """memwatch.c watch_poll's next reference interrupt (irq_i)."""
+        if self.polls is None:
+            return
+        if self.irq_i == len(self.irqs):
+            self.polls.want_label = -1
+        else:
+            svc, lab, hits, _ = self.irqs[self.irq_i]
+            self.polls.want_svc, self.polls.want_label, self.polls.want_hits = svc, self.label_ix[lab], hits
+
+    def visit(self, lab: str) -> int:
+        """The executions of label lab's continuation since the last service event
+        (memwatch.c watch_executed)."""
+        k = self.label_ix[lab]
+        return self.poll_visits[k] if self.poll_stamps[k] == len(self.services) else 0
+
+    def visit_counts(self) -> dict[str, int]:
+        return {lab: self.visit(lab) for lab in self.label_ix if self.visit(lab)}
+
+    @property
     def in_service(self) -> bool:
         return self._in_service
 
@@ -1372,7 +1411,7 @@ class Host:
         self.irqs = list(script["irqs"]) if script else []
         idle = script.get("idle", {}) if script else {}
         self.step, self.hits, self.release = 0, 0, None
-        self.irq_i, self.visit_n, self.visits, self.groups = 0, None, {}, {}
+        self.irq_i, self.groups = 0, {}
         self.irq_lost: str | None = None
         makes = 0
         rep = script.get("rep") if script else None
@@ -1381,6 +1420,27 @@ class Host:
         at = {lab: {self.syms[x] for x in (lab, lab + "_bp") if x in self.syms}
               for lab in {t[0] for t, _ in steps} | {lab for _, lab, _, _ in self.irqs} | rep_labels}
         canon = {a: lab for lab, addrs in at.items() for a in addrs}
+        # memwatch.c: the poll points' and continuations' hooks, counting in C
+        self.label_ix = {lab: k for k, lab in enumerate(sorted(at))}
+        n_labels = max(len(self.label_ix), 1)
+        self.poll_visits = (ctypes.c_int64 * n_labels)()
+        self.poll_stamps = (ctypes.c_int64 * n_labels)(*[-1] * n_labels)
+        if getattr(self, "watch_lib", None) is None:
+            self.watch_lib = U.watch_lib()
+        p = U.Polls()
+        p.svc_n = len(self.services)
+        p.visits, p.stamp = ctypes.addressof(self.poll_visits), ctypes.addressof(self.poll_stamps)
+        p.reg_read = getattr(self, "reg_read_fn", None) or ctypes.cast(U.uc.uc_reg_read, ctypes.c_void_p).value
+        p.sfx = int(self.sfx_cap)
+        self.polls_sites: list = []
+        self.polls = p
+        self.services.polls = p
+        self.want_irq()
+
+        def native_site(fn: str, a: int, lab: str) -> None:
+            site = U.PollSite(ctypes.addressof(p), self.label_ix[lab])
+            self.polls_sites.append(site)
+            self.e.hook_native(U.HOOK_CODE, self.native(fn), ctypes.addressof(site), a, a)
 
         @U.CODE_CB
         def hit(h, addr, size, user):
@@ -1430,14 +1490,12 @@ class Host:
             if self.irq_i == len(self.irqs) or self.sfx_cap:
                 return
             n = len(self.services)
-            if n != self.visit_n:  # executions of each poll point since the service event
-                self.visit_n, self.visits = n, {}
             here = canon[addr]
             svc, lab, hits, _ = self.irqs[self.irq_i]
             if n > svc and not self.irq_lost:
                 self.irq_lost = f"reference irq #{self.irq_i} at {lab} svc={svc} hits={hits} " \
                                 f"not reached (service events {n})"
-            if n != svc or here != lab or self.visits.get(here, 0) != hits:
+            if n != svc or here != lab or self.visit(here) != hits:
                 return
             if here == IDLE:
                 # the wait's stack is the reference's (input.c RT_IDLE_DEPTH)
@@ -1478,6 +1536,7 @@ class Host:
                     vector = 9 if makes % 2 else 0x89  # make, then the key's break
                 self.post(vector)
                 self.irq_i += 1
+                self.want_irq()
                 if guest:
                     self.groups[a7 - 12] = key  # a7 at rt_irq_back: jsr rt_irq, movem d6-d7
                     self.posted_at = None       # back() resumes it, not done()
@@ -1492,11 +1551,9 @@ class Host:
                 key = self.groups.pop(stack, None)
                 if key and self.irq_i < len(self.irqs):
                     n = len(self.services)
-                    if n != self.visit_n:
-                        self.visit_n, self.visits = n, {}
                     # IRET returns before the instruction. Handler visits or
                     # services may make a new count eligible at this point.
-                    resume = (n, key[1], self.visits.get(key[1], 0))
+                    resume = (n, key[1], self.visit(key[1]))
                     if self.irqs[self.irq_i][:3] == resume:
                         post_group(stack + 12)
             except Exception as e:  # ctypes drops exceptions raised in hooks
@@ -1523,9 +1580,7 @@ class Host:
                 if self.irq_i == len(self.irqs) or len(self.services) == at[1]:
                     return
                 n = len(self.services)
-                if n != self.visit_n:
-                    self.visit_n, self.visits = n, {}
-                if self.irqs[self.irq_i][:3] == (n, at[0], self.visits.get(at[0], 0)):
+                if self.irqs[self.irq_i][:3] == (n, at[0], self.visit(at[0])):
                     post_group(self.r("a7") + 4)    # a7 at the poll: before jsr rt_irq
                     self.e.reg_write(U.M68K["pc"], self.syms["rt_irq"])
             except Exception as e:  # ctypes drops exceptions raised in hooks
@@ -1547,18 +1602,8 @@ class Host:
             if lab + "_np" not in self.syms:
                 raise ValueError(f"missing replay execution continuation: {lab}")
 
-        @U.CODE_CB
-        def executed(h, addr, size, user):
-            if self.sfx_cap:
-                return
-            n = len(self.services)
-            if n != self.visit_n:
-                self.visit_n, self.visits = n, {}
-            here = continuations[addr]
-            self.visits[here] = self.visits.get(here, 0) + 1
-
-        for a in continuations:
-            self.e.hook_range(U.HOOK_CODE, executed, a, a)
+        for a, lab in continuations.items():
+            native_site("watch_executed", a, lab)
 
         if rep is not None:
             @U.CODE_CB
@@ -1572,7 +1617,7 @@ class Host:
                     lab = rep.labels[point]
                     regs = tuple(self.r(r) & 0xffff for r in ("d1", "a4", "a5"))
                     resumed = rep.checkpoint(point, regs, len(self.services),
-                                             self.visits.get(lab, 0), done)
+                                             self.visit(lab), done)
                     self.e.write(sp + 4, struct.pack(">I", int(resumed)))
                 except Exception as error:
                     self.irq_lost = f"REP replay: {error}"
@@ -1583,8 +1628,10 @@ class Host:
         # static hooks (Unicorn retranslates on every hook change)
         for a in {a for t, _ in steps for a in at[t[0]]}:
             self.e.hook_range(U.HOOK_CODE, hit, a, a)
+        p.py = ctypes.cast(poll, ctypes.c_void_p).value
+        self.e.hooks.append(poll)
         for a in {a for _, lab, _, _ in self.irqs for a in at[lab]}:
-            self.e.hook_range(U.HOOK_CODE, poll, a, a)
+            native_site("watch_poll", a, canon[a])
         self.e.hook_range(U.HOOK_CODE, back, self.syms["rt_irq_back"], self.syms["rt_irq_back"])
         self.e.reg_write(U.M68K["sr"], 0x2700)
         self.e.reg_write(U.M68K["a7"], STACK_TOP)
@@ -1643,8 +1690,8 @@ class Host:
             if self.irq_i < len(self.irqs):
                 svc, lab, hits, vec = self.irqs[self.irq_i]
                 self.stalled += f"; next reference irq #{self.irq_i} (vector {vec:02X}h) at {lab} " \
-                                f"svc={svc} hits={hits}, here {self.visits.get(lab, 0)} visits " \
-                                f"since service event {self.visit_n}"
+                                f"svc={svc} hits={hits}, here {self.visit(lab)} visits " \
+                                f"since service event {len(self.services)}"
         if err:
             print(f"unicorn error {U.uc.uc_strerror(err).decode()} pc={self.r('pc'):x}")
             self.exit = -1
@@ -1905,9 +1952,12 @@ class ServiceLog(list):
         self.host, self.want = host, want
         self.check = ServiceCheck() if want is not None else None
         self.bad: str | None = None
+        self.polls = None   # memwatch.c struct polls: svc_n is this length (Host.run)
 
     def append(self, item) -> None:
         super().append(item)
+        if self.polls is not None:
+            self.polls.svc_n = len(self)
         if self.check is None or self.bad:
             return
         k = len(self) - 1
@@ -2635,11 +2685,11 @@ def check(milestone: str, timeout: int, amiga: Path | None, sabotage: str | None
     script["irqs"], script["releases"] = reference_inputs(trace, exact_releases=True)
     script["repeats"] = typematic(trace, script["keys"])
     script["idle"] = idle_stacks(trace)
-    summary = dict(kv.split("=", 1) for kv in (trace / "summary.txt").read_text().split())
     problems = rearm_problems() + overlay_problems(sabotage) + ems_guard_problems(elf, sabotage) + ems_irq_problems(elf, sabotage)
-    stale = int(summary.get("polls", "0"), 16) != fnv(POLLS.read_bytes())
+    stale, why = poll_change.stale(trace, POLLS.read_bytes())
+    print(f"reference: {why} (tools/poll_change.py)")
     if stale and not stale_polls:
-        problems.append("reference recorded with other poll points: rerun tools/reference.py --host")
+        problems.append(f"reference {why}: rerun tools/reference.py --host --stale")
     if problems:        # the lockstep would prove nothing: report them without running
         return problems
     if stale:

@@ -183,24 +183,27 @@ UNIT_TESTS = test_align test_align_convergence test_amiga_input test_block_bound
 	test_rep_replay test_replay_chords test_replay_events test_smc_flow \
 	test_dos_sda test_dos_search test_ems test_ems_restore_rows test_opl_delay test_far_return_protocol test_file_dates \
 	test_host_launch test_irq_footprint test_irq_in_service test_mouse_irq test_interrupt_frame_mask \
-	test_key_chords test_keyboard_prefix test_host_replay_visits test_replay_hooks \
+	test_key_chords test_keyboard_prefix test_host_replay_visits test_poll_change test_affected test_replay_hooks \
 	test_replay_run_isolation test_undefined_flags
 # The program block test in parts (tests/m68k_blocks.py --shard); BLOCK_JOBS bounds
 # the parts run at once when test-blocks runs alone.
 BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
-TESTS = t-lint t-decode t-guards $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
+TESTS = t-lint t-decode t-guards t-checks $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
 	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
+SAB_TESTS = t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
+	t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose \
+	t-sab-video-blocks t-sab-replay-visits
 test-sabotage: gen-check
-	@$(MAKE) -s -k -j$(JOBS) t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-		t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose \
-		t-sab-video-blocks
+	@$(MAKE) -s -k -j$(JOBS) $(SAB_TESTS)
 
+t-checks:
+	$(call RUN,checks,$(PYTHON) tests/test_checks.py)
 t-lint:
 	$(call RUN,lint,$(PYTHON) -m translator.check lint)
 t-decode:
@@ -226,6 +229,9 @@ t-sab-x86:
 	$(call RUN,sabotage-x86,$(PYTHON) tests/x86_sabotage.py)
 t-sab-m68k:
 	$(call RUN,sabotage-m68k,$(PYTHON) tests/m68k_sabotage.py)
+# the poll replay's counts (tests/memwatch.c) counted at the poll entry: caught
+t-sab-replay-visits:
+	$(call RUN,sabotage-replay-visits,$(PYTHON) tests/test_host_replay_visits.py --sabotage)
 t-sab-irq:
 	$(call RUN,sabotage-irq,$(PYTHON) tests/test_irq_footprint.py --sabotage)
 t-sab-opl:
@@ -345,6 +351,7 @@ host: gen-check build/host/wc2.elf
 HOST_MILESTONES = m1 m1b m2 m3 m4 m5 m5f m6
 t-host-%:
 	$(call RUN,host-$*,$(PYTHON) tests/host_run.py --milestone $* --timeout 20000)
+	@$(PYTHON) tools/affected.py record $*
 # The effect capture (src/runtime/sfx.c, HLE sfx_init at the game's sound init) against
 # tools/sfx_capture.py from the guest RAM there, in host lockstep to a milestone whose
 # reference has the current poll points, and its plants.
@@ -358,6 +365,25 @@ test-sfx-capture:
 	@$(MAKE) -s -k -j$(JOBS) t-sfx-capture $(SFX_PLANTS:%=t-sab-sfx-capture-%)
 test-host: host
 	@$(MAKE) -s -k -j$(JOBS) $(HOST_MILESTONES:%=t-host-%)
+# Change-scoped verification (tools/affected.py, open-work 46): the host milestones whose
+# reference ran a guest label whose generated text changed since that milestone last
+# passed (or whose other inputs changed), and the block differential on the changed labels
+# the corpus executed (build/gen current by its inputs digests; gen-check regenerates).
+.PHONY: affected test-affected
+affected: gen-check
+	@nice -n $(NICE) $(PYTHON) tools/affected.py plan
+test-affected: gen-check host
+	@goals=$$($(PYTHON) tools/affected.py plan --make) || exit 1; \
+	if [ -n "$$goals" ]; then $(MAKE) -s -k -j$(JOBS) $$goals; else echo "affected: nothing to run"; fi
+t-blocks-affected:
+	$(call RUN,blocks-affected,$(PYTHON) tests/m68k_blocks.py --only $$(cat tmp/checks/affected/blocks.txt))
+# host_run's plants (tests/host_run.py SABOTAGE) at a milestone, each caught: m1b, the
+# shortest that reaches the IRQ, EMS, keyboard and idle plants; m5 for irq-buffers.
+HOST_PLANT_MILESTONES = m1b m5
+t-sab-host-m5: host
+	$(call RUN,sabotage-host-m5,$(PYTHON) tests/host_run.py --milestone m5 --timeout 20000 --sabotage --plants irq-buffers)
+t-sab-host-%: host
+	$(call RUN,sabotage-host-$*,$(PYTHON) tests/host_run.py --milestone $* --timeout 20000 --sabotage)
 
 # AdLib FM on Paula (P6b.2), from X-Wing's Makefile (ba28410): the re-hoster
 # (src/platform/amiga/fm_paula.c) on the host references' OPL logs, checked against
@@ -439,11 +465,28 @@ test-amiga-speech: amiga
 test-amiga-sfx-cache: amiga
 	nice -n 10 $(PYTHON) tests/amiga_sfx_cache.py
 # Isolated audio changes (AGENTS.md "Validation scope"): the sound checks and their plants.
+AUDIO_TESTS = $(FM_MILESTONES:%=t-fm-paula-%) t-sab-fm-paula \
+	$(FM_UNITS:%=t-unit-test_fm_%) $(FM_UNITS:%=t-sab-fm-%) \
+	t-fm-effect t-sab-fm-effect t-fm-effect-asm t-sab-fm-effect-asm t-fx-play t-sab-fx-play \
+	t-sb-play t-sab-sb-play t-file-buffer t-sab-file-buffer
 gates-audio:
-	@$(MAKE) -s -k -j$(JOBS) $(FM_MILESTONES:%=t-fm-paula-%) t-sab-fm-paula \
-		$(FM_UNITS:%=t-unit-test_fm_%) $(FM_UNITS:%=t-sab-fm-%) \
-		t-fm-effect t-sab-fm-effect t-fm-effect-asm t-sab-fm-effect-asm t-fx-play t-sab-fx-play \
-		t-sb-play t-sab-sb-play t-file-buffer t-sab-file-buffer
+	@$(MAKE) -s -k -j$(JOBS) $(AUDIO_TESTS)
+
+# The tiered check runner (tools/checks.py, tests/checks.csv; open-work 46): results stored
+# in AmigaXDev's ledger by the digest of each check's declared inputs. TIER=0 or 1 limits a
+# run, NAMES= picks checks, FRESH=1 ignores the store; a phase gate: make check-run FRESH=1,
+# then make check-audit.
+.PHONY: status check-run check-audit print-checks
+status:
+	@$(PYTHON) tools/checks.py status $(if $(TIER),--tier $(TIER))
+check-run: gen-check host
+	@nice -n $(NICE) $(PYTHON) tools/checks.py run $(if $(TIER),--tier $(TIER)) $(if $(FRESH),--fresh) $(NAMES)
+check-audit: gen-check host
+	@nice -n $(NICE) $(PYTHON) tools/checks.py audit --sample $(or $(SAMPLE),3)
+# Every check target the runner covers (tests/test_checks.py holds tests/checks.csv to it).
+print-checks:
+	@echo $(TESTS) $(SAB_TESTS) $(HOST_MILESTONES:%=t-host-%) $(HOST_PLANT_MILESTONES:%=t-sab-host-%) \
+		$(sort $(AUDIO_TESTS)) t-sfx-capture $(SFX_PLANTS:%=t-sab-sfx-capture-%)
 
 # test-amiga (gate 5): the diagnostic replay image (tests/amiga_replay.py) replays
 # the host reference's interrupts, REP slices, 3DAh and PIT reads and clocks on the

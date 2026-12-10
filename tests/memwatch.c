@@ -141,3 +141,80 @@ bool watch_vram(void *uc, int type, uint64_t addr, int size, int64_t value, stru
     }
     return true;
 }
+
+/* The interrupt replay's poll points (host_run.Host.run): code hooks in C that
+ * count each guest label's executions since the last service event and pass a
+ * poll on to the Python hook (its replay) only when it can act: the next
+ * reference interrupt's service event, label and visit count match, a later
+ * service event passed it (the replay reports the loss), or a posted
+ * interrupt's poll is unwound (a7 at or above its posted_sp). The counts are
+ * the replay's (host_run.Host.visit): a label's count holds while its stamp is
+ * the current service event count, and reads 0 after one. */
+typedef void (*code_cb)(void *uc, uint64_t addr, uint32_t size, void *user);
+
+enum { REG_A7 = 8 };    /* tests/uc.py M68K["a7"] */
+
+struct polls {
+    int64_t svc_n;              /* host_run: len(services), set at each append */
+    int64_t *visits, *stamp;    /* per label */
+    int64_t want_svc, want_label, want_hits;   /* the next reference irq; label -1: none */
+    int64_t posted, posted_sp;  /* host_run.posted_at: set, its a7 */
+    int64_t sfx;                /* host_run.sfx_cap: the effect capture runs */
+    code_cb py;                 /* host_run's poll hook */
+    reg_read_fn reg_read;
+    int64_t seen, passed;
+};
+
+struct poll_site {
+    struct polls *p;
+    int64_t label;
+};
+
+static int64_t visits_of(const struct polls *p, int64_t k)
+{
+    return p->stamp[k] == p->svc_n ? p->visits[k] : 0;
+}
+
+void watch_executed(void *uc, uint64_t addr, uint32_t size, struct poll_site *s)
+{
+    struct polls *p = s->p;
+    (void)uc;
+    (void)addr;
+    (void)size;
+    if (p->sfx) {
+        return;
+    }
+    if (p->stamp[s->label] != p->svc_n) {
+        p->stamp[s->label] = p->svc_n;
+        p->visits[s->label] = 0;
+    }
+    ++p->visits[s->label];
+}
+
+void watch_poll(void *uc, uint64_t addr, uint32_t size, struct poll_site *s)
+{
+    struct polls *p = s->p;
+    ++p->seen;
+#ifdef PLANT_EARLY_COUNT    /* tests/test_host_replay_visits.py --sabotage: counted at the poll */
+    watch_executed(uc, addr, size, s);
+#endif
+    if (p->posted) {
+        uint32_t a7 = 0;
+        if (p->reg_read(uc, REG_A7, &a7) || a7 >= p->posted_sp) {
+            goto python;
+        }
+    }
+    if (p->want_label < 0 || p->sfx) {
+        return;
+    }
+    if (p->svc_n > p->want_svc) {
+        goto python;
+    }
+    if (p->svc_n != p->want_svc || s->label != p->want_label ||
+        visits_of(p, s->label) != p->want_hits) {
+        return;
+    }
+python:
+    ++p->passed;
+    p->py(uc, addr, size, NULL);
+}

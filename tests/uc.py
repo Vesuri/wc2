@@ -161,6 +161,20 @@ class Watch(C.Structure):
                 ("found", C.c_void_p), ("counted", C.c_int64), ("buffer_bits", C.c_int64)]
 
 
+class Polls(C.Structure):
+    """memwatch.c struct polls: the interrupt replay's poll filter."""
+    _fields_ = [("svc_n", C.c_int64), ("visits", C.c_void_p), ("stamp", C.c_void_p),
+                ("want_svc", C.c_int64), ("want_label", C.c_int64), ("want_hits", C.c_int64),
+                ("posted", C.c_int64), ("posted_sp", C.c_int64), ("sfx", C.c_int64),
+                ("py", C.c_void_p), ("reg_read", C.c_void_p),
+                ("seen", C.c_int64), ("passed", C.c_int64)]
+
+
+class PollSite(C.Structure):
+    """memwatch.c struct poll_site: a hooked address's label."""
+    _fields_ = [("p", C.c_void_p), ("label", C.c_int64)]
+
+
 def watch_lib():
     import subprocess
     if not os.path.exists(WATCH_LIB) or os.path.getmtime(WATCH_LIB) < os.path.getmtime(WATCH_SRC):

@@ -386,6 +386,23 @@ caller's DS where the I2 analysis cannot see it; host runs check, I3) and `irq-s
   generated write into a buffer byte between two handler reads of it; record
   `tmp/test/irq-monitor-<run>.json`; sabotage `irq-footprint`, `irq-sync`,
   `irq-bounds`).
+  The replay's poll points and continuations are C code hooks (`tests/memwatch.c`
+  `watch_poll`, `watch_executed`: the visit counts per label and service interval, the
+  Python replay called only where it can act; plant `make t-sab-replay-visits`), on
+  AmigaXDev's Unicorn with its code-hook index (`dee3ffe`). MEASURED 2026-12-10, every
+  host milestone at JOBS=4: 533 s of wall time (m5 446 s, m4 445 s), against about
+  48 minutes on 2026-12-09 (m5 2,733 s; from the run's log times).
+- Validation turnaround (open-work 46): `make status`, `check-run`, `check-audit` run
+  `tests/checks.csv` on AmigaXDev's result ledger (`tools/checks.py`, Ultima
+  Underworld's); `make affected`, `test-affected`: the host milestones whose reference ran
+  a changed generated label (`tools/affected.py`, from `t-host-%`'s records); a poll
+  change re-records only the references that ran a changed poll point
+  (`tools/poll_change.py`, `tools/reference.py --stale`, `trace/polls.csv`: for the
+  `WC2.EXE+14194` row of 2026-12-09 m5 alone, about 10 of the 21 minutes the full
+  re-record took; DERIVED from its file times). Measured, not taken: checking m1b's and
+  m2's snapshots inside m3's run (their routes nest event for event) would save their
+  runs (18 and 119 s) of the full lockstep's 1,581 CPU s and none of its wall time,
+  which m4 and m5 bound.
   `make test-amiga`: the same at m1b-logo on the A1200 model (FS-UAE,
   `amiga/milestone.gdb.in`), plus the shown screen (bitplanes, colour
   table) decoded against the reference framebuffer and DAC.
