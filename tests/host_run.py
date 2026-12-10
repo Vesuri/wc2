@@ -321,7 +321,7 @@ SABOTAGE = {
     "irq-state": "rt_irq_async restores no state block after the handler (I4)",
     "irq-sentinel": "rt_irq_async expects another sentinel CS:IP than its frame holds (I4)",
     "irq-offset": "rt_irq_async starts the private stack at 7FFEh, not IRQ_SP (the relocated compare)",
-    "keyon": "rt_out8 counts no AdLib key-on edge (its addq dropped)",
+    "keyon": "opl_keyon counts no AdLib key-on edge (its addq dropped)",
     "overlay": "the overlay stub table zeroed (machine.c overlay_row finds no overlay CS)",
     "pit": "the sixth PIT latch answered one above the fifth: a full period gone, STRAX's delay loop ends 5 latches early",
     "irq-footprint": "the monitor's footprint without the INT 08h handler's tick-count write row (I3)",
@@ -624,9 +624,9 @@ class Host:
                     planted.append(sp)
             self.idle_entry = idle_entry     # kept alive for the hook
             e.hook_range(U.HOOK_CODE, idle_entry, self.syms["rt_idle"], self.syms["rt_idle"])
-        if sabotage == "keyon":  # addq.b #1,(a0,d7.w) -> nop; nop
-            a = self.syms["rt_out8"]
-            code = e.read(a, 0x100)
+        if sabotage == "keyon":  # opl_keyon's addq.b #1,(a0,d7.w) -> nop; nop
+            a = self.syms["opl_keyon"]
+            code = e.read(a, 0x20)
             e.write(a + code.index(bytes.fromhex("52307000")), bytes.fromhex("4e714e71"))
         if sabotage == "overlay":
             n = int.from_bytes(e.read(self.syms["overlay_count"], 4), "big")

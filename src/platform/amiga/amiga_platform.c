@@ -391,8 +391,10 @@ static void exter_ack(void)
 }
 #endif
 
+extern void amiga_audio_tick(void);
 static ULONG cia_tick(void)
 {
+    amiga_audio_tick();             /* Audio.cpp: the note onsets due at this tick */
     ++amiga_ticks;
     if (rt_sfx_capturing) {
         ++amiga_ticks_held;

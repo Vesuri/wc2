@@ -1,6 +1,6 @@
 ## Wing Commander II — repository-level targets.
 
-.PHONY: all help test-host test-amiga test-amiga-speech test-amiga-sfx-cache t-sb-play t-sab-sb-play extract install inspect hash check-ref prepare-reference reference-staging compare \
+.PHONY: all help test-host test-amiga test-amiga-speech test-amiga-onsets t-sab-amiga-onsets test-amiga-sfx-cache t-sb-play t-sab-sb-play extract install inspect hash check-ref prepare-reference reference-staging compare \
 	reference-emulator reference map gen gen-check lint test test-decode test-x86 test-m68k test-blocks test-sabotage \
 	test-guards host amiga smoke size install-data test-install-data amiga-release amiga-diag whdload test-whdload test-release-workbench release release-check \
 	github-release test-release-installer gates-audio sound-fm sfx-price test-sfx-capture t-amiga-sfx clean
@@ -44,6 +44,7 @@ help:
 	@echo "  make test-host          gate 5 host: lockstep from the MZ entry to m1, m1b, m2, m3, m4, m5 and m6 (tests/host_run.py)"
 	@echo "  make test-amiga         gate 5: m1b replayed on the 68030 model (FS-UAE + GDB capture, AMIGA_CPU)"
 	@echo "  make test-amiga-speech  the intro's speech on Paula in the production image (68030 model)"
+	@echo "  make test-amiga-onsets  the FM note timing: key-on restarts on their CIA tick (68030 model); t-sab-amiga-onsets its plant"
 	@echo "  make test-amiga-sfx-cache  the effects ready before the first frame, and their cache (68030 model)"
 	@echo "  make gates-audio        the FM re-hoster against Nuked OPL on the host references' OPL logs,"
 	@echo "                          the FM unit checks, the effect render and player, and every plant (docs/sound-plan.md)"
@@ -459,6 +460,16 @@ t-sab-file-buffer:
 # every DSP block played, its samples in Chip, the speaker on (tests/amiga_speech.py).
 test-amiga-speech: amiga
 	nice -n 10 $(PYTHON) tests/amiga_speech.py
+# The FM note timing (open-work 49, X-Wing's 7b0d7bf): the production image through the
+# opening's music; key-on restarts started on their CIA tick, at most 1 late for 4 on it
+# (tests/amiga_onsets.py). t-sab-amiga-onsets: the image with every restart at the field
+# (PLANT=FIELD_ONSETS, its own build directory) must fail it.
+test-amiga-onsets: amiga
+	nice -n 10 $(PYTHON) tests/amiga_onsets.py
+t-sab-amiga-onsets: gen-check
+	mkdir -p build/amiga-plant-onsets && ln -sf ../../amiga/Makefile build/amiga-plant-onsets/Makefile
+	. amiga/env.sh && $(MAKE) -C build/amiga-plant-onsets REPO=../.. PLANT=FIELD_ONSETS
+	nice -n 10 $(PYTHON) tests/amiga_onsets.py --plant build/amiga-plant-onsets
 # The prerendered effects at the game's sound init (D15): ready before the first frame,
 # captured and cached on the first start, loaded without a capture on the next, another
 # key captured again (tests/amiga_sfx_cache.py).

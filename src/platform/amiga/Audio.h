@@ -27,6 +27,9 @@ public:
     static void service();
     // Vertical blank (in I/O windows Exec's VERTB chain): the commands on Paula.
     static void verticalBlank();
+    // Each CIA tick's entry, before the game's IRQ0 (amiga_platform.c cia_tick): the restarts
+    // due at this tick start (note timing, rt_opl_keyon_at).
+    static void tick();
 };
 
 #endif

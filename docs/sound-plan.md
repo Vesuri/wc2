@@ -83,6 +83,17 @@ Music stays enabled through the FM re-hoster in both effect modes.
   flight, 100 fields, one capture per build): about 5.0% with short loops and
   8.5% with the longer loops (+48 KB Chip). This samples audio cost, not a
   fixed-work frame-rate comparison.
+- Note timing (open-work 49, X-Wing's `7b0d7bf`): `rt_out8`'s `opl_keyon` also records
+  each channel's `rt_irq0_runs` at its last key-on edge (`rt_opl_keyon_at`, not in the
+  snapshot); the field task arms a music voice's key-on restart for the CIA tick
+  `ONSET_TICKS` (3) after its key-on's, and `Audio::tick` (top of `cia_tick`) starts it
+  from that tick's interrupt with the same DMA-off window: a constant 50 ms in place of
+  the field's 0-20 ms jitter on IRQ0's 60 Hz grid. A key-on older than `ONSET_SPAN` (6)
+  ticks, and the effects' and the speech block's voices, start at the vertical blank as
+  before; one the field task meets past its tick starts at once. MEASURED on the
+  opening's music (1,500 field tasks, 100 key-on edges, `make test-amiga-onsets`): 3
+  ticks 65 on their tick and 7 late, 2 ticks 54 and 19; the plant `t-sab-amiga-onsets`
+  (every restart at the field) 0 on their tick.
 - Key-on edges: `rt_opl_keyon` (`rt_out8`). Oracle in every host run
   (`check_opl`): AdLib writes per port and value = the reference's
   `ports.csv`; `rt_opl`, `rt_opl_keyon` = a recount of the host's writes;
