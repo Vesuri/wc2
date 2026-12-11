@@ -90,8 +90,19 @@ Items are in work order; numbers are identifiers and are not reused.
     44.6-44.8%, the fight 35.9-37.5% to 37.0-39.1% (overlapping); drawn frames every 200 ms
     in all twelve runs. About 26 of the ratio's 3,044 calls (fight) come from elsewhere and
     stay generated.
-    C5 rest: the multiply's hook overhead (its callers' far calls into a 30-instruction
-        routine).
+    C5 in part: the divide's and the multiply's shared entry made lean (`compute_maths.s`:
+    the overlap check a segment compare when the stack segment lies wholly past or below
+    the code, the arguments read in place, no register saves in the multiply). The
+    multiply native had been slower than the generated code (MEASURED 2026-12-10,
+    `tools/profile_tree.py` on an ab53 fight capture: 449 units a call over 7,026 calls,
+    the generated about 390; the cause the entry's checks, about 137 units over 9,141
+    calls, the sign and argument subroutines and the stub). MEASURED 2026-12-10 (`tmp`
+    session ab54, 3 runs an arm against the length's image): every maths label (the
+    stubs, `rt_hle_multiply`, `rt_hle_divide`, `mx_entry`, `mx_sign`, `mx_args`) 3.95-4.07%
+    of the fight's profile to 3.11-3.14%, quiet 4.24% to 3.24%; the multiply's share
+    with its part of the entry and sign about 2.4% against the generated 2.64-2.76%
+    (DERIVED from the calls' split); the limiter's wait fight 37.1-37.6% to 39.7-40.2%,
+    quiet 44.6-44.7% to 45.5-45.6%; drawn frames every 200 ms in all twelve runs.
     C6. Priced again: the per-tick callers `+48C63` and `+3D5F4` (not identified), EMS
         (`rt_ems_ds_miss`, `+15831`), geometry `+0DE57`.
     C2-C4 about 0.9 M of a drawn visit, C5 about 1.3 M more (DERIVED from the shares).

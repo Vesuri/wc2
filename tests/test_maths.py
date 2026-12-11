@@ -39,6 +39,7 @@ RUNS = ROOT / 'tmp/pc-runs'
 MILESTONES = tuple(os.environ.get('WC2_MATHS_MILESTONES', 'm4').split(','))
 HITS = 3
 RANDOM = int(os.environ.get('WC2_MATHS_RANDOM', '300'))
+END = {'divide': 0x92, 'multiply': 0x101}     # CS:0000 to the RETF's end (compute_maths.s)
 ROUTINES = {             # service: (entry, RETF), module offsets
     'divide': (0x0E9B4, 0x0EA41),
     'multiply': (0x0EA42, 0x0EAB0),
@@ -46,13 +47,21 @@ ROUTINES = {             # service: (entry, RETF), module offsets
 
 PLANTS = (
     ('divide', 'no TF decline', 'mx_entry:\n\ttst.b\tG_TF(a6)\n\tbne.s\t.bad\n', 'mx_entry:\n'),
-    ('divide', 'no SS decline', '\tcmp.w\t#$d001,d0\n\tbcc.s\t.bad0\n\tlsl.l\t#4,d0\n', '\tlsl.l\t#4,d0\n'),
-    ('divide', 'no low SP decline', '\tcmp.w\t#8,d7\n\tbcs.s\t.bad0\n', ''),
-    ('divide', 'no high SP decline', '\tcmp.w\t#$fff4,d7\n\tbhi.s\t.bad0\n', ''),
-    ('divide', 'no code check', '\tcmp.l\td6,d7\n\tbhi.s\t.bad0\t\t\t; SS:SP-8 to SP meets CS:0000 to the RETF\n', ''),
-    ('divide', 'BP not pushed', '\tmove.w\td6,1(a2,d7.w)\t\t; SS:SP-2: BP\n', ''),
-    ('divide', 'SI not pushed', '\tmove.w\ta4,3(a2,d7.w)\t\t; SI\n', ''),
-    ('divide', 'DI not pushed', '\tmove.w\ta5,5(a2,d7.w)\t\t; DI\n', ''),
+    ('divide', 'no SS decline', '\tcmp.w\t#$d001,G_SS(a6)\n\tbcc.s\t.bad\n', ''),
+    ('divide', 'no low SP decline', '\tcmp.w\t#$7ff7,d4\t\t; SP 8 or above (d4 = 7FFFh - SP)\n\tbgt.s\t.bad\n', ''),
+    ('divide', 'no high SP decline', '\tcmp.w\t#-$7ff5,d4\t\t; SP FFF4h or below\n\tblt.s\t.bad\n', ''),
+    ('divide', 'no code check', '\tbcs.s\t.bad\t\t\t; SS:SP-8 to SP meets CS:0000 to the RETF\n', ''),
+    ('divide', 'code check off by one', '\tbcs.s\t.bad\t\t\t; SS:SP-8 to SP meets CS:0000 to the RETF\n', '\tbls.s\t.bad\n'),
+    ('divide', 'stack past the code always', '\tbcc.s\t.ok\t\t\t; the stack segment past the code\n', '\tbra.s\t.ok\n'),
+    ('divide', 'stack past the code never', '\tbcc.s\t.ok\t\t\t; the stack segment past the code\n', '\tbra.s\t.bad\n'),
+    ('divide', 'stack below the code always', '\tbls.s\t.ok\t\t\t; the stack segment below it\n', '\tbra.s\t.ok\n'),
+    ('divide', 'stack below the code declined', '\tbls.s\t.ok\t\t\t; the stack segment below it\n', '\tbls.s\t.bad\n'),
+    ('multiply', 'SP below CS:0000 declined', '\tbls.s\t.ok\t\t\t; SS:SP at or below CS:0000\n', '\tbra.s\t.bad\n'),
+    ('multiply', 'SP below CS:0000 off by one', '\tbls.s\t.ok\t\t\t; SS:SP at or below CS:0000\n', '\tbcs.s\t.ok\n'),
+    ('multiply', 'b read at a', '\tmove.l\t-11(a2,d4.w),d7\t\t; b\n', '\tmove.l\t-9(a2,d4.w),d7\n'),
+    ('divide', 'BP not pushed', '\tmove.w\td6,1(a2,d4.w)\t\t; SS:SP-2: BP\n', ''),
+    ('divide', 'SI not pushed', '\tmove.w\ta4,3(a2,d4.w)\t\t; SI\n', ''),
+    ('divide', 'DI not pushed', '\tmove.w\ta5,5(a2,d4.w)\t\t; DI (MOVE clears the carry)\n', '\tandi.b\t#$fe,ccr\n'),
     ('divide', 'b = 0 handled', '\tbeq.s\t.no\t\t\t; b = 0\n', ''),
     ('divide', 'ES not set', '\tmove.w\td0,G_ES(a6)\t\t; ES n\n', ''),
     ('divide', 'CX n lost', '\tmove.w\td0,d1\t\t\t; a = 0: CX n (CH 0)\n', ''),
@@ -66,10 +75,10 @@ PLANTS = (
     ('divide', 'CMP 2, 1 PF', '\tmove.b\t#1,G_PF(a6)\n', '\tmove.b\t#3,G_PF(a6)\n'),
     ('divide', 'NEG AF', '\teor.b\td6,d7\t\t\t; 0 ^ DX ^ the result: AF in bit 4\n', ''),
     ('divide', 'NEG PF', '\tmove.b\td6,G_PF(a6)\n', '\tmove.b\td7,G_PF(a6)\n'),
-    ('multiply', 'AX pushed lost', '\tmove.w\td6,7(a2,d7.w)\t\t; SS:SP-8: PUSH AX\n', ''),
+    ('multiply', 'AX pushed lost', '\tmove.w\td6,7(a2,d4.w)\t\t; SS:SP-8: PUSH AX\n', ''),
     ('multiply', 'CX lost', '\tswap\td1\t\t\t; CX: the second word\n', ''),
     ('multiply', 'BX lost', '\tmove.w\td6,d3\t\t\t; BX: the low word\n', ''),
-    ('multiply', 'top byte lost', '\tor.l\td5,d6\t\t\t; bytes 1 to 4\n', ''),
+    ('multiply', 'top byte lost', '\tor.l\td2,d6\t\t\t; bytes 1 to 4\n', ''),
 )
 
 
@@ -189,6 +198,13 @@ def synthetic_cases(service, ram, regs):
     out.append(('SP FFF5h', *build(ram, regs, 5, 3, regs=dict(sp=0xFFF5)), False))
     out.append(('pushes in the module\'s code', *build(ram, regs, 5, 3, regs=dict(ss=seg_code, sp=0x40)), False))
     out.append(('pushes ending at CS:0000', *build(ram, regs, 5, 3, regs=dict(ss=seg_code - 1, sp=0x14)), False))
+    end = END[service]                                  # CS:0000 to the RETF's end
+    out.append(('SS at the code\'s end', *build(ram, regs, 5, 3, regs=dict(ss=seg_code + (end + 15) // 16, sp=8)), True))
+    out.append(('SS 64 KB below the code', *build(ram, regs, 5, 3, regs=dict(ss=seg_code - 0x1000, sp=0xFFF4)), True))
+    if service == 'multiply':                           # the arguments at CS:0004: the divide's code
+        out.append(('SS:SP at CS:0000', *build(ram, regs, 5, 3, regs=dict(ss=seg_code - 0x100, sp=0x1000)), True))
+    out.append(('pushes from the RETF\'s end', *build(ram, regs, 5, 3, regs=dict(ss=seg_code, sp=end + 8)), True))
+    out.append(('pushes one byte into the code', *build(ram, regs, 5, 3, regs=dict(ss=seg_code, sp=end + 7)), False))
     if service == 'divide':
         out.append(('b = 0', *build(ram, regs, 5, 0), False))
         out.append(('b = 0, a = 0', *build(ram, regs, 0, 0), False))
