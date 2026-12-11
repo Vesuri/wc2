@@ -30,7 +30,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 import uc as U  # noqa: E402
 from host_run import elf_load  # noqa: E402
 
-SRC = ROOT / "src/platform/amiga"
+SRC = ROOT / "src/audio"                # the shared audio (AmigaXDev's, vendored)
+PLAT = ROOT / "src/platform/amiga"       # port_config.h, port_entry.i, fx_play.c
 CAPTURE = ROOT / "tmp/sound/sfx-writes.csv"
 MAX = 10 * 16572                    # FM_EFFECT_RATE: the capture's 8 s and the tail
 WRITES = 4096                       # an effect's writes at most (the loops' 2,959)
@@ -84,10 +85,10 @@ def build_68k(out, asm_source):
     (out / "fx_test.c").write_text(HARNESS)
     (out / "fm_effect_run.s").write_text(asm_source)
     subprocess.run(["vasmm68k_mot", "-m68020", "-Felf", "-quiet", "-x", "-no-opt", "-nowarn=62",
-                    "-o", str(out / "fm_effect_run.o"), str(out / "fm_effect_run.s")], check=True)
+                    "-I" + str(PLAT), "-o", str(out / "fm_effect_run.o"), str(out / "fm_effect_run.s")], check=True)
     subprocess.run([str(TOOLS / "m68k-amiga-elf-gcc"), "-m68020", "-msoft-float", "-O2", "-ffreestanding",
                     "-nostdlib", "-fomit-frame-pointer", "-fno-tree-loop-distribute-patterns", "-Wall",
-                    "-Wextra", "-Werror", "-DFM_EFFECT_ASM", "-I" + str(SRC),
+                    "-Wextra", "-Werror", "-DFM_EFFECT_ASM", "-I" + str(SRC), "-I" + str(PLAT),
                     str(SRC / "fm_paula.c"), str(out / "fx_test.c"), str(out / "fm_effect_run.o"),
                     "-Wl,-Ttext=0x10000", "-Wl,-e,fx_init", "-o", str(out / "fx.elf")], check=True)
     return out / "fx.elf"
@@ -124,7 +125,7 @@ class Native:
     def __init__(self, out):
         lib = out / "fx_native.dylib"
         subprocess.run(["cc", "-shared", "-fPIC", "-O2", "-std=c99", "-Wall", "-Wextra", "-Werror",
-                        "-I", str(SRC), str(SRC / "fm_paula.c"), "-o", str(lib)], check=True)
+                        "-I", str(SRC), "-I", str(PLAT), str(SRC / "fm_paula.c"), "-o", str(lib)], check=True)
         self.lib = C.CDLL(str(lib))
         self.pool = (C.c_int8 * 65536)()
         self.lib.fm_init(self.pool, len(self.pool))

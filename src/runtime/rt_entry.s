@@ -648,6 +648,35 @@ opl_keyon:
 	move.l	rt_irq0_runs,(a0,d7.w*4)
 	rts
 
+; rt_out8's BDh write d6 (a0 rt_opl, d7 $bd), stored. In rhythm mode (bit 5) each drum bit 0-4
+; rising counts in rt_opl_keyon[10 + bit], and any in rt_opl_keyon[9] with its tick (fm_paula.h
+; FM_KEYS; AmigaXDev d88cf62's).
+opl_rhythm:
+	movem.l	d0-d1,-(a7)
+	move.b	(a0,d7.w),d0
+	move.b	d6,(a0,d7.w)
+	btst	#5,d6
+	beq.s	.done
+	btst	#5,d0
+	bne.s	.was
+	moveq	#0,d0
+.was:	not.b	d0
+	and.b	d6,d0
+	and.b	#$1f,d0
+	beq.s	.done
+	lea	rt_opl_keyon,a0
+	addq.b	#1,9(a0)
+	move.l	rt_irq0_runs,rt_opl_keyon_at+9*4
+	moveq	#10,d7
+.bit:	lsr.b	#1,d0
+	bcc.s	.next
+	addq.b	#1,(a0,d7.w)
+.next:	addq.w	#1,d7
+	tst.b	d0
+	bne.s	.bit
+.done:	movem.l	(a7)+,d0-d1
+	rts
+
 ; AdLib byte writes (and per channel the key-on edges, B0-B8 bit 5 rising)
 ; and the PIC's non-specific EOI here (ports.c); d7 and a0 clobbered.
 rt_out8:
@@ -677,6 +706,8 @@ rt_out8:
 	lea	rt_opl,a0
 	moveq	#0,d7
 	move.b	rt_opl_index,d7
+	cmp.b	#$bd,d7
+	beq	opl_rhythm
 	cmp.b	#$b0,d7
 	blo.s	.opl_store
 	cmp.b	#$b8,d7

@@ -308,8 +308,8 @@ extern volatile uint32_t rt_irq0_runs, rt_irq0_bios;  /* machine.c: IRQ0 deliver
 extern uint32_t rt_pit_divisor;    /* channel 0 reload, 1..65536 */
 extern uint8_t rt_opl[256];         /* AdLib registers as written (rt_entry.s rt_out8) */
 extern uint8_t rt_opl_index;
-extern uint8_t rt_opl_keyon[9];     /* per channel: key-on edges, wrapping (FM re-hoster) */
-extern uint32_t rt_opl_keyon_at[9]; /* per channel: rt_irq0_runs at its last key-on edge */
+extern uint8_t rt_opl_keyon[15];    /* key-on edges, wrapping: 0-8 the channels', 9-14 the rhythm drums' (fm_paula.h FM_KEYS) */
+extern uint32_t rt_opl_keyon_at[10]; /* per source (fm_paula.h FM_SOURCES): rt_irq0_runs at its last key-on edge */
 extern uint8_t rt_music_skip;        /* 1: HLE music_skip skips song starts */
 extern uint8_t rt_opl_delay_skip;    /* 1: HLE opl_delay skips STRAX.DRV's OPL settle wait (D18) */
 extern uint16_t rt_deliver_cs, rt_deliver_ip;

@@ -1,6 +1,14 @@
 /* Read-ahead for the game's files (file_buffer.h). */
 #include "file_buffer.h"
 
+/* The buffered bytes and the end mark dropped (one chained store with FILE_BUFFER_EOF_STOP,
+ * the order its port's objects have). */
+#if FILE_BUFFER_EOF_STOP
+#define FILL_DROP(b) ((b)->fill = (b)->ended = 0)
+#else
+#define FILL_DROP(b) ((b)->fill = 0, (b)->ended = 0)
+#endif
+
 static void copy(uint8_t *d, const uint8_t *s, uint32_t n)
 {
     while (n--) *d++ = *s++;
@@ -43,6 +51,9 @@ int32_t file_buffer_fill(struct file_buffer *b, int32_t f, uint8_t *dst, uint32_
         if (!b->data && want < FILE_BUFFER_BYTES) b->data = file_buffer_raw_alloc();
         if (want >= FILE_BUFFER_BYTES || !b->data) {
             r = file_buffer_raw_read(f, dst + got, want);
+#if FILE_BUFFER_EOF_STOP
+            b->ended = 0;                       /* a failed read marks no end */
+#endif
             if (r < 0) return -1;
             b->pos += (uint32_t)r;
             b->start = b->pos;
@@ -59,6 +70,9 @@ int32_t file_buffer_fill(struct file_buffer *b, int32_t f, uint8_t *dst, uint32_
         if (r == 0) break;
         b->fill = (uint32_t)r;
         got += file_buffer_take(b, dst + got, want);
+#if FILE_BUFFER_EOF_STOP
+        if (b->ended) break;                    /* no raw read past the end found */
+#endif
     }
     return (int32_t)got;
 }
@@ -87,8 +101,7 @@ int32_t file_buffer_seek(struct file_buffer *b, int32_t f, int32_t offset, int32
     }
     if (at < 0) return -1;
     b->pos = b->start = (uint32_t)at;
-    b->fill = 0;
-    b->ended = 0;
+    FILL_DROP(b);
     return at;
 }
 
@@ -99,10 +112,19 @@ int32_t file_buffer_sync(struct file_buffer *b, int32_t f)
         return -1;
     }
     b->start = b->pos;
-    b->fill = 0;
-    b->ended = 0;
+    FILL_DROP(b);
     return 0;
 }
+
+#if FILE_BUFFER_RELEASE
+int32_t file_buffer_release(struct file_buffer *b, int32_t f)
+{
+    if (file_buffer_sync(b, f) < 0) return -1;
+    if (b->data) file_buffer_raw_free(b->data);
+    b->data = 0;
+    return 0;
+}
+#endif
 
 int32_t file_buffer_moved(struct file_buffer *b, int32_t f)
 {

@@ -28,7 +28,7 @@ patch before its key-on).
 
 Writes, from the snapshot: tmp/sound/sfx/ID.csv in trace/opl.csv's format
 (ms,reg,value: the registers at 0 ms, then the effect's writes at their tick), the
-input of tools/fm_check.cpp; tmp/sound/sfx-capture.csv (id, the record chain,
+input of the shared fm-check; tmp/sound/sfx-capture.csv (id, the record chain,
 writes, ticks to the release, held); tmp/sound/sfx-writes.csv, X-Wing's format
 (tools/fm_effect_check.cpp, tests/test_fm_effect_asm.py): "# opl" the registers
 the captures start from, "# loop ID" for an effect still held at 8 s, then

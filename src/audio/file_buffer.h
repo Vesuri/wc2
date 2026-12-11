@@ -1,14 +1,11 @@
-/* Read-ahead for the game's files (amiga_platform.c plat_read, plat_seek). The game's
- * C library reads its files 512 bytes at a time (MEASURED: 5,982 of the 6,078 DOS
- * reads to m17 in the Sound Blaster reference sbhostb-20261202-113156), and every
- * dos.library call runs in an I/O window of the takeover (Wc2.cpp beginIO), which
- * hands the vectors back to Exec. A handle's reads therefore go through a buffer of
+/* Read-ahead for the game's files (the platform layer's plat_read, plat_seek). A game
+ * may read small pieces, a few bytes at a time, and every dos.library call runs in an
+ * I/O window of the takeover, which hands the vectors back to Exec. A handle's reads therefore go through a buffer of
  * FILE_BUFFER_BYTES filled in one Read: a read or a seek the buffer holds runs
  * without a window. A read the buffer cannot finish runs in one window, the rest
  * read straight into the caller's memory when it is at least the buffer's size.
  * A raw read that comes back short marks the file's end, and reads there return
- * what they get with no window: the game reads some files past their end (MEASURED:
- * 3,373 reads of 0 bytes to m17, 3,368 of them INPUT.SPL's before the combat film).
+ * what they get with no window: a game may read files past their end, often.
  *
  * The file position the game sees is `pos`; the real one is start + fill, always.
  * A seek outside the buffered span, any seek from the end, a write, a truncation
@@ -17,13 +14,16 @@
  * either end failing, a write's position, a file grown elsewhere) stay those of
  * the unbuffered calls. Plain C, no Amiga headers: the raw calls are the
  * platform's hooks below, each called inside its I/O window. */
-#ifndef WC2_FILE_BUFFER_H
-#define WC2_FILE_BUFFER_H
+#ifndef RT_FILE_BUFFER_H
+#define RT_FILE_BUFFER_H
 
 #include <stdint.h>
+#include "port_config.h"
 
-#ifndef FILE_BUFFER_BYTES          /* tools/file_buffer_sweep.py builds other sizes */
-#define FILE_BUFFER_BYTES 8192u
+/* The buffer's size is the port's measurement (port_config.h FILE_BUFFER_BYTES; a sweep
+ * may build other sizes with -DFILE_BUFFER_BYTES). */
+#if !defined(FILE_BUFFER_BYTES) || !defined(FILE_BUFFER_EOF_STOP) || !defined(FILE_BUFFER_RELEASE)
+#error "port_config.h: FILE_BUFFER_BYTES, FILE_BUFFER_EOF_STOP and FILE_BUFFER_RELEASE are required"
 #endif
 
 struct file_buffer {
@@ -65,5 +65,10 @@ int32_t file_buffer_sync(struct file_buffer *b, int32_t f);
 /* In a window, after a write or a truncation through this handle: pos from the
  * real position. 0, or -1 if it cannot be read. */
 int32_t file_buffer_moved(struct file_buffer *b, int32_t f);
+#if FILE_BUFFER_RELEASE
+/* In a window, before a large allocation: as sync, and the memory freed (the next
+ * fill allocates it again). 0, or -1 if the seek failed (the memory kept). */
+int32_t file_buffer_release(struct file_buffer *b, int32_t f);
+#endif
 
 #endif

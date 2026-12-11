@@ -146,14 +146,14 @@ per period (L44). Publication never feeds back into simulation; missed slots are
   OPL (ports 388h/389h); WC2.EXE drives the Sound Blaster DSP itself for the digitised
   speech (single-cycle DMA blocks, IRQ 7; the commands in `src/runtime/ports.c`).
 - **Music and effects**: STRAX.DRV runs translated into the runtime's OPL register shadow
-  (`rt_opl`); a Paula-only re-hoster (`fm_paula.c`, `Audio.cpp`, fed each field by
+  (`rt_opl`); a Paula-only re-hoster (AmigaXDev's `src/audio/fm_paula.c` and `paula_out.c`, `Audio.cpp`, fed each field by
   `amiga_audio_service`) never decides what sounds (L71). The one-shot effects are
   prerendered at the game's sound init, before the first scene, or loaded from `sfx.cache`
   without a capture, and played by `fx_play.c` (D13, D14, D15, [drivers.md](drivers.md) "FM effects").
   Level (D20): the loops store the chip's output `>> 6` (a noise table `>> 7`) and an
   effect's full volume is 32, so music and effects sit 6 dB below the speech's volume 64.
 - **Speech**: `plat_sb_block` hands each DSP block to `Audio.cpp`, which converts it to
-  signed samples in one of two 64 KiB Chip blocks; `sb_play.c` (X-Wing's) plays it on Paula
+  signed samples in one of two 64 KiB Chip blocks; `src/audio/sb_play.c` (shared, X-Wing's) plays it on Paula
   voice 3 from the next field, the FM re-hoster giving that voice up while it plays, at
   volume 64 with the DSP speaker on (D1h); the next block, which the game starts at the
   last one's IRQ 7, is latched behind it without a restart. IRQ 7 comes at length / rate from the block
@@ -236,7 +236,7 @@ field 1,953 after a repeated Esc on the Amiga is therefore not the original's qu
 
 Each guest DOS file call (open, create, write, delete, directory) is one dos.library call
 in its own I/O window, relative to the current directory (L7). Reads and seeks go through
-an 8 KiB read-ahead per handle (`file_buffer.c`, X-Wing `00183a9` and `fdd5436`): a read
+an 8 KiB read-ahead per handle (`src/audio/file_buffer.c`, shared, X-Wing `00183a9` and `fdd5436`): a read
 or seek inside the buffered span, or a read at a file's end a short raw read marked, runs
 with no window; seeks outside it, writes, creations, deletions and truncations drop the
 buffers and the mark, so DOS's results stay those of the unbuffered calls. Its buffers

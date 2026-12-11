@@ -27,9 +27,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
-from test_fm_quality import Voice  # noqa: E402
+from test_fx_play import Voice  # noqa: E402
 
-SRC = ROOT / 'src/platform/amiga'
+SRC = ROOT / 'src/audio'                # the shared audio (AmigaXDev's, vendored)
+PLAT = ROOT / 'src/platform/amiga'       # port_config.h, port_entry.i, fx_play.c
 VOICE, VOLUME = 3, 64                           # sb_play.h SB_VOICE, SB_VOLUME
 CLOCK = {0: 3546895, 1: 3579545}                # Paula's colour clock, PAL and NTSC
 FIELD_CLOCKS = {0: 313 * 227, 1: 263 * 227.5}   # colour clocks a field
@@ -195,7 +196,7 @@ def main():
                 paths.append(str(path))
             dll = Path(tmp) / 'sb.so'
             subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-std=c99', '-Wall', '-Wextra', '-Werror',
-                            '-I', str(SRC), *paths, '-o', str(dll)], check=True)
+                            '-I', str(SRC), '-I', str(PLAT), *paths, '-o', str(dll)], check=True)
             try:
                 checks(C.CDLL(str(dll)))
             except AssertionError as e:

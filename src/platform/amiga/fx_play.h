@@ -28,7 +28,7 @@ struct fx_driver {
  * capture's ticks, FX_TICK_SAMPLES each); `silence` 4 zero Chip bytes. An id
  * with no sample stays on the FM re-hoster. */
 #define FX_EFFECT_BYTES 131068
-#define FX_TICK_SAMPLES(ticks) ((ticks) * 21267u / 77u)   /* fm_paula.c FX_TICK_NUM / FX_TICK_DEN */
+#define FX_TICK_SAMPLES(ticks) ((ticks) * FM_EFFECT_TICK_NUM / FM_EFFECT_TICK_DEN)   /* port_config.h */
 void fx_effect(uint8_t id, const int8_t *pcm, uint32_t bytes, uint8_t volume, uint32_t end,
                const int8_t *silence);
 /* One-shot effects fm_effect does not match (tools/fm_effect_check.cpp, which

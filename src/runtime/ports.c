@@ -28,15 +28,15 @@ void rt_sfx_pit_reset(void)
 uint32_t rt_pit_divisor = 0x10000;
 
 /* AdLib: index register, the written OPL2 register file (D10) and the key-on
- * edges per channel (fm_paula.c); rt_out8 (rt_entry.s) answers its byte
+ * edges per channel (src/audio/fm_paula.c); rt_out8 (rt_entry.s) answers its byte
  * writes. */
 uint8_t rt_opl_index;
 uint8_t rt_opl[256];
-uint8_t rt_opl_keyon[9];
+uint8_t rt_opl_keyon[15];
 /* per channel: rt_irq0_runs at its last key-on edge (the platform starts the note from
  * that tick, AmigaXDev share/dos-runtime/PORT.md); not in the snapshot: a restored key-on
  * is older than the field and starts at the field's start */
-__attribute__((aligned(4))) uint32_t rt_opl_keyon_at[9];
+__attribute__((aligned(4))) uint32_t rt_opl_keyon_at[10];
 /* Music skip (annotations/hle.csv music_skip, rt_hle_music_skip): 1, a play
  * of a music record starts no song; 0 runs the guest code. Music stays
  * enabled by default (user 2026-10-15; docs/sound-plan.md). */

@@ -2,11 +2,12 @@ group,inputs
 make,Makefile amiga/env.sh
 translator,translator/**/* port/**/*.py @make
 runtime,src/runtime/* src/platform/host/* tests/*.c tests/*.s tests/host_run.py tests/irq_monitor.py tests/rep_replay.py tests/uc.py
+audio,src/audio/*
 amiga,src/platform/amiga/**/* amiga/Makefile amiga/*.sh amiga/*.gdb
 toolchain,~/.local/opt/bin/m68k-amiga-elf-gcc ~/.local/vasmm68k_mot ~/.local/share/amiga/unicorn/lib/libunicorn.2.dylib
 annotations,annotations
 gen,build/gen/*
-everything,@translator @runtime @amiga @toolchain @annotations @gen tests/*.py tests/*.csv tools/*.py tools/*.cpp tools/*.json
+everything,@translator @runtime @audio @amiga @toolchain @annotations @gen tests/*.py tests/*.csv tools/*.py tools/*.cpp tools/*.json
 corpus,reference/milestones.csv ref/WING2 tmp/pc-runs/ref-m0-a/trace/snap-m0-0/ram.bin
 hostlock,@everything @corpus build/host/wc2.elf
-nuked,tools/vendor/dosbox-x/src/hardware/nukedopl.cpp tools/vendor/dosbox-x/src/hardware/nukedopl.h
+nuked,tools/vendor/dosbox-x/src/hardware/nukedopl.cpp tools/vendor/dosbox-x/src/hardware/nukedopl.h ~/.local/share/amiga/dos-runtime/tools/fm-check ~/.local/share/amiga/dos-runtime/tools/fm_check.cpp

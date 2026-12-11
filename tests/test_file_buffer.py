@@ -23,7 +23,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / 'src/platform/amiga'
+SRC = ROOT / 'src/audio'                # the shared audio (AmigaXDev's, vendored)
+PLAT = ROOT / 'src/platform/amiga'       # port_config.h, port_entry.i, fx_play.c
 BYTES = 8192
 
 HOOKS = r'''
@@ -300,14 +301,14 @@ def main():
               'error-count': ('        if (r < 0) return -1;\n        b->ended',
                               '        if (r < 0) break;\n        b->ended'),
               'moved': ('    b->pos = b->start = (uint32_t)at;\n    return 0;', '    return 0;'),
-              'end-keeps': ('    b->pos = b->start = (uint32_t)at;\n    b->fill = 0;\n    b->ended = 0;\n    return at;',
+              'end-keeps': ('    b->pos = b->start = (uint32_t)at;\n    FILL_DROP(b);\n    return at;',
                             '    b->pos = (uint32_t)at;\n    b->ended = 0;\n    return at;'),
               'ended-full': ('b->ended = (uint32_t)r < FILE_BUFFER_BYTES;', 'b->ended = 1;'),
               'ended-never': ('b->ended = (uint32_t)r < FILE_BUFFER_BYTES;', 'b->ended = 0;'),
               'ended-direct': ('b->ended = (uint32_t)r < want;', 'b->ended = 1;'),
-              'ended-sync': ('    b->fill = 0;\n    b->ended = 0;\n    return 0;\n}\n\nint32_t file_buffer_moved',
-                             '    b->fill = 0;\n    return 0;\n}\n\nint32_t file_buffer_moved'),
-              'ended-seek': ('    b->fill = 0;\n    b->ended = 0;\n    return at;', '    b->fill = 0;\n    return at;')}
+              'ended-sync': ('    b->start = b->pos;\n    FILL_DROP(b);\n    return 0;',
+                             '    b->start = b->pos;\n    b->fill = 0;\n    return 0;'),
+              'ended-seek': ('    FILL_DROP(b);\n    return at;', '    b->fill = 0;\n    return at;')}
     cases = plants.items() if '--sabotage' in sys.argv else [('normal', None)]
     missed = []
     (ROOT / 'tmp').mkdir(exist_ok=True)
@@ -323,7 +324,7 @@ def main():
             hooks.write_text(HOOKS)
             dll = Path(tmp) / 'fb.so'
             subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-std=c99', '-Wall', '-Wextra', '-Werror',
-                            '-I', str(SRC), str(path), str(hooks), '-o', str(dll)], check=True)
+                            '-I', str(SRC), '-I', str(PLAT), str(path), str(hooks), '-o', str(dll)], check=True)
             try:
                 checks(C.CDLL(str(dll)))
             except AssertionError as e:

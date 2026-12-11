@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""The FM note timing on Paula (make test-amiga-onsets, open-work 49): the
-production image on the 68030 model, started from the Shell, runs the opening's
-music for FIELDS field tasks (Audio::service), then reports the OPL key-on edges
-(rt_opl_keyon), the Paula restarts and, of the key-on restarts armed for a CIA
-tick (Audio.cpp, rt_opl_keyon_at), those started on their tick and those late.
+"""The FM note timing on Paula (make test-amiga-onsets): the production image on
+the 68030 model, started from the Shell, runs the opening's music for FIELDS field
+tasks (Audio::service), then reports the OPL key-on edges (rt_opl_keyon), the Paula
+restarts and the shared backend's counts (src/audio/paula_out.c po_stats): key-on
+restarts started at their time (their IRQ0 tick, rt_opl_keyon_at, plus the delay),
+those whose time had passed when the field task met them (late), those with no tick
+kept (untimed), and the latest a timed start came after its time.
 
-Pass: key-on edges and restarts above 0, at least MIN_ON on their tick, at most
-1 late for 4 on it (the late ones: the field task, which runs at a poll point,
-met the key-on past its tick, or a newer key-on came first). The plant
-(--plant, make t-sab-amiga-onsets) runs an image built with
-WC2_PLANT_FIELD_ONSETS, every restart at the field again, and must fail: none
-on a tick.
+Pass: key-on edges and restarts above 0, at least MIN_ON at their time, at most 1
+late for 4 at it (the late ones: the field task, which runs at a poll point, met the
+key-on past its time), none untimed, and no timed start more than half a tick
+(LINES_MAX) after its time: a start comes at the first interrupt at or after its
+time, the tick's own when that runs on time (MEASURED on the opening's music: 45
+timed, 0 late, at most 103 lines after their time; INFERRED: a tick entered late,
+held by a masked section). The plant (--plant, make t-sab-amiga-onsets) runs an
+image built with WC2_PLANT_FIELD_ONSETS, no key-on's tick known, and must fail.
 
 Exit 0 on PASS (or, with --plant, on the plant caught).
 Usage: tests/amiga_onsets.py [--plant DIR] [--fields N] [--keep]
@@ -30,6 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TIMEOUT = 900               # wall seconds; a timeout fails
 MIN_ON = 20
+LINES_MAX = 130             # half a 60 Hz tick: a start that slips to the next tick is 260
 
 FIXTURE = r'''set pagination off
 set confirm off
@@ -61,8 +66,8 @@ while $k < 9
   set $keyons = $keyons + rt_opl_keyon[$k]
   set $k = $k + 1
 end
-printf "WC2_AUDIO ticks=%u irq0=%u keyons=%u restarts=%u\n", amiga_ticks, rt_irq0_runs, $keyons, amiga_audio_restarts
-printf "WC2_ONSETS on_tick=%u late=%u\n", amiga_audio_onsets, amiga_audio_onsets_late
+printf "WC2_AUDIO ticks=%u irq0=%u keyons=%u restarts=%u\n", amiga_ticks, rt_irq0_runs, $keyons, po_stats.restarts
+printf "WC2_ONSETS timed=%u late=%u untimed=%u lines_max=%u stale=%u\n", po_stats.timed, po_stats.late, po_stats.untimed, po_stats.lines_max, po_stats.stale
 quit 0
 '''
 
@@ -70,20 +75,24 @@ quit 0
 def verdict(log: str) -> tuple[list[str], int]:
     """The problems and the count on their tick (-1: no report)."""
     a = re.search(r'^WC2_AUDIO ticks=(\d+) irq0=(\d+) keyons=(\d+) restarts=(\d+)$', log, re.M)
-    o = re.search(r'^WC2_ONSETS on_tick=(\d+) late=(\d+)$', log, re.M)
+    o = re.search(r'^WC2_ONSETS timed=(\d+) late=(\d+) untimed=(\d+) lines_max=(\d+) stale=(\d+)$', log, re.M)
     if not a or not o:
         return ['no report: ' + ' | '.join(log.splitlines()[-12:])], -1
     print(a.group(0))
     print(o.group(0))
     keyons, restarts = int(a.group(3)), int(a.group(4))
-    on, late = int(o.group(1)), int(o.group(2))
+    on, late, untimed, lines = int(o.group(1)), int(o.group(2)), int(o.group(3)), int(o.group(4))
     out = []
     if not keyons or not restarts:
         out.append(f'no music: {keyons} key-on edges (wrapping per channel), {restarts} restarts')
     if on < MIN_ON:
-        out.append(f'{on} key-on restarts on their tick (at least {MIN_ON})')
+        out.append(f'{on} key-on restarts at their time (at least {MIN_ON})')
     if late * 4 > on:
-        out.append(f'{late} late for {on} on their tick (at most 1 for 4)')
+        out.append(f'{late} late for {on} at their time (at most 1 for 4)')
+    if untimed:
+        out.append(f'{untimed} key-on restarts with no tick kept')
+    if lines > LINES_MAX:
+        out.append(f'a timed start {lines} lines after its time (at most {LINES_MAX})')
     return out, on
 
 
@@ -134,7 +143,7 @@ def main() -> int:
         print('FAIL:', p)
     if found:
         return 1
-    print('PASS: key-on restarts start on their CIA tick')
+    print('PASS: key-on restarts start at their tick plus the delay')
     if not args.keep:
         shutil.rmtree(run)
     return 0

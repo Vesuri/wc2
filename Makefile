@@ -175,8 +175,7 @@ SHARDS = forms.0/8 forms.1/8 forms.2/8 forms.3/8 forms.4/8 forms.5/8 forms.6/8 f
 # Unit tests (docs/upstream.md lists the deferred ones); test_load_image needs ref/.
 UNIT_TESTS = test_align test_align_convergence test_amiga_input test_block_boundary test_c2p_vga test_video_blocks \
 	test_byteorder_entries test_carry_entries test_compact test_copy_audit test_cost_meter \
-	test_display_queue test_dosbox_retf test_fixture_inputs test_fm_allocation \
-	test_fm_cache test_fm_envelope test_fm_phase test_fm_quality test_fm_render \
+	test_display_queue test_dosbox_retf test_fixture_inputs \
 	test_gate_runner test_helper_branches test_hunk_size test_joystick_cli \
 	test_joystick_events test_joystick_link test_load_image test_joystick_recorder test_joystick_replay \
 	test_jump_fusion test_key_release test_m68k_assembly test_next_branch \
@@ -413,47 +412,43 @@ t-sab-host-m5: host
 t-sab-host-%: host
 	$(call RUN,sabotage-host-$*,$(PYTHON) tests/host_run.py --milestone $* --timeout 20000 --sabotage)
 
-# AdLib FM on Paula (P6b.2), from X-Wing's Makefile (ba28410): the re-hoster
-# (src/platform/amiga/fm_paula.c) on the host references' OPL logs, checked against
-# Nuked OPL from the DOSBox-X tree (tools/build_dosbox_x.sh links tools/vendor/dosbox-x).
-# m4's log holds m1b-m3's (the keyed route to the first flight frame); m5's the quarters,
-# the flight and the landing, m6's the quarters terminal (both from WC2 Origin -k s1 m0);
-# mx1 and mx2 are the exit routes.
+# AdLib FM on Paula (P6b.2): the shared re-hoster (src/audio/fm_paula.c, AmigaXDev's) on the
+# host references' OPL logs through AmigaXDev's shared gate (dos-runtime tools/fm-check: each
+# voice per field against Nuked OPL rendering the channels it plays, level within 3 dB on 95%,
+# pitch within 10 cents on 99%), Nuked from the DOSBox-X tree (tools/build_dosbox_x.sh links
+# tools/vendor/dosbox-x). m4's log holds m1b-m3's (the keyed route to the first flight frame);
+# m5's the quarters, the flight and the landing, m6's the quarters terminal (both from WC2
+# Origin -k s1 m0); mx1 and mx2 are the exit routes.
 NUKED = tools/vendor/dosbox-x/src/hardware
+FM_CHECK = $(HOME)/.local/share/amiga/dos-runtime/tools/fm-check -c src/platform/amiga -k $(NUKED)
 FM_MILESTONES = m4 m5 m6 mx1 mx2
 FM_OPL = tmp/pc-runs/host-$(1)/trace/opl.csv
-build/tools/fm_check: tools/fm_check.cpp src/platform/amiga/fm_paula.c src/platform/amiga/fm_paula.h
-	mkdir -p build/tools
-	cc -O2 -std=c99 -Wall -Wextra -Werror -c -o build/tools/fm_paula.o src/platform/amiga/fm_paula.c
-	c++ -O2 -std=c++17 -Isrc/platform/amiga -I$(NUKED) -o $@ $< build/tools/fm_paula.o $(NUKED)/nukedopl.cpp
-sound-fm: build/tools/fm_check
+sound-fm:
 	mkdir -p tmp/sound
-	-for m in $(FM_MILESTONES); do build/tools/fm_check $(call FM_OPL,$$m) tmp/sound/$$m-paula.wav; done
-t-fm-paula-%: build/tools/fm_check
+	-for m in $(FM_MILESTONES); do $(FM_CHECK) $(call FM_OPL,$$m) tmp/sound/$$m-paula.wav; done
+t-fm-paula-%:
 	@mkdir -p tmp/sound
-	$(call RUN,fm-paula-$*,build/tools/fm_check $(call FM_OPL,$*) tmp/sound/$*-paula.wav)
-t-sab-fm-paula: build/tools/fm_check
+	$(call RUN,fm-paula-$*,$(FM_CHECK) $(call FM_OPL,$*) tmp/sound/$*-paula.wav)
+t-sab-fm-paula:
+	@mkdir -p tmp/test
 	$(call RUN,sabotage-fm-paula,sh -c 'for s in pitch level; do \
-		! build/tools/fm_check $(call FM_OPL,m2) tmp/test/fm-sabotage.wav --sabotage $$s || exit 1; done')
-FM_UNITS = quality render phase envelope allocation cache
-t-sab-fm-%:
-	$(call RUN,sabotage-fm-$*,$(PYTHON) tests/test_fm_$*.py --sabotage)
+		! $(FM_CHECK) $(call FM_OPL,m2) tmp/test/fm-sabotage.wav --sabotage $$s || exit 1; done')
 # The FM effects priced on the live re-hoster (D13): each effect's OPL
 # writes from the original game code and STRAX.DRV under Unicorn (tools/sfx_capture.py,
-# the m4 host reference's flight snapshot), each through fm_check; a report, no gate
-# (fm_check's pitch needs steady notes, and the driver moves every effect's pitch a tick).
-sfx-price: build/tools/fm_check
+# the m4 host reference's flight snapshot), each through fm-check; a report, no gate
+# (fm-check's pitch needs steady notes, and the driver moves every effect's pitch a tick).
+sfx-price:
 	mkdir -p tmp/sound/sfx-paula
 	nice -n $(NICE) $(PYTHON) tools/sfx_capture.py > tmp/sound/sfx-capture.txt
 	for f in tmp/sound/sfx/*.csv; do n=$$(basename $$f .csv); \
-		nice -n $(NICE) build/tools/fm_check $$f tmp/sound/sfx-paula/$$n.wav | sed "s|^|$$n |"; \
+		nice -n $(NICE) $(FM_CHECK) $$f tmp/sound/sfx-paula/$$n.wav | sed "s|^|$$n |"; \
 	done | sort -n > tmp/sound/sfx-price.txt; cat tmp/sound/sfx-price.txt
 # Prerendered effects (D13) against Nuked OPL on the original's captures
 # (tools/sfx_capture.py from the m4 flight snapshot); WAVs in tmp/sound/sfx-wav.
-build/tools/fm_effect_check: tools/fm_effect_check.cpp src/platform/amiga/fm_paula.c src/platform/amiga/fm_paula.h src/platform/amiga/fx_play.h
+build/tools/fm_effect_check: tools/fm_effect_check.cpp src/audio/fm_paula.c src/audio/fm_paula.h src/platform/amiga/port_config.h src/platform/amiga/fx_play.h
 	@mkdir -p build/tools
-	cc -O2 -std=c99 -Wall -Wextra -Werror -c -o build/tools/fm_effect_paula.o src/platform/amiga/fm_paula.c
-	c++ -O2 -std=c++17 -Isrc/platform/amiga -I$(NUKED) -o $@ $< build/tools/fm_effect_paula.o $(NUKED)/nukedopl.cpp
+	cc -O2 -std=c99 -Wall -Wextra -Werror -Isrc/audio -Isrc/platform/amiga -c -o build/tools/fm_effect_paula.o src/audio/fm_paula.c
+	c++ -O2 -std=c++17 -Isrc/audio -Isrc/platform/amiga -I$(NUKED) -o $@ $< build/tools/fm_effect_paula.o $(NUKED)/nukedopl.cpp
 tmp/sound/sfx-writes.csv: tools/sfx_capture.py
 	mkdir -p tmp/sound
 	nice -n $(NICE) $(PYTHON) tools/sfx_capture.py > tmp/sound/sfx-capture.txt
@@ -487,10 +482,10 @@ t-sab-file-buffer:
 # every DSP block played, its samples in Chip, the speaker on (tests/amiga_speech.py).
 test-amiga-speech: amiga
 	nice -n 10 $(PYTHON) tests/amiga_speech.py
-# The FM note timing (open-work 49, X-Wing's 7b0d7bf): the production image through the
-# opening's music; key-on restarts started on their CIA tick, at most 1 late for 4 on it
-# (tests/amiga_onsets.py). t-sab-amiga-onsets: the image with every restart at the field
-# (PLANT=FIELD_ONSETS, its own build directory) must fail it.
+# The FM note timing (src/audio/paula_out.c): the production image through the opening's
+# music; key-on restarts started at their IRQ0 tick plus the delay, at most 1 late for 4 at
+# it, none untimed (tests/amiga_onsets.py). t-sab-amiga-onsets: the image with no key-on's
+# tick known (PLANT=FIELD_ONSETS, its own build directory) must fail it.
 test-amiga-onsets: amiga
 	nice -n 10 $(PYTHON) tests/amiga_onsets.py
 t-sab-amiga-onsets: gen-check
@@ -504,7 +499,6 @@ test-amiga-sfx-cache: amiga
 	nice -n 10 $(PYTHON) tests/amiga_sfx_cache.py
 # Isolated audio changes (AGENTS.md "Validation scope"): the sound checks and their plants.
 AUDIO_TESTS = $(FM_MILESTONES:%=t-fm-paula-%) t-sab-fm-paula \
-	$(FM_UNITS:%=t-unit-test_fm_%) $(FM_UNITS:%=t-sab-fm-%) \
 	t-fm-effect t-sab-fm-effect t-fm-effect-asm t-sab-fm-effect-asm t-fx-play t-sab-fx-play \
 	t-sb-play t-sab-sb-play t-file-buffer t-sab-file-buffer
 gates-audio:

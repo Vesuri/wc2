@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The read-ahead's size (src/platform/amiga/file_buffer.h FILE_BUFFER_BYTES) swept
+"""The read-ahead's size (src/platform/amiga/port_config.h FILE_BUFFER_BYTES) swept
 over a reference run's own file calls (docs/perf-method.md, "File read-ahead").
 
   python3 tools/file_buffer_sweep.py EVENTS.csv GAME_DIR [--sizes 1,2,4,8,16,32]
@@ -27,7 +27,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / 'src/platform/amiga'
+SRC = ROOT / 'src/audio'                # the shared read-ahead (AmigaXDev's)
+PLAT = ROOT / 'src/platform/amiga'       # port_config.h
 MAX_FILES = 32
 
 HOOKS = r'''
@@ -253,7 +254,7 @@ def main():
             hooks.write_text(HOOKS)
             dll = Path(tmp) / f'sweep{kib}.so'
             subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-std=c99', '-Wall', '-Wextra', '-Werror',
-                            f'-DFILE_BUFFER_BYTES={kib * 1024}u', '-I', str(SRC),
+                            f'-DFILE_BUFFER_BYTES={kib * 1024}u', '-I', str(SRC), '-I', str(PLAT),
                             str(SRC / 'file_buffer.c'), str(hooks), '-o', str(dll)], check=True)
             r = replay(C.CDLL(str(dll)), run)
             w = r['read_windows'] + r['seek_windows']

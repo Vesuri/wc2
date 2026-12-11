@@ -3,10 +3,10 @@
 
 #include "Util.h"
 
-// AdLib FM on Paula (docs/sound-plan.md): the FM re-hoster (fm_paula.c) turns
-// the guest's OPL registers into four voice commands in the main program at
-// each vertical blank; the vertical blank stages them on Paula. DMA stays on,
-// silence is volume 0; a key-on restarts its channel's loop.
+// AdLib FM on Paula (docs/sound-plan.md): the FM re-hoster (src/audio/fm_paula.c) turns
+// the guest's OPL registers into four voice commands in the field task; the shared Paula
+// backend (src/audio/paula_out.c) plays them a fixed delay later, a key-on's restart from its
+// IRQ0 tick. DMA stays on, silence is volume 0.
 class Audio {
 public:
     // The Chip loop pool and the re-hoster (before the takeover); false
@@ -25,10 +25,10 @@ public:
     // The field task after a vertical blank (plat_service; in I/O windows a
     // software interrupt, Wc2.cpp): the next commands.
     static void service();
-    // Vertical blank (in I/O windows Exec's VERTB chain): the commands on Paula.
+    // Vertical blank (in I/O windows Exec's VERTB chain): the commands due on Paula.
     static void verticalBlank();
-    // Each CIA tick's entry, before the game's IRQ0 (amiga_platform.c cia_tick): the restarts
-    // due at this tick start (note timing, rt_opl_keyon_at).
+    // Each CIA tick's entry, before the game's IRQ0 (amiga_platform.c cia_tick): the tick's
+    // time for its key-ons (rt_opl_keyon_at), and the restarts and steps due.
     static void tick();
 };
 

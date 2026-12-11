@@ -28,13 +28,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
-from test_fm_quality import Voice  # noqa: E402
 
-SRC = ROOT / 'src/platform/amiga'
+SRC = ROOT / 'src/audio'                # the shared audio (AmigaXDev's, vendored)
+PLAT = ROOT / 'src/platform/amiga'       # port_config.h, port_entry.i, fx_play.c
 PERIOD = {0: 214, 1: 216}           # FM_EFFECT_RATE on PAL, NTSC
 FIELD = {0: 71051 / 214, 1: 119665 / 2 / 216}   # samples a field
 FIELD8 = 256 * 71051 // 214         # fx_play.c's 24.8 samples a PAL field
 IDS, SLOTS, PLAYS, FADE, FULL = 56, 32, 3, 3, 0x7f
+
+
+class Step(C.Structure):
+    _fields_ = [('loop', C.POINTER(C.c_int8)), ('bytes', C.c_uint16), ('volume', C.c_uint8)]
+
+
+class Voice(C.Structure):
+    """fm_paula.h struct fm_voice (src/audio, AmigaXDev's)."""
+    _fields_ = [('loop', C.POINTER(C.c_int8)), ('bytes', C.c_uint16),
+                ('period', C.c_uint16), ('volume', C.c_uint8),
+                ('restart', C.c_uint8), ('channel', C.c_int8),
+                ('steps', C.c_uint8), ('step', Step * 4)]     # fm_paula.h FM_STEPS
 
 
 def RESERVE(v):
@@ -239,7 +251,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix='fx-play-', dir=ROOT / 'tmp') as tmp:
             paths = []
             for filename in ('fm_paula.c', 'fx_play.c'):
-                text = (SRC / filename).read_text()
+                text = ((PLAT if filename == 'fx_play.c' else SRC) / filename).read_text()
                 if plant and filename == 'fx_play.c':
                     assert plant[0] in text, name
                     text = text.replace(plant[0], plant[1])
@@ -248,7 +260,7 @@ def main():
                 paths.append(str(path))
             dll = Path(tmp) / 'fx.so'
             subprocess.run(['cc', '-shared', '-fPIC', '-O2', '-std=c99', '-Wall', '-Wextra', '-Werror',
-                            '-Wno-unused-parameter', '-I', str(SRC), *paths, '-o', str(dll)], check=True)
+                            '-Wno-unused-parameter', '-I', str(SRC), '-I', str(PLAT), *paths, '-o', str(dll)], check=True)
             try:
                 checks(C.CDLL(str(dll)))
             except AssertionError as e:
