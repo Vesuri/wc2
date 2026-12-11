@@ -28,6 +28,7 @@ G_DS	equ	1
 	xdef	rt_trap
 	xdef	rt_hle_music_skip
 	xdef	rt_hle_opl_delay
+	xdef	rt_hle_frame_divider
 	xref	rt_opl_delay_skip
 	xdef	rt_guest_call
 	xdef	rt_hle_pointer_tracked
@@ -515,6 +516,15 @@ rt_halt:
 ; record. Registers preserved.
 rt_hle_music_skip:
 	tst.b	rt_music_skip
+	rts
+
+; HLE frame_divider (annotations/hle.csv, owner decision D31): the flight loop's draw
+; divider (the render step draws every DS:00B4-th pass) is 1, every pass drawn, in
+; place of the startup speed test's choice max(1, 2 - score/6) stored by the guest
+; MOV DS:[00B4h], AX; AX keeps the game's choice. The MOVE of 1 leaves NE: the store
+; is skipped.
+rt_hle_frame_divider:
+	move.w	#1,($7f4a,a3)		; DS:00B4h (the word at off: -1(base, off xor 7FFFh))
 	rts
 
 ; HLE opl_delay (annotations/hle.csv, D18): STRAX.DRV's OPL write delay. With

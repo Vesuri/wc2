@@ -322,6 +322,7 @@ SABOTAGE = {
     "irq-sentinel": "rt_irq_async expects another sentinel CS:IP than its frame holds (I4)",
     "irq-offset": "rt_irq_async starts the private stack at 7FFEh, not IRQ_SP (the relocated compare)",
     "keyon": "opl_keyon counts no AdLib key-on edge (its addq dropped)",
+    "divider": "rt_hle_frame_divider pins the draw divider DS:00B4h to 2, not 1 (D31; the reference's is 1)",
     "overlay": "the overlay stub table zeroed (machine.c overlay_row finds no overlay CS)",
     "pit": "the sixth PIT latch answered one above the fifth: a full period gone, STRAX's delay loop ends 5 latches early",
     "irq-footprint": "the monitor's footprint without the INT 08h handler's tick-count write row (I3)",
@@ -628,6 +629,10 @@ class Host:
             a = self.syms["opl_keyon"]
             code = e.read(a, 0x20)
             e.write(a + code.index(bytes.fromhex("52307000")), bytes.fromhex("4e714e71"))
+        if sabotage == "divider":  # rt_hle_frame_divider's move.w #1,($7f4a,a3) -> #2
+            a = self.syms["rt_hle_frame_divider"]
+            code = e.read(a, 0x10)
+            e.write(a + code.index(bytes.fromhex("377c00017f4a")) + 2, bytes.fromhex("0002"))
         if sabotage == "overlay":
             n = int.from_bytes(e.read(self.syms["overlay_count"], 4), "big")
             e.write(self.syms["overlay_stubs"], bytes(2 * n))
