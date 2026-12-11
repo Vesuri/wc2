@@ -33,9 +33,10 @@ void fx_effect(uint8_t id, const int8_t *pcm, uint32_t bytes, uint8_t volume, ui
                const int8_t *silence);
 /* One-shot effects fm_effect does not match (tools/fm_effect_check.cpp, which
  * fails if one listed passes or one unlisted fails; MEASURED 2026-11-21, all
- * feedback-7 patches: 18 its 8-bit tail, 26, 39 and 44 pitch, 40 level): they
- * stay on the FM re-hoster, not captured (owner decision D14). */
-#define FX_LIVE_IDS {18, 26, 39, 40, 44}
+ * feedback-7 patches: 18 its 8-bit tail, 26, 39 and 44 pitch; 40 passes on the
+ * 2026-12-10 capture and is prerendered): they stay on the FM re-hoster, not
+ * captured (owner decision D14). */
+#define FX_LIVE_IDS {18, 26, 39, 44}
 static inline int fx_live(uint8_t id)
 {
     static const uint8_t live[] = FX_LIVE_IDS;

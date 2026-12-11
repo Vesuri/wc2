@@ -50,7 +50,8 @@ build/whdload/MemFree.slave`, release image, 68030, PreLoad, attract mode, 2026-
 `$700000` was kept with the 164-page EMS store: an 8 MiB host ran it, with 0.5 MB of Fast left at the low water with
 the effects and speech (below). Chip was `$C0000` (251 KiB used) for the
 same reason; D13 raised it by `$90000` (589,824 bytes) for the prerendered effects'
-573,963 bytes (`make t-fm-effect`), keeping that headroom.
+573,963 bytes (`make t-fm-effect`), keeping that headroom. Effect 40 off the live list (D14, 2026-12-11)
+made them 635,330 bytes, 61,367 more, inside the 419,904 bytes of Chip measured free below (DERIVED).
 
 `CHIPMEMSIZE = $150000`, 68030, 2026-11-23 (the speech blocks; the effects
 at the sound init, D15; no `sfx.cache` at the start), MEASURED:
