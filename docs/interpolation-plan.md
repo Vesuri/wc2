@@ -87,7 +87,8 @@ is named in its heading.
 
 ### I0. Owner decisions (before I4)
 
-The plan proposes these. They become `design.md` rows when the owner decides them.
+Decided (owner, 2026-12-12): [design.md](design.md) D32, every proposal below as written,
+with item 4 for all of I4–I7 at once (each seam reported as it lands).
 
 1. **Design D, as WC1's.** A 10 Hz world from an accumulator with bounded catch-up (four
    ticks). The player's orientation and translation advance per field from a
