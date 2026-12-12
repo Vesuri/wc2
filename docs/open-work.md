@@ -65,7 +65,8 @@ Items are in work order; numbers are identifiers and are not reused.
     authorized). I1 done ([flight-timing.md](flight-timing.md)). I2 done
     ([framerate-audit.md](framerate-audit.md): 17 cases reproduced, FR-20 open to I7; the
     fixture windows' burner, brake, pause and comms effects still to confirm, by I4's state
-    comparison). I3 (price) and I4 (scheduler) next.
+    comparison). I3 done (flight-timing.md "Price": about 19 pictures a second left under D
+    on the 68030 model, from 10). I4 (scheduler) next.
     Acceptance: each step's gate in the plan; I6 E the owner's play-test.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
     stored to video memory and no frame presented" (`tests/host_run.py`, the present check

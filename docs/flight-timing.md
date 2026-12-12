@@ -155,3 +155,24 @@ window, frames at a 100 ms median (D31); `fire` draws 11–25 objects a frame ag
 fight's 9–13 (the bolts) and `turn` 0–15 (the view sweeps): their controls act. `burner`,
 `brake`, `pause` and `comms` draw as the fight (9–13): their effect needs a state read
 (the player's speed `5A46`, the pause and comms states), I2's.
+
+## Price (I3, MEASURED)
+
+The fight fixture on the 68030 model (`tools/perf_flight.py --scene fight --keep-capture`,
+the frame duration 6, build `cb87ece`): 100 ms a picture (59 intervals, all drawn), 100
+fields profiled, 20 passes, 100,986,796 cycle units (`tools/profile_tree.py`, inclusive a
+call):
+
+| Part | Cycle units a pass | ms |
+|---|---|---|
+| draw `+05739`: render `+05631` 897,820 (geometry `+0DE57` 460,013, draw pass `+0E902` 196,239), composition `+040A1` 496,732, present 223,600 | 1,551,450 | 30.7 |
+| world wrapper `+04168` (pilot `+48C63` 4 calls, 190,316) | 509,883 | 10.1 |
+| tail `+0BB84` | 485,738 | 9.6 |
+| input `+04C58` (the tick reader `+106CD` 236,668) | 245,216 | 4.9 |
+| limiter wait `+10636` (idle) | 1,361,202 | 27.0 |
+| interrupts (`rt_int`, the music among them), the whole window | 6.24% | |
+
+The pass is busy about 73 ms of its 100. Under D (DERIVED from these): ten world steps a
+second (input and world, 0.76M each) take 7.55M of the 50.5M cycle units a second, the
+interrupts 3.15M; at 2.04M a picture (draw and tail) about 19 pictures a second remain,
+before I6's work (the tail's display work, the composition and present are its targets).
