@@ -53,10 +53,6 @@ Items are in work order; numbers are identifiers and are not reused.
       over rows outside the clip, 277,765 controls in 100 fields (about 4.5 ms of 80),
       at 7 instructions a control: the original's algorithm; the frame slots of the
       clipped and cut paths.
-    - `strchr`, `strcpy`, `strlen` (`src/runtime/compute_string.s`): the scans are byte at a
-      time with two compares a byte (strchr 167,664 bytes in 99 fields, 6 instructions a
-      byte); the PUSHF word is built bit by bit each call (12,288 calls, `str_flags` 1.86%).
-      To review against the rule: the stack words and the word are read by the POPF.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.

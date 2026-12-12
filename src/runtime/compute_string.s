@@ -29,6 +29,9 @@
 ; Otherwise the stack words are written as the pushes write them and d7 = 1 (the
 ; endpoint, or strlen's RETF).
 ;
+; The scans and strcpy's copy step a pointer with one DBcc counter, the bytes to the
+; segment's end; a scan reaching it goes on byte by byte with DI wrapped (open-work 47).
+;
 ; ABI (docs/native-compute.md): d0-d3 AX CX DX BX, d4/d5 SP/BP xor 7FFFh, a4/a5 SI/DI,
 ; a1/a2/a3 ES/SS/DS bases (a6 - 7FFFh - segment * 16), a6 TOP (guest byte L at
 ; TOP - L); d6.l = CS at entry; d6, d7, a0 scratch. The word at SS:SP + k is
@@ -42,38 +45,20 @@
 
 ; d7.w := the FLAGS word PUSHF stores (the generated __flags_word: bit 1 set, PF the
 ; even parity of G_PF, CF OF ZF SF from G_FL's CCR image, AF bit 4 of G_AF, TF IF DF,
-; bits 12-15 from G_FX); d6 kept.
+; bits 12-15 from G_FX); d6 and a0 kept. PF with bit 1 and the four CCR bits by table.
 str_flags:
-	move.l	d6,-(sp)
+	movem.l	d6/a0,-(sp)
+	lea	str_par(pc),a0
+	moveq	#0,d6
+	move.b	G_PF(a6),d6
 	moveq	#0,d7
-	move.b	G_PF(a6),d7
-	move.b	d7,d6
-	lsr.b	#4,d6
-	eor.b	d6,d7
-	move.b	d7,d6
-	lsr.b	#2,d6
-	eor.b	d6,d7
-	move.b	d7,d6
-	lsr.b	#1,d6
-	eor.b	d6,d7			; bit 0: odd parity
-	not.b	d7
-	and.w	#1,d7
-	lsl.w	#2,d7			; PF
-	or.w	#2,d7
+	move.b	0(a0,d6.w),d7		; PF and bit 1
 	move.b	G_FL+1(a6),d6
-	btst	#0,d6
-	beq.s	.1
-	or.w	#$001,d7		; CF (C)
-.1:	btst	#1,d6
-	beq.s	.2
-	or.w	#$800,d7		; OF (V)
-.2:	btst	#2,d6
-	beq.s	.3
-	or.w	#$040,d7		; ZF (Z)
-.3:	btst	#3,d6
-	beq.s	.4
-	or.w	#$080,d7		; SF (N)
-.4:	move.b	G_AF(a6),d6
+	and.w	#$f,d6
+	add.w	d6,d6
+	lea	str_ccr(pc),a0
+	or.w	0(a0,d6.w),d7		; CF OF ZF SF
+	move.b	G_AF(a6),d6
 	and.w	#$10,d6
 	or.w	d6,d7			; AF
 	tst.b	G_TF(a6)
@@ -86,8 +71,31 @@ str_flags:
 	beq.s	.7
 	or.w	#$400,d7
 .7:	or.w	G_FX(a6),d7
-	move.l	(sp)+,d6
+	movem.l	(sp)+,d6/a0
 	rts
+
+; FLAGS bits 2 (PF: the byte's parity even) and 1, by byte
+str_par:
+	dc.b	6,2,2,6,2,6,6,2,2,6,6,2,6,2,2,6
+	dc.b	2,6,6,2,6,2,2,6,6,2,2,6,2,6,6,2
+	dc.b	2,6,6,2,6,2,2,6,6,2,2,6,2,6,6,2
+	dc.b	6,2,2,6,2,6,6,2,2,6,6,2,6,2,2,6
+	dc.b	2,6,6,2,6,2,2,6,6,2,2,6,2,6,6,2
+	dc.b	6,2,2,6,2,6,6,2,2,6,6,2,6,2,2,6
+	dc.b	6,2,2,6,2,6,6,2,2,6,6,2,6,2,2,6
+	dc.b	2,6,6,2,6,2,2,6,6,2,2,6,2,6,6,2
+	dc.b	2,6,6,2,6,2,2,6,6,2,2,6,2,6,6,2
+	dc.b	6,2,2,6,2,6,6,2,2,6,6,2,6,2,2,6
+	dc.b	6,2,2,6,2,6,6,2,2,6,6,2,6,2,2,6
+	dc.b	2,6,6,2,6,2,2,6,6,2,2,6,2,6,6,2
+	dc.b	6,2,2,6,2,6,6,2,2,6,6,2,6,2,2,6
+	dc.b	2,6,6,2,6,2,2,6,6,2,2,6,2,6,6,2
+	dc.b	2,6,6,2,6,2,2,6,6,2,2,6,2,6,6,2
+	dc.b	6,2,2,6,2,6,6,2,2,6,6,2,6,2,2,6
+; FLAGS CF OF ZF SF by the CCR image's C V Z N (bits 0-3)
+str_ccr:
+	dc.w	$000,$001,$800,$801,$040,$041,$840,$841,$080,$081,$880,$881,$0c0,$0c1,$8c0,$8c1
+	even
 
 str_decline:
 	moveq	#0,d7
@@ -128,9 +136,20 @@ rt_hle_strchr:
 					; either exit)
 	move.w	d4,d7
 	subq.w	#6,d7
-	move.w	#$7fff,d6
-	sub.w	-1(a2,d7.w),d6		; d6.w = 7FFFh - DI: ES:DI's byte is 0(a1,d6.w)
-.scan:	move.b	0(a1,d6.w),d1
+	moveq	#0,d6
+	move.w	-1(a2,d7.w),d6		; DI
+	move.w	d6,d7
+	not.w	d7			; the bytes to the segment's end, less one
+	movea.l	a1,a0
+	adda.l	#$8000,a0
+	suba.l	d6,a0			; past ES:DI's byte (at a1 + 7FFFh - DI)
+.fast:	move.b	-(a0),d1		; SCASB to the segment's end
+	beq.s	.zero
+	cmp.b	d1,d0
+	dbeq	d7,.fast
+	beq.s	.hit
+	move.w	#$7fff,d6		; DI wrapped to 0: on byte by byte
+.scan:	move.b	0(a1,d6.w),d1		; ES:DI's byte at 0(a1, 7FFFh - DI)
 	subq.w	#1,d6			; SCASB's DI + 1, wrapping
 	cmp.b	d1,d0
 	beq.s	.found
@@ -141,6 +160,21 @@ rt_hle_strchr:
 	movea.w	d7,a5			; DI past the 0
 	moveq	#0,d0
 	moveq	#0,d2
+	bra.s	.done
+.zero:	tst.b	d0
+	beq.s	.hit			; the 0 searched
+	move.l	a1,d7
+	sub.l	a0,d7
+	addi.w	#$8000,d7
+	movea.w	d7,a5			; DI past the 0
+	moveq	#0,d0
+	moveq	#0,d2
+	bra.s	.done
+.hit:	move.l	a1,d0
+	sub.l	a0,d0
+	addi.w	#$7fff,d0		; DEC DI; MOV AX, DI
+	movea.w	d0,a5
+	move.w	G_ES(a6),d2		; MOV DX, ES
 	bra.s	.done
 .found:	move.w	#$7ffe,d0
 	sub.w	d6,d0			; DEC DI; MOV AX, DI
@@ -174,15 +208,28 @@ rt_hle_strlen:
 	move.w	d4,d7
 	subq.w	#4,d7
 	move.w	-1(a2,d7.w),d1		; [bp+6]: CX = s's offset
-	move.w	#$7fff,d6
-	sub.w	d1,d6
+	moveq	#0,d6
+	move.w	d1,d6
+	move.w	d1,d7
+	not.w	d7			; the bytes to the segment's end, less one
+	movea.l	a1,a0
+	adda.l	#$8000,a0
+	suba.l	d6,a0			; past ES:DI's byte
+.fast:	tst.b	-(a0)			; SCASB to the segment's end
+	dbeq	d7,.fast
+	bne.s	.wrap
+	move.l	a1,d0
+	sub.l	a0,d0
+	addi.w	#$8000,d0		; DI past the 0
+	bra.s	.len
+.wrap:	move.w	#$7fff,d6		; DI wrapped to 0: on byte by byte
 .scan:	move.b	0(a1,d6.w),d7
 	subq.w	#1,d6			; SCASB's DI + 1, wrapping
 	tst.b	d7
 	bne.s	.scan
 	move.w	#$7fff,d0
 	sub.w	d6,d0			; DI past the 0
-	sub.w	d1,d0			; SUB DI, CX
+.len:	sub.w	d1,d0			; SUB DI, CX
 	move.w	ccr,G_FL(a6)
 	move.b	d0,G_AF(a6)		; MOV AX, DI; DEC AX as the generated code
 	eor.b	#1,G_AF(a6)
@@ -230,16 +277,17 @@ rt_hle_strcpy:
 	add.l	d1,d6
 	move.l	d6,C_SRC(sp)
 	movea.l	a6,a0
-	suba.l	d6,a0			; src's first byte
-	move.l	#$10000,d3
-	sub.l	d1,d3			; bytes to the segment's end
-	moveq	#0,d6
-.len:	addq.l	#1,d6
-	cmp.l	d3,d6
-	bhi	.no			; no 0 before the segment's end
-	tst.b	(a0)
-	subq.l	#1,a0
-	bne.s	.len
+	suba.l	d6,a0
+	addq.l	#1,a0			; past src's first byte
+	move.w	d1,d7
+	not.w	d7			; the bytes to the segment's end, less one
+.len:	tst.b	-(a0)
+	dbeq	d7,.len
+	bne	.no			; no 0 before the segment's end
+	move.l	a6,d6
+	sub.l	C_SRC(sp),d6
+	addq.l	#1,d6
+	sub.l	a0,d6			; n, the 0 included
 	move.l	d6,C_N(sp)
 	; dst: the copy within its segment
 	move.w	d4,d7
@@ -305,9 +353,9 @@ rt_hle_strcpy:
 	suba.l	C_DST(sp),a4
 	addq.l	#1,a4
 	move.l	C_N(sp),d6
+	subq.l	#1,d6			; n - 1, at most FFFFh
 .copy:	move.b	-(a0),-(a4)
-	subq.l	#1,d6
-	bne.s	.copy
+	dbra	d6,.copy
 	; the registers at the POPF
 	move.w	C_ARGS(sp),d6		; ES = dst's segment
 	bsr	str_es
