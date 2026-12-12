@@ -13,9 +13,11 @@ every output byte, the length and the peak equal. Plants (the assembly):
 
   mask      the carrier's phase index masked to 9 bits
   feedback  the feedback doubled
-  history   the modulator's previous output not kept
+  history   the modulator's two outputs' roles not swapped by a sample
   shift     the mix's shift by 2 dropped
-  chiprate  one of the feedback's two chip-rate samples dropped
+  peak      a window's peak not raised (fx_peak_asm)
+  magnitude a negative sample summed and compared unnegated (fx_peak_asm)
+  chiprate  the feedback's two chip-rate samples dropped
 """
 import ctypes as C
 import os
@@ -39,9 +41,11 @@ TOOLS = Path(os.environ.get("AMIGA_TOOLCHAIN") or Path.home() / ".local/opt") / 
 PLANTS = {
     "mask": ("\tand.w\t#$3ff,d3\n", "\tand.w\t#$1ff,d3\n"),
     "feedback": ("\tasr.l\td6,d7\n", "\tasr.l\td6,d7\n\tadd.l\td7,d7\n"),
-    "history": ("\tmovea.l\td2,a5\n", "\tnop\n"),
+    "history": ("\tFXSAMPLE \\1,\\2,\\3,a6,a5\n", "\tFXSAMPLE \\1,\\2,\\3,a5,a6\n"),
     "shift": (".m11:\tFXLOOP\t1,1,2\n", ".m11:\tFXLOOP\t1,1,0\n"),
-    "chiprate": ("\tFXMOD\n\tendif\n\tadd.l\td5,d1\n", "\tendif\n\tadd.l\td5,d1\n"),
+    "peak": ("\tbls.s\t.s\n\tmove.l\td3,d2\n", "\tbls.s\t.s\n\tnop\n"),
+    "magnitude": ("\tbpl.s\t.a\n\tneg.w\td3\n", "\tbpl.s\t.a\n\tnop\n"),
+    "chiprate": ("\tFXMOD\t\\5,\\4,1\t\t\t; the loop at the chip's rate: its other two samples\n\tFXMOD\t\\4,\\5,1\n", ""),
 }
 HARNESS = r'''
 #include "fm_paula.h"
