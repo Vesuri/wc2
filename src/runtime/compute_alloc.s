@@ -33,8 +33,13 @@
 ; BP - 1Eh, or the frame (BP - 28h to BP + 0Bh) wrapping; the helper's stub entry
 ; not the far jump to its overlay (EA 0000 and the stub's word 10h, as the
 ; generated stub cell reads it; else the generated code takes the overlay trap);
-; the bytes the walk can reach (min(L, start) - 8 to E + 16) below 0, at A0000h or
-; above, or meeting the frame, DGROUP's DF50h-DF5Bh or A92Eh-A92Fh, or the stub.
+; L past E; the bytes the walk can reach (min(L, start) - 8 to E + 16) below 0, at
+; A0000h or above, or meeting the frame, DGROUP's DF50h-DF5Bh or A92Eh-A92Fh, or the
+; stub.
+;
+; The walk and the table's move-down keep L, K and the descriptor's address in
+; registers (open-work 47); the frame's dwords, ES and BX are written once, with the
+; values the original's last step leaves.
 ;
 ; ABI (docs/native-compute.md): d0-d3 AX CX DX BX, d4/d5 SP/BP xor 7FFFh,
 ; a4/a5 SI/DI, a1/a2/a3 ES/SS/DS bases (a6 - 7FFFh - segment * 16), a6 TOP (guest
@@ -148,6 +153,10 @@ rt_hle_alloc_scan:
 	bvs	alloc_decline
 	cmp.l	#HEAPEND,d7
 	bgt	alloc_decline
+	move.l	d7,d2
+	sub.l	d0,d2			; E
+	cmp.l	F_L(a0),d2
+	blt	alloc_decline		; L past E: its first read outside the range
 	moveq	#0,d2
 	move.w	G_SS(a6),d2
 	lsl.l	#4,d2
@@ -188,28 +197,53 @@ rt_hle_alloc_scan:
 	move.l	D_BASE(a3),d0
 	add.l	D_LEN(a3),d0		; E
 
-.loop:	move.l	F_L(a0),d7		; +162F4: P = helper(L)
+.walk:	move.l	F_REQ(a0),d2		; the size asked
+	move.l	F_L(a0),d3		; L, BX free until the walk's exit
+	move.l	d3,d7
+	bsr	alloc_far		; a1: L's descriptor
+; +162F4: a descriptor a step, L in d3 and its descriptor at a1; the frame's L, P
+; and size, ES and BX are written once, as the walk's last step leaves them
+.loop:	move.l	-7(a1),d6		; the size and flags dword
+	bmi.s	.pass			; used
+	move.l	d6,d7
+	and.l	#$fffff,d7
+	cmp.l	d7,d2
+	ble.s	.found			; not too small
+.pass:	subq.l	#8,a1			; +1652F
+	addq.l	#8,d3
+	cmp.l	d3,d0
+	bgt.s	.loop
+	move.l	d3,F_L(a0)		; none: the last step's P, size, ES and BX
+	move.l	d3,d7
+	subq.l	#8,d7
 	bsr	alloc_far
 	move.l	d6,F_P(a0)
 	bsr	alloc_les
-	move.l	-7(a1),d6		; the size and flags dword
-	move.l	d6,d7
+	move.l	-7(a1),d7
 	and.l	#$fffff,d7
 	move.l	d7,F_SIZE(a0)
-	tst.l	d6
-	bmi	.next			; used
-	move.l	F_REQ(a0),d2
-	cmp.l	d7,d2
-	bgt	.next			; too small
-	blt	.split
+	bra	.end
+.found:	move.l	d3,F_L(a0)
+	move.l	d7,F_SIZE(a0)
+	move.l	d3,d7
+	bsr	alloc_far
+	move.l	d6,F_P(a0)
+	bsr	alloc_les
+	cmp.l	F_SIZE(a0),d2
+	blt.s	.split
 	move.l	F_F(a0),d7		; +1650F: taken whole
 	or.l	d7,-7(a1)
 	move.l	-3(a1),F_R(a0)
 	bra	.end
-.next:	addq.l	#8,F_L(a0)		; +1652F
-	cmp.l	F_L(a0),d0
-	bgt	.loop
-	bra	.end
+.next:	move.l	F_L(a0),d3		; +1652F from the split's test: on with the walk
+	addq.l	#8,d3
+	move.l	d3,F_L(a0)
+	cmp.l	d3,d0
+	ble	.end			; P, size, ES, BX, CX as the split left them
+	move.l	d3,d7
+	bsr	alloc_far
+	move.l	F_REQ(a0),d2
+	bra	.loop
 
 .split:	bsr	.top			; +16363
 	cmp.l	D_START(a3),d6
@@ -241,19 +275,24 @@ rt_hle_alloc_scan:
 	cmp.l	D_START(a3),d6
 	bge	.next
 	subq.l	#8,D_START(a3)		; +16454: the table grows down
-	move.l	D_START(a3),d2
-	move.l	d2,F_K(a0)
-	bra.s	.ktest
-.kloop:	move.l	d2,d7			; +1646D
+	move.l	D_START(a3),d2		; K
+	move.l	F_L(a0),d0		; L (E no longer read)
+	cmp.l	d0,d2
+	bge.s	.kdone
+	move.l	d2,d7
+	bsr	alloc_far		; a1: K's descriptor
+.kloop:	move.l	-11(a1),-3(a1)		; +1646D: K's descriptor := K + 8's
+	move.l	-15(a1),-7(a1)
+	subq.l	#8,a1
+	addq.l	#8,d2
+	cmp.l	d0,d2
+	blt.s	.kloop
+	move.l	d2,d7			; the last step's Q, ES and BX
+	subq.l	#8,d7
 	bsr	alloc_far
 	move.l	d6,F_Q(a0)
 	bsr	alloc_les
-	move.l	-11(a1),-3(a1)
-	move.l	-15(a1),-7(a1)
-	addq.l	#8,d2
-	move.l	d2,F_K(a0)
-.ktest:	cmp.l	F_L(a0),d2
-	blt.s	.kloop
+.kdone:	move.l	d2,F_K(a0)
 	subq.l	#8,F_L(a0)		; +164BA
 	move.l	F_L(a0),d7
 	bsr	alloc_far

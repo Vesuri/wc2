@@ -53,8 +53,6 @@ Items are in work order; numbers are identifiers and are not reused.
       over rows outside the clip, 277,765 controls in 100 fields (about 4.5 ms of 80),
       at 7 instructions a control: the original's algorithm; the frame slots of the
       clipped and cut paths.
-    - `alloc_scan` (`src/runtime/compute_alloc.s`): L, R, K and the sizes live in the guest
-      frame's dwords (`addq.l #8,F_L(a0)` a step) where only their final values are read.
     - `strchr`, `strcpy`, `strlen` (`src/runtime/compute_string.s`): the scans are byte at a
       time with two compares a byte (strchr 167,664 bytes in 99 fields, 6 instructions a
       byte); the PUSHF word is built bit by bit each call (12,288 calls, `str_flags` 1.86%).

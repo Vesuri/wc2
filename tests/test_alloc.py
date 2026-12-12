@@ -13,7 +13,7 @@ Entries: the recorded ones (tools/native_entries.py alloc WC2.EXE+162f4 1,20,100
 --milestones m2; missing ones fail) and synthetic heaps on the first: a block taken
 whole, none fitting (R 0 and not), splits (the last free descriptor shrinking or not
 for each of its conditions, the table growing with its descriptors moved), the
-rounding modes, a spare count whose shift is negative; declined: TF, the stub trapped
+rounding modes, a spare count whose shift is negative, L at E; declined: L past E, TF, the stub trapped
 or jumping elsewhere, SP off the frame, SS at D001h, the heap reaching A0000h, below
 0, or meeting the frame, DGROUP's heap words, the spares or the stub.
 
@@ -47,11 +47,21 @@ STUB = (0x195E + LOADSEG) * 16
 BASE, LEN, START, SPARE = 0xDF50, 0xDF54, 0xDF58, 0xA92E
 
 PLANTS = (
-    ('used bit ignored', '\ttst.l\td6\n\tbmi\t.next\t\t\t; used\n', '\ttst.l\td6\n'),
-    ('size not masked', '\tmove.l\td6,d7\n\tand.l\t#$fffff,d7\n\tmove.l\td7,F_SIZE(a0)\n',
-     '\tmove.l\td6,d7\n\tmove.l\td7,F_SIZE(a0)\n'),
+    ('used bit ignored', '\tbmi.s\t.pass\t\t\t; used\n', '\n'),
+    ('size not masked', '\tmove.l\td6,d7\n\tand.l\t#$fffff,d7\n\tcmp.l\td7,d2\n',
+     '\tmove.l\td6,d7\n\tcmp.l\td7,d2\n'),
+    ('last size not masked', '\tmove.l\t-7(a1),d7\n\tand.l\t#$fffff,d7\n\tmove.l\td7,F_SIZE(a0)\n',
+     '\tmove.l\t-7(a1),d7\n\tmove.l\td7,F_SIZE(a0)\n'),
+    ('last P not written', '\tsubq.l\t#8,d7\n\tbsr\talloc_far\n\tmove.l\td6,F_P(a0)\n',
+     '\tsubq.l\t#8,d7\n\tbsr\talloc_far\n'),
+    ('found P not written', '.found:\tmove.l\td3,F_L(a0)\n\tmove.l\td7,F_SIZE(a0)\n\tmove.l\td3,d7\n\tbsr\talloc_far\n\tmove.l\td6,F_P(a0)\n',
+     '.found:\tmove.l\td3,F_L(a0)\n\tmove.l\td7,F_SIZE(a0)\n\tmove.l\td3,d7\n\tbsr\talloc_far\n'),
+    ('L past E not declined', '\tcmp.l\tF_L(a0),d2\n\tblt\talloc_decline', '\tcmp.l\tF_L(a0),d2'),
+    ('K not written', '.kdone:\tmove.l\td2,F_K(a0)\n', '.kdone:\n'),
+    ('last Q not written', '\tbsr\talloc_far\n\tmove.l\td6,F_Q(a0)\n\tbsr\talloc_les\n.kdone:',
+     '\tbsr\talloc_far\n\tbsr\talloc_les\n.kdone:'),
     ('flags not set on a whole block', '\tor.l\td7,-7(a1)\n', '\n'),
-    ('L not advanced', '.next:\taddq.l\t#8,F_L(a0)', '.next:\taddq.l\t#4,F_L(a0)'),
+    ('L not advanced', '.pass:\tsubq.l\t#8,a1\t\t\t; +1652F\n\taddq.l\t#8,d3', '.pass:\tsubq.l\t#8,a1\t\t\t; +1652F\n\taddq.l\t#4,d3'),
     ('spares not counted', '\taddq.w\t#1,D_SPARE(a3)\n', '\n'),
     ('spare shift unsigned', '\tlsl.w\t#3,d7\n\text.l\td7\n', '\tlsl.w\t#3,d7\n\tand.l\t#$ffff,d7\n'),
     ('table start kept', '\tsubq.l\t#8,D_START(a3)', '\tsubq.l\t#4,D_START(a3)'),
@@ -219,6 +229,8 @@ def synthetic_cases(b: Synthetic):
         L(f'rounding SI & 3 = {si}, carry', True, [(0x6fffff, 0x100)], req=0x100, si=si | 0x10)
     L('R 0 taken', True, [(0, 0x100)], req=0x100, si=2)
     L('spare shift negative', True, [(0x60000, 0x400), (0x60400, 0x10)], req=0x10, spares=0x1001)
+    L('L past E', False, blocks, req=0x100, L=0x60000 + 0x1000 + 8)
+    L('L at E', True, blocks, req=0x100, L=0x60000 + 0x1000)
     L('TF', False, blocks, req=0x100, tf=True)
     L('stub trapped', False, blocks, req=0x100, stub=bytes([0xCD, 0x3F, 0, 0, 0]))
     seg = (lambda r: r[STUB + 0x10] | r[STUB + 0x11] << 8)(b.ram) or 0x3000
