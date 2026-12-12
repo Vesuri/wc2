@@ -58,6 +58,11 @@ Items are in work order; numbers are identifiers and are not reused.
     `cbe7f0c`'s), the drivers' memory callback `+15831` 2.5%, `rt_ems_ds_miss` 0.45%
     self (2.2%). The limiter `+10636` waits 26.6%: every pass draws at the 100 ms tick
     (D31), so flight gains show as frames only with D27's interpolated rendering.
+52. Interpolated flight rendering (P7.13, D27's second stage): the 10 Hz world separate
+    from rendering, pictures as fast as the machine allows, as the CD32 WC1 (Wing Commander
+    project, phases 7–11b). Plan and steps: [interpolation-plan.md](interpolation-plan.md)
+    I0–I7. I1–I3 (map, frame-rate audit, price) first; I4 needs the owner's I0 rows.
+    Acceptance: each step's gate in the plan; I6 E the owner's play-test.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
     stored to video memory and no frame presented" (`tests/host_run.py`, the present check
     from `0c14ffa`): m1 ends after the mode set's clear and before the first present; the

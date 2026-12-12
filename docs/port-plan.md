@@ -604,6 +604,9 @@ fixture cannot resolve a step and the meter decides.
     - Gate 7: the bar met on the frames fixtures; host lockstep m1–m6 and the replay on the
       current references; the sabotages. The release matrix (P8.3) is re-run for the next
       release.
+13. **Interpolated flight rendering** (D27's second stage, open-work 52): the Wing Commander
+    project's phases 7–11b repeated in order, [interpolation-plan.md](interpolation-plan.md).
+    The frame recorder of step 12 is its I6 A1.
 
 ### P8. Package (gate 8)
 
