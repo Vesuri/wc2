@@ -65,9 +65,12 @@ Items are in work order; numbers are identifiers and are not reused.
     Built: P7.11 N1 (TM.DRV's drawer), N2 (strchr, strcpy, strlen), N3 (SUPERTM.DRV's
     drawer, the allocator `WC2.EXE+16254`'s walk with the helper `+56E50` in place), N5
     (TM.DRV's row blit, D24), N6 (the key reader's scan, D25).
-    Authorized (owner, 2026-12-02), not built: the pointer helpers `+56E80` (23 far call
-    sites) and `+56EB0` (11) as rows of their own, priced first on a profile of N3's image
-    (`+56E50`'s stub cell was 3.22% self of a scene load, mostly from the allocator's walk).
+    Authorized (owner, 2026-12-02), priced and not built: the pointer helpers `+56E80` (23
+    far call sites) and `+56EB0` (11), 0.009% self each of a scene load (their stub cells
+    `+19630`, `+19660`; `+56E50`'s `+19600` none, the allocator's walk native since N3) and
+    not called in the Nav 1 fight (MEASURED 2026-12-12 on `373e1a7`'s image,
+    `perf_menu.py --scene intro --profile`, `perf_flight.py --scene fight` with
+    `profile_tree.py`).
     Closed (owner 2026-12-06, D26): open-work 40, the intro's pace (steps in
     [speed-plan.md](speed-plan.md), I1, V1, N3, N5, N6). Left as priced on N6's image
     (MEASURED 2026-12-06, starfield, self share): the c2p 23.0% (Kalms' kernel), the
@@ -78,11 +81,13 @@ Items are in work order; numbers are identifiers and are not reused.
     the stub and range checks, the string walk and the exit's stack words repeated 256
     times a call, about 950 cycle units an entry); the drawer's skipped-record walk by
     control without the per-pixel loop; strchr's PUSHF word from `__flags_word`.
-    The flight's next candidates, from open-work 48 (closed by D31; its C6, to price again
-    on the current image): the per-tick callers `+48C63` (8.3% incl.) and `+3D5F4` (5.8%
-    incl., neither identified), EMS (`rt_ems_ds_miss` 2.2%, the drivers' memory callback
-    `+15831`), the geometry `+0DE57` (9.2% incl. with the maths before the C5 natives);
-    MEASURED 2026-12-07 on `cbe7f0c`'s image, the Nav 1 fight.
+    The flight's candidates, from open-work 48 (closed by D31), priced again (MEASURED
+    2026-12-12 on `373e1a7`'s image, the Nav 1 fight, inclusive): the geometry `+0DE57`
+    9.4% (0.97% self, the rest the maths natives), the composer `rt_hle_compose` 9.9%
+    (4.9% self), the per-tick callers `+48C63` 3.8% and `+3D5F4` 2.2% (8.3% and 5.8% on
+    `cbe7f0c`'s), the drivers' memory callback `+15831` 2.5%, `rt_ems_ds_miss` 0.45%
+    self (2.2%). The limiter `+10636` waits 26.6%: every pass draws at the 100 ms tick
+    (D31), so flight gains show as frames only with D27's interpolated rendering.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
     stored to video memory and no frame presented" (`tests/host_run.py`, the present check
     from `0c14ffa`): m1 ends after the mode set's clear and before the first present; the
