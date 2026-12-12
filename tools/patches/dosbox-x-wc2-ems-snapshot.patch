@@ -1,0 +1,56 @@
+diff --git a/src/ints/ems.cpp b/src/ints/ems.cpp
+--- a/src/ints/ems.cpp
++++ b/src/ints/ems.cpp
+@@ -394,6 +394,33 @@
+ #endif
+ 
+ #if !defined(OSFREE)
++/* WC2 (interpolation-plan I1): every open handle's logical pages for a snapshot, in
++ * handle then page order (ems.bin, 16 KB each), with their index (ems.csv). */
++void EMS_DumpHandles(const char *bin_path, const char *csv_path) {
++	FILE *b = fopen(bin_path, "wb");
++	FILE *c = fopen(csv_path, "w");
++	if (b && c) {
++		fputs("handle,page,offset\n", c);
++		unsigned long off = 0;
++		for (uint16_t h = 0; h < EMM_MAX_HANDLES; ++h) {
++			if (!ValidHandle(h)) continue;
++			MemHandle mh = emm_handles[h].mem;
++			for (uint16_t p = 0; p < emm_handles[h].pages; ++p) {
++				for (int i = 0; i < 4; ++i) {
++					fwrite(MemBase + (size_t)mh * 4096u, 1, 4096, b);
++					mh = MEM_NextHandle(mh);
++				}
++				fprintf(c, "%u,%u,%lu\n", (unsigned)h, (unsigned)p, off);
++				off += 16384;
++			}
++		}
++	}
++	if (b) fclose(b);
++	if (c) fclose(c);
++}
++#endif
++
++#if !defined(OSFREE)
+ void EMS_ZeroAllocation(MemHandle mem,unsigned int pages) {
+ 	PhysPt address;
+ 
+diff --git a/src/misc/swotl_trace.cpp b/src/misc/swotl_trace.cpp
+--- a/src/misc/swotl_trace.cpp
++++ b/src/misc/swotl_trace.cpp
+@@ -32,6 +32,7 @@
+ #include "keyboard.h"
+ #include "joystick.h"
+ #include "swotl_joystick_input.h"
++void EMS_DumpHandles(const char *bin_path, const char *csv_path);   /* ems.cpp (WC2) */
+ #include "logging.h"
+ #include "swotl_trace.h"
+ #include "../cpu/lazyflags.h"
+@@ -626,6 +627,7 @@
+ 	std::vector<uint8_t> ram(MemBase, MemBase + 0x100000);
+ 	for (uint32_t a = 0xe0000; a < 0xf0000; ++a) ram[a] = mem_readb(a);
+ 	WriteFile(prefix + "ram.bin", ram.data(), ram.size());
++	EMS_DumpHandles(Path(prefix + "ems.bin").c_str(), Path(prefix + "ems.csv").c_str());
+ 	if (vga.mem.linear) WriteFile(prefix + "vram.bin", vga.mem.linear, vga.mem.memsize);
+ 	uint8_t dac[768];
+ 	for (int i = 0; i < 256; ++i) {

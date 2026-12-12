@@ -1,0 +1,156 @@
+# Flight timing: the pass, the world step and the state it moves
+
+Interpolation-plan I1 (open-work 52, D32), the counterpart of the Wing Commander project's
+phase 7. Addresses are WC2's image offsets (`WC2.EXE+x`, as the profile names them; the
+VROOMM overlays after the root at file offset minus the MZ header, `O:stub+off` beside
+them). WC1's are that project's: PC WC1 from `make compare` (`tools/wc1_counterparts.py`),
+CD32 `E:` hunk 0. Evidence: MEASURED (a run), DERIVED (the code read), INFERRED.
+
+Tools: `tools/call_tree.py` (static call tree and DS operands from the decoded listing),
+`tools/flight_probes.py` (the pass's parts and any sites probed under the instrumented
+DOSBox-X, `tools/pc_run.py --probes`), `tools/flight_writers.py` (the original's world step on Unicorn from a reference
+snapshot, every write into watched state by its instruction).
+
+The snapshot (`tmp/pc-runs/i1-m5f-world/trace/snap-m5f-0`, with its EMS pages: the
+reference patch `dosbox-x-wc2-ems-snapshot.patch`) is m5f's route with a snapshot at the
+world wrapper's 200th entry: `tools/pc_run.py i1-m5f-world --time-limit 2400 --snapshots
+m5f-0@WC2.EXE+04168#200 --exit-after m5f-0 --services --polls build/gen/poll-points.csv
+--launch "WC2 Origin -k s1 m0 l" --stage ref/WING2/GAMEDAT/STARTGLB.000=GAMEDAT/TEMPGLOB.000
+--key-hold 120000 --keys WC2.EXE+813c#1=mx+0,WC2.EXE+fd10#616=a*1500000,WC2.EXE+fd10#600=backspace`.
+
+## The pass (MEASURED, m5f, 331 passes, `tools/flight_probes.py`)
+
+The flight session's loop `+05943`–`+059AC`, while `DS:00B0` = 0. 329 of 331 passes run,
+in this order (the entries probed):
+
+| Order | Call | Role |
+|---|---|---|
+| 1 | `+10642` (`callf 1063:0012`) | Limiter start: records the 60 Hz tick |
+| 2 | `+04C58` | Input and commands; −1 ends the flight |
+| 3 | `+04168` | World wrapper |
+| 4 | `+05739` | Draw: render `+05631` (geometry `+0DE57`, draw list `+0E7E1`, draw pass `+0E902`), then `+040A1`, `+0577A` |
+| 5 | `+0BB84` (`callf 073C:47C4`) | Pass tail |
+| 6 | `+10636` (`callf 1063:0006`) | Limiter wait |
+
+The other two: the flight's first pass (an extra `+4600E` before the world), and one pass
+whose input call ran the world wrapper and the draw 120 times itself: the autopilot's
+fly-by (`A` pressed, the key tape's `a*1500000`), a modal loop inside input with its own
+world and draw (interpolation-plan I7, WC1's "Waypoint autopilot fly-by").
+
+The pass's time model (MEASURED): one world step a pass, and no game code reads the 60 Hz
+counters `DS:D130`–`D137` in the world step or the draw. All 157 instructions of the
+listing that name them were probed over the 331 passes (`tools/flight_probes.py --ticks`): inside the world step and the draw only the
+timer interrupt's own counting (`+0FD70`–`+0FD7C`, IRQ0 arriving there, 20 and 420 times);
+inside input `+0FC68`, `+10359`, `+106D9`, `+10724`, `+10741`, `+10765` once a pass each and
+`+10009` three times (its key repeat and timed callbacks: I2); the limiter's start
+(`+10650`) and its wait (`+1063A`, about 230,000 reads a pass); the rest never.
+
+## The world wrapper `+04168` (DERIVED; roles INFERRED by the CD32's order)
+
+| Call | PC WC1 | CD32 root `E:02a8` | Role |
+|---|---|---|---|
+| `+0421D` | `R:03BE:07DE` 0.860 | services `0260` | reads the update counter `DS:43C3` (`test 1Fh`, `test 0Fh`), writes `7D9A`–`7DA3`, `B175`–`B17E` |
+| `+4744B` (`O:1850+14BB`) | — | collision, lifecycle `76e4` | a switch on the class (`64AA[]`) |
+| `+47A2A` (`O:1850+1A9A`) | — (0.507) | object processing `7b4e` | the per-slot loop below |
+| `+4600E` (`O:1850+007E`) | `O:112A+008D` 0.744 | camera `680e` | a switch on `DS:9389` (the view) |
+| `+06988` (when `DS:8FCB` = 0) | `R:06AC:0587` 0.816 | encounters `1568` | `test 43C3, 0Fh` |
+| `inc DS:43C3` (`+04192`) | | update counter `02d6` | |
+
+`+47A2A` is entered only while the flight goes on (after `+4744B`).
+
+### The per-slot loop `+47A2A` (DERIVED)
+
+Slots 0 to 66 (`cmp si, 42h`), by class `DS:64AA[]`:
+
+- class 0 (empty): when `DS:8FCB` = 0 and `6752[]` = 9, `1830:0052`;
+- class 1: `17DB:00AC`; classes 2 and 3: nothing;
+- class 4 and above: the class dispatch `+48109` (`O:1850+2179`, WC1 `O:112A+1E7B` 0.715),
+  then:
+  - `DS:8FCB` ≠ 0: position += velocity directly (`+47AFA`), and slots below 10
+    `0BD7:10C6`;
+  - `DS:8FCB` = 0, class 8 and above: the class motion `+482E9` (`O:1850+2359`, WC1
+    `O:112A+209D` 0.796; a table on class 8–14 at `cs:2CC5`), the rotation `+47C06`, the
+    pilot `+48C63` for the player or when `DS:7D52` is set (else `1836:0039` in view 4),
+    class 12 with `9129[]`: `1836:005C`; slots below 10 of class 11 and above: `1830:0052`
+    or `1764:0197`; view 4 checks; then the motion `+47C91`; class 12 and above:
+    `1764:008E`, `1764:00ED`, `1764:0039`.
+
+`DS:8FCB` ≠ 0 is the pass's other branch (the `183F`/`1830` overlays at `+0594C`); which
+scene it is (a cinematic flight, a comms video) is I2's.
+
+## The motion (DERIVED; the CD32's seams by counterpart)
+
+| WC2 | PC WC1 | CD32 | What |
+|---|---|---|---|
+| `+47C91` (`O:1850+1D01`) | `O:112A+19E0` 0.935 | acceleration and integration `7f78–80e0` | per slot: the acceleration toward the set speed (`5FBE[]`, `5FC0[]`, `14E6[]` by model `4B3C[]`), velocity += acceleration (`+47F77`), the player's velocity copied to `DS:469A`, position += velocity (`+47FB5`) |
+| `+47F77` `callf 0BD7:0561` | | velocity add `807a` | the velocity seam |
+| `+47FB5` `callf 0BD7:0561` | | position add `80b6` | the position seam |
+| `0BD7:0561` = `+0C2D1` | `O:110B+04DA` 0.923 | | the 3-long vector add |
+| `+47C06` (`O:1850+1C76`) | `O:112A+1955` exact | complete angular update `7c86` | per slot: the rotations by the angular steps `60D6[]`, `6162[]`, `61EE[]` |
+| `+0CF1F`, `+0CF50`, `+0CF81` (`0BD7:11AF/11E0/1211`) | `O:110B+124F`… exact | rotations `2acb2/2acf2/2ad32` | rotate the basis (`+0C840`: sine, cosine and nine multiplies) then rebuild it (`+0CE36`) |
+| `+0CE36` | | basis rebuild `2bb30` | cross products `+0C68D`, normalise `+0C74E` |
+| `+0DE1B` (`0BD7:20AB`) | `O:110B+21D3` identical | angular damping | after each axis |
+| `+0D96F` (`0BD7:1BFF`) | `O:110B+1D32` 0.915 | the pilot's steering | from the class motion (`+48588`, `+486C9`): angular steps `60D6/6162/61EE[]` toward a target, then `+0DC44` a velocity add, `1764:00BB` for class 12 |
+
+The maths behind them are D28's natives (`+0E9B4` divide, `+0EA42` multiply, sine and
+cosine `+0EAB1`, `+0EB0D`). WC1's prediction calls the same routines through its seams
+(I5); here they are the guest's, called through continuation exits.
+
+## State (I1.3)
+
+The world step's writes, MEASURED: `tools/flight_writers.py --all-ds --root-frames 2` on a
+reference snapshot at the world wrapper's entry (m5f, the 200th pass; 89,953 instructions
+to its return, 4 INT 67h served from the snapshot's EMS pages), grouped by the wrapper's
+call and that call's own call:
+
+| Writer | DS ranges written | State |
+|---|---|---|
+| `+0417C` > `+47BD8` the motion | `56FE`–`5745`, `5A46`–`5A8D`, `57BE`–`57ED`, `58DE`–`593D`, `469A`, `67A3`, `67A6` | positions (only `+47FB5`'s add, the 18 occupied slots), velocities (only `+47F77`'s add, slots 0–5), the player's velocity copy |
+| `+0417C` > `+47B2E` the rotation | `4D3E`–`4D49`, `5086`–`5091`, `53CE`–`53D9`, `60DA`, `6166` | the three basis vectors (slot 2 here), arrays at `4D26`, `506E`, `53B6` (70 slots of 12 bytes, 348h apart, as are the positions `56FE` and velocities `5A46` after them); angular steps |
+| `+0417C` > `+47B51` the pilot | `0AB0`, `0B12` (the shift-register generator's state), `0E8C`–`0E95`, `43F8`–`440B`, `4D32`…, `5FC2`–`5FD5`, `6574`…, `661E`… | AI steering and its scratch |
+| `+0417C` > `+47B26` the class motion | `10B2`, `43EC`–`43F7`, `63D8`–`63DD`, `63E8` | |
+| `+0417C` > `+47B9A`, `+47BAD`, `+47BE9`, `+47BEF`, `+47BF5` | `8FCD`, `A919`–`A91C`, `CCAE`–`CCBF`; `6166`, `6636`; `6686`, `668A`; `677A`–`678D`; `66FC`, `6700` | the flight recorder (`CCAE`), per-class work |
+| `+0417C` itself | `CCAC` | the loop's pass counter |
+| `+04170` lifecycle (`+474F7`, `+47717`, `+47821`, own) | `5D92`–`5DB5`, `5EF1`, `67A2`–`67A7`, `70D0`–`70D9`, `70FE`, `C9B2`–`C9BB` | lifetimes `5D8E[]` (−1 permanent), timers |
+| `+04181` the camera (`+46619`, `+469A0`, `+4662C`) | `504A`–`5055`, `5392`–`539D`, `56DA`–`56E5`, `5A22`–`5A2D`, `5D6A`–`5D75` | the camera slot's pose (basis, position, velocity at slot 66 or 67) |
+| `+0416B` services (`+042A9`) | `BD80`–`BD9F` | |
+| the wrapper `+04192` | `43C3` | the update counter |
+
+Per slot (70 slots of which the loop moves 67, DERIVED):
+
+| State | Where | Writers | Cadence |
+|---|---|---|---|
+| Position | `56FE`, 3 longs, 8 fraction bits | `+47FB5` (MEASURED), `+47AFA` (`8FCB` ≠ 0, DERIVED) | world step |
+| Velocity | `5A46`, 3 longs | `+47F77` (MEASURED); `+0DC44` (pilot), `+489F8`, `+48B72` (class motion) DERIVED | world step |
+| Basis | `4D26`, `506E`, `53B6`, 3 longs each, 8 fraction bits (slot 0 MEASURED: the rotation's writes from the snapshot) | the rotation `+47C06` (MEASURED) | world step |
+| Class | `64AA`, word | lifecycle (DERIVED) | world step |
+| Model | `4B3C`, byte | | |
+| Angular steps | `60D6`, `6162`, `61EE`, words | the rotation's damping, the pilot `+0D96F`, input (DERIVED) | world step |
+| Action | `6752`, word | the motion `+47C91` | world step |
+| Lifetime | `5D8E`, word, −1 permanent | lifecycle `+4743B` | world step |
+
+Global: the update counter `DS:43C3` (the world wrapper), the draw counter `DS:43C5`
+(the render step `+056D8`), `CCAC`/`CD40` (the loop's two counters, compared at
+`+0595A`: the comms branch), the player's velocity copy `469A`, the view `9389`.
+Readers of the update counter's low bits (the draw-coupled and modulo clocks): `+0426A`
+(`1Fh`), `+0427E`, `+068B0`, `+06945` (`0Fh`), the geometry's `+0E1DB` (adds it); of the
+draw counter: `+07B84`, `+0A8CC`, `+0AE26`, `+0B6C3`–`+0B780` (the `073C` overlay), `+2896F`.
+These are I2's inventory's first entries.
+
+WC1's list still to name (I2 classifies their writers): set and actual speed, afterburner,
+energy, shields, armour, AI, projectiles and missiles, locks, comms timers, cockpit
+animation, explosions, the RNG, the mission clock, autopilot, landing.
+
+## Windows
+
+`tools/perf_flight.py --scene` at D27's 6 ticks. From the Nav 1 fight's mark, the control
+held across the window and the profile (`*400` fields) or pressed once: `fire` (Space),
+`turn` (left), `burner` (Tab), `brake` (Backspace), `pause` (P), `comms` (C, then 1);
+`autopilot` (A from quiet flight: the fly-by). The key script takes its next step only
+after a held key's release, so the hold starts after the mark (a 3000-field hold before
+it moved the mark past the mission's end: no window, MEASURED).
+MEASURED on the 68030 model (40 frames, no profile, 2026-12-12): every scene reaches its
+window, frames at a 100 ms median (D31); `fire` draws 11–25 objects a frame against the
+fight's 9–13 (the bolts) and `turn` 0–15 (the view sweeps): their controls act. `burner`,
+`brake`, `pause` and `comms` draw as the fight (9–13): their effect needs a state read
+(the player's speed `5A46`, the pause and comms states), I2's.

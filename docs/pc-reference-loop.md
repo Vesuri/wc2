@@ -66,6 +66,10 @@ offsets. Outputs beside SWOTL's (`events.csv`, `interrupts.csv`, snapshots with
   `irq` rows at module `-` (the halt, F000:D106) with `stack=SS:SP` and six words (the INT
   28h frame, then INT 21h's). Without it the name entry's `getch` (WC2.EXE+15080: flush,
   then INT 21h AH=07h) held every interrupt and the run stalled (host-m4, MEASURED).
+- A snapshot also writes every open EMS handle's pages (`ems.bin`, 16 KB a logical
+  page in handle then page order, indexed by `ems.csv`: `handle,page,offset`;
+  `dosbox-x-wc2-ems-snapshot.patch`), so the original can run from it past an INT 67h
+  map (`tools/flight_writers.py`). The references hash only `ram.bin` and `vram.bin`.
 - A key script hold per key: `key*N` holds for N instructions (flight polls keys once a
   frame and needs about 1.5 M; text entry repeats at holds above about 150 k).
 

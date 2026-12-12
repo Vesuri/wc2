@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """P7 frames fixtures: quiet flight and the Nav 1 fight on an Amiga image (docs/perf-method.md).
 
-  perf_flight.py OUT [--scene quiet|fight] [--exe amiga/out/Wc2.exe]
+  perf_flight.py OUT [--scene quiet|fight|fire|turn|burner|brake|pause|comms|autopilot] [--exe amiga/out/Wc2.exe]
                  [--elf amiga/out/Wc2.elf] [--frames 60] [--no-profile] [--cpu 68030]
 
 From X-Wing's tools/perf_film.py (0d20bcd). The non-release image starts from its icon
@@ -64,7 +64,18 @@ PACE = "n20:alt+$5e,n10:alt+$5e,"
 DEBUG_ROUTE = "fMESSAGE.V00:mx+0"
 DEBUG_ARGS = "Origin s1 m0 l"
 DEBUG_STAGE = "GAMEDAT/STARTGLB.000=GAMEDAT/TEMPGLOB.000"
-SCENES = {"quiet": PACE + "n170:shot", "fight": PACE + "n270:mx+0,n1:a*30,n100:shot"}
+# The interpolation windows (interpolation-plan I1.1, WC1 phase 7's tapes): from the
+# fight's point the mark, then one field later a control held across the window and the
+# profile (*400: 400 fields; the script takes its next step only after a held key's
+# release, so a hold before the mark would move the mark) or pressed once: Space fire,
+# left turn, Tab ($42) afterburner, Backspace ($41) brake, P pause, C then 1 comms; and
+# the autopilot's fly-by (A from quiet flight, the mark one frame later).
+FIGHT = PACE + "n270:mx+0,n1:a*30,n100:shot,d1:"
+SCENES = {"quiet": PACE + "n170:shot", "fight": PACE + "n270:mx+0,n1:a*30,n100:shot",
+          "fire": FIGHT + "space*400", "turn": FIGHT + "left*400",
+          "burner": FIGHT + "$42*400", "brake": FIGHT + "$41*400",
+          "pause": FIGHT + "p", "comms": FIGHT + "c,d10:1",
+          "autopilot": PACE + "n170:a*30,n1:shot"}
 
 
 def check_emulator() -> str:

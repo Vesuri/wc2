@@ -62,7 +62,8 @@ Items are in work order; numbers are identifiers and are not reused.
     from rendering, pictures as fast as the machine allows, as the CD32 WC1 (Wing Commander
     project, phases 7–11b). Plan and steps: [interpolation-plan.md](interpolation-plan.md)
     I0–I7. I0 decided (D32: design D, the game's timer, on by default, every seam
-    authorized); I1–I3 (map, frame-rate audit, price) next.
+    authorized). I1 done ([flight-timing.md](flight-timing.md); its windows' burner, brake,
+    pause and comms effects to confirm in I2); I2 (frame-rate audit) and I3 (price) next.
     Acceptance: each step's gate in the plan; I6 E the owner's play-test.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
     stored to video memory and no frame presented" (`tests/host_run.py`, the present check
