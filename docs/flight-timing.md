@@ -9,7 +9,8 @@ CD32 `E:` hunk 0. Evidence: MEASURED (a run), DERIVED (the code read), INFERRED.
 Tools: `tools/call_tree.py` (static call tree and DS operands from the decoded listing),
 `tools/flight_probes.py` (the pass's parts and any sites probed under the instrumented
 DOSBox-X, `tools/pc_run.py --probes`), `tools/flight_writers.py` (the original's world step on Unicorn from a reference
-snapshot, every write into watched state by its instruction).
+snapshot, every write into watched state by its instruction), `tools/guest_call.py` (one of
+the original's routines called on Unicorn from such a snapshot, with controlled state).
 
 The snapshot (`tmp/pc-runs/i1-m5f-world/trace/snap-m5f-0`, with its EMS pages: the
 reference patch `dosbox-x-wc2-ems-snapshot.patch`) is m5f's route with a snapshot at the
@@ -122,7 +123,7 @@ Per slot (70 slots of which the loop moves 67, DERIVED):
 |---|---|---|---|
 | Position | `56FE`, 3 longs, 8 fraction bits | `+47FB5` (MEASURED), `+47AFA` (`8FCB` ≠ 0, DERIVED) | world step |
 | Velocity | `5A46`, 3 longs | `+47F77` (MEASURED); `+0DC44` (pilot), `+489F8`, `+48B72` (class motion) DERIVED | world step |
-| Basis | `4D26`, `506E`, `53B6`, 3 longs each, 8 fraction bits (slot 0 MEASURED: the rotation's writes from the snapshot) | the rotation `+47C06` (MEASURED) | world step |
+| Basis | `4D26`, `506E`, `53B6`, 3 longs each, 8 fraction bits (slot 0 MEASURED: `tools/guest_call.py` on the rotation) | the rotation `+47C06` (MEASURED) | world step |
 | Class | `64AA`, word | lifecycle (DERIVED) | world step |
 | Model | `4B3C`, byte | | |
 | Angular steps | `60D6`, `6162`, `61EE`, words | the rotation's damping, the pilot `+0D96F`, input (DERIVED) | world step |
