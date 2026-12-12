@@ -23,36 +23,6 @@ Items are in work order; numbers are identifiers and are not reused.
     source edit stales only the checks that build or run the runtime; a full
     `make check-run TIER=2` and `make check-audit` on the narrowed table pass, and an
     audit sample of 10 green checks rerun from scratch agrees.
-47. Natives that are transliterations (P7.11, owner rule 2026-12-05, AGENTS.md): each
-    rewritten as real 68k code, or its measured cause recorded. Acceptance per routine: its
-    oracle test and plants, host lockstep on its routes, a profile against the replaced
-    version naming where the cycles went, and the A/B.
-    - `image_draw`, `stm_image_draw` (`src/runtime/image_draw.i`): the x86 registers'
-      roles kept (d0 AX, d1 CX, d3 BX), CX, DX, the record's pixels and cuts in frame slots,
-      AX recomputed at every control though only the last one's reaches a resume or the
-      RETF. The skipped records' walk was 12-14 instructions a control, 9.6-10.5% of the
-      starfield's frame (MEASURED: N3 and the dropped walk arm D, `profile_report.py --pcs
-      c_coded`: 268,720 controls in 99 fields; D's 2 fewer instructions a control gave
-      15.40 → 14.49%, about 0.8 ms of 85.6, inside the A/B's 3 ms spread). Done for the
-      hot loops: the walk keeps the pixels left in d1 and no AX, 7 instructions a control,
-      a control of no pixels or past the record walked again exactly from the record's
-      head; the drawn controls' bound by one SUB and its borrow. c_coded 15.40 → 11.04%
-      of the starfield's frame, the walk 5.7% (MEASURED, arm W, 272,643 controls in 99
-      fields). The A/B against N3 is not run yet. The record loops (MEASURED 2026-12-06,
-      `perf_menu.py --draws` and `--at`): every frame draws SUPERTM.DRV's starfield
-      images into the band at 5C6Bh, clip 0,0-319,125 (E000:0004 once, 7980:000B twice,
-      mostly outside the clip), then each caption's pieces or the logo (714A:000A) on
-      top; the overlays added 3-11 ms a frame (80 ms alone, 87 Directed by, 91 the logo),
-      most of it the unclipped path's per-record work on many short literal records
-      (13,986 of the logo's 17,661, mostly 1-4 pixels: two source checks, `u_row`, `mark`
-      and `copy_bytes` behind calls, about 45 instructions a record). Done: the row, the
-      mark test and copies and fills under 16 bytes in line, one source check for a
-      record's rest after its count's, DI's 64 KiB by one ADD's carry. The drawer
-      21.7 → 18.7 ms a logo frame, 14.7 → 14.2 a starfield frame; the logo's frames 22
-      → 23 in 100 fields (MEASURED, arms W and R, one profile each). Left: the walk
-      over rows outside the clip, 277,765 controls in 100 fields (about 4.5 ms of 80),
-      at 7 instructions a control: the original's algorithm; the frame slots of the
-      clipped and cut paths.
 37. Native routines (P7.11): priced first (the own-cost ceiling, the CD32 counterpart's
     cost), then built one at a time with the owner's authorization. Acceptance per routine:
     an `annotations/hle.csv` row with its oracle, S1–S9, meter and frames A/B.
@@ -75,6 +45,12 @@ Items are in work order; numbers are identifiers and are not reused.
     the stub and range checks, the string walk and the exit's stack words repeated 256
     times a call, about 950 cycle units an entry); the drawer's skipped-record walk by
     control without the per-pixel loop; strchr's PUSHF word from `__flags_word`.
+    Left as priced after open-work 47 (the transliterations, closed 2026-12-12; MEASURED
+    on `896fd6f`'s image, starfield, 100 fields): the drawer's clipped path `c_coded`
+    17.9% of the frame, its walk over rows outside the clip about 8.5% at 6 instructions
+    a control (406,726 controls; the format has no row offsets, the original's
+    algorithm), its frame-slot instructions 0.74%; the cut path not run; strlen's fixed
+    entry and exit about 0.5% of a scene load (9.3 bytes a call).
     The flight's candidates, from open-work 48 (closed by D31), priced again (MEASURED
     2026-12-12 on `373e1a7`'s image, the Nav 1 fight, inclusive): the geometry `+0DE57`
     9.4% (0.97% self, the rest the maths natives), the composer `rt_hle_compose` 9.9%
