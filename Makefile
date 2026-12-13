@@ -191,13 +191,13 @@ BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
 TESTS = t-lint t-decode t-guards t-checks $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
-	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose t-static t-maths t-root t-length
+	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose t-static t-maths t-root t-length t-flight-clock
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 SAB_TESTS = t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-	t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose t-sab-static t-sab-maths t-sab-root t-sab-length \
+	t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose t-sab-static t-sab-maths t-sab-root t-sab-length t-sab-flight-clock \
 	t-sab-video-blocks t-sab-replay-visits
 test-sabotage: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(SAB_TESTS)
@@ -271,6 +271,13 @@ t-alloc:
 	$(call RUN,alloc,$(PYTHON) tests/test_alloc.py)
 t-sab-alloc:
 	$(call RUN,sabotage-alloc,$(PYTHON) tests/test_alloc.py --sabotage)
+# The flight scheduler's world clock (src/runtime/flight_clock.c, design.md D32,
+# docs/interpolation-plan.md I4) on the host: its steps against the 60 Hz count and the
+# frame duration over paced, slowed, overloaded, stalled and wrapping schedules.
+t-flight-clock:
+	$(call RUN,flight-clock,$(PYTHON) tests/test_flight_clock.py)
+t-sab-flight-clock:
+	$(call RUN,sabotage-flight-clock,$(PYTHON) tests/test_flight_clock.py --sabotage)
 # TM.DRV's row blit (row_blit, src/runtime/compute_row_blit.s, design.md D24) against the
 # original on the recorded entries (tools/native_entries.py row-blit TM.DRV+19af 1,20,100
 # --milestones m2) and synthetic blits, both EMS harness modes; plants.

@@ -159,6 +159,21 @@ def main() -> int:
            "mean_ms": round(sum(iv) / len(iv) * 20, 1), "min_ms": min(iv) * 20, "max_ms": max(iv) * 20,
            "window_fields": fields[-1] - fields[0], "drawn_intervals": div,
            "drawn_median_ms": statistics.median(div) * 20, "drawn_mean_ms": round(sum(div) / len(div) * 20, 1)}
+    clock = {x.split()[0]: dict(zip(x.split()[1::2], map(int, x.split()[2::2])))
+             for x in lines if x.startswith(("CLOCK_START ", "CLOCK_END "))}
+    if len(clock) == 2:
+        a, b = clock["CLOCK_START"], clock["CLOCK_END"]
+        span = b["field"] - a["field"]
+        res["clock"] = {k: b[k] - a[k] for k in a} | {
+            "world_hz": round((b["issued"] - a["issued"]) * 50 / span, 3) if span else None,
+            "count_hz": round(((b["last"] - a["last"]) & 0xFFFFFFFF) * 50 / span, 3) if span else None,
+            "period": (a["period"], b["period"]),
+            "steps_per_due": round((b["issued"] - a["issued"]) * b["period"]
+                                   / max(1, (b["last"] - a["last"]) & 0xFFFFFFFF), 4)}
+        print(f"world {res['clock']['world_hz']} Hz over {span} fields (the 60 Hz count at "
+              f"{res['clock']['count_hz']} Hz), {res['clock']['dropped']} steps dropped, "
+              f"{res['clock']['pictures']} pictures; frame duration {res['clock']['period']}, "
+              f"{res['clock']['steps_per_due']} steps run per step due")
     (out / "frames.json").write_text(json.dumps(res, indent=1) + "\n")
     print(f"{args.scene}: {len(iv)} frame intervals from the mark: median {res['median_ms']} ms, "
           f"mean {res['mean_ms']} ms, {res['min_ms']}-{res['max_ms']} ms, {res['window_fields']} "

@@ -31,6 +31,9 @@ while $n < @FRAMES@
   continue
   if $pc == (unsigned int) &R_0813C
     printf "FRAME %d field %u objects %d\n", $n, amiga_frames, $obj
+    if $n == 1
+      printf "CLOCK_START field %u last %u issued %u dropped %u rebases %u pictures %u period %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8]
+    end
     set $obj = 0
     set $n = $n + 1
   else
@@ -38,6 +41,7 @@ while $n < @FRAMES@
   end
 end
 delete
+printf "CLOCK_END field %u last %u issued %u dropped %u rebases %u pictures %u period %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8]
 printf "PROFILE_START field %u\n", amiga_frames
 monitor profile 100 "" "@OUT@"
 printf "PROFILE_END field %u\n", amiga_frames

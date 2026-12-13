@@ -1072,6 +1072,7 @@ static ULONG wb_keys_bytes = 0;
 static char wb_args[127];       /* ARGS= copied: the icon is freed before the run */
 #endif
 
+static int flight_original = 0;  /* ORIGINALFRAMES: the original pass in flight (D32) */
 static int wb_options(void)
 {
     struct WBArg *tool = amiga_wb_startup->sm_ArgList;
@@ -1097,6 +1098,7 @@ static int wb_options(void)
     if (icon) {
         STRPTR *types = (STRPTR *)icon->do_ToolTypes;
         if (FindToolType(types, (STRPTR)"ANALOGJOYSTICK")) rt_joystick = 1;
+        if (FindToolType(types, (STRPTR)"ORIGINALFRAMES")) flight_original = 1;
 #ifndef WC2_RELEASE
         if (FindToolType(types, (STRPTR)"BENCH")) rt_bench = 1;
         if (FindToolType(types, (STRPTR)"MUSIC")) rt_music_skip = 0;
@@ -1146,14 +1148,17 @@ static int wb_options(void)
  * the line from Input()'s buffer, where the Shell and the WHDLoad slave's
  * RunCommand put it. KEYS and ARGS point into the RDArgs until the close. */
 static struct RDArgs *shell_args = 0;
+/* ORIGINALFRAMES (keyword or tool type): flight keeps the original's frame limiter;
+ * otherwise the scheduler steps the world at the game's frame duration and draws
+ * every other pass (P7.13 I4, owner decision D32: on by default). */
 
 #ifdef WC2_RELEASE
 /* The release image (make amiga-release): the player's options only. */
-#define SHELL_TEMPLATE "ANALOGJOYSTICK/S"
-enum { ARG_ANALOGJOYSTICK, ARG_COUNT };
+#define SHELL_TEMPLATE "ANALOGJOYSTICK/S,ORIGINALFRAMES/S"
+enum { ARG_ANALOGJOYSTICK, ARG_ORIGINALFRAMES, ARG_COUNT };
 #else
-#define SHELL_TEMPLATE "ANALOGJOYSTICK/S,MUSIC/S,BENCH/S,KEYS/K,ARGS/K"
-enum { ARG_ANALOGJOYSTICK, ARG_MUSIC, ARG_BENCH, ARG_KEYS, ARG_ARGS, ARG_COUNT };
+#define SHELL_TEMPLATE "ANALOGJOYSTICK/S,ORIGINALFRAMES/S,MUSIC/S,BENCH/S,KEYS/K,ARGS/K"
+enum { ARG_ANALOGJOYSTICK, ARG_ORIGINALFRAMES, ARG_MUSIC, ARG_BENCH, ARG_KEYS, ARG_ARGS, ARG_COUNT };
 #endif
 
 static int shell_options(void)
@@ -1167,6 +1172,7 @@ static int shell_options(void)
         return 0;
     }
     if (values[ARG_ANALOGJOYSTICK]) rt_joystick = 1;   /* proportional stick in port 2; joystick argument Y */
+    if (values[ARG_ORIGINALFRAMES]) flight_original = 1;   /* the original's frame limiter (D32) */
 #ifndef WC2_RELEASE
     if (values[ARG_MUSIC]) rt_music_skip = 0;   /* diagnostic: music records start their songs */
     if (values[ARG_BENCH]) rt_bench = 1;        /* frame bench: ticks from guest progress, no CIA timer */
@@ -1210,6 +1216,7 @@ int amiga_guest_open(void)
     rt_mouse_scale = 1;     /* flight mouse at a fixed frame time (runtime.h) */
     rt_mickeys_y = 1;       /* vertical counts 1:1, as a real PC mouse (runtime.h) */
 #ifndef WC2_REPLAY
+    rt_flight_smooth = !flight_original;
     rt_opl_delay_skip = 1;  /* STRAX.DRV's OPL settle wait skipped (D18; the replay's PIT reads replay) */
 #endif
 #endif

@@ -176,3 +176,44 @@ The pass is busy about 73 ms of its 100. Under D (DERIVED from these): ten world
 second (input and world, 0.76M each) take 7.55M of the 50.5M cycle units a second, the
 interrupts 3.15M; at 2.04M a picture (draw and tail) about 19 pictures a second remain,
 before I6's work (the tail's display work, the composition and present are its targets).
+
+## The scheduler (I4.1, D32)
+
+Seven `annotations/hle.csv` rows around the pass (`flight_pass` at the limiter start
+`+05943`, `flight_input` `+0597B`, `flight_world` `+0598E`, `flight_draw` `+05999`,
+`flight_tail` `+0599D`, `flight_wait` `+059A2`, `flight_leave` at the loop exit `+059AE`),
+the clock `src/runtime/flight_clock.c`. Each pass reads the 60 Hz count `DS:D130h` and the
+frame duration `DS:00B6h`; a world step is due per frame duration of counts, at most four
+a picture (held passes run input and the world with no draw or tail), the rest dropped; a
+gap over 60 counts drops its steps and rebases (no catch-up). The limiter is not run. The
+option `ORIGINALFRAMES` (ReadArgs and tooltype) gives the original pass: every row then runs
+the guest code, the host lockstep's case. Unit check `tests/test_flight_clock.py`
+(`make t-flight-clock`, its plants `t-sab-flight-clock`).
+
+The fight fixture on the 68030 model with the scheduler (MEASURED, `tools/perf_flight.py
+--scene fight`, the clock read from the window's second frame): the frame duration 6 on
+every pass, 39 steps run over 239 counts (0.979 of the 39.8 due: the window's one-step
+quantisation), the 60 Hz count at 60.35 Hz of PAL fields; pictures at a 60 ms median
+(68 ms mean, 40–120 ms), from the original's 100 ms. A 120-pass trace of the clock's
+arguments showed the frame duration 6 throughout and the steps exactly the due ones. One
+earlier run of the same fixture read 12.0 Hz (49 steps over 246 counts), before the period
+was recorded; not reproduced in the two runs since; the fixture now prints the frame
+duration at both ends of its window.
+
+The route's autopilot (`a`, before the window mark) runs its own world-and-draw loop inside
+input, about 300 counts without a pass: the clock drops those 50 steps as a stall. I4.5
+gives the modal loops a rebase of their own.
+
+## The player's controls (I4.3; DERIVED, the listing)
+
+- Rate mapping `+04769` (WC1's `E:0742`): the player's angular steps `60D6[0]` = model rate
+  `14F4` × ramp `440E` / 8, `6162[0]` = −`14F2` × `4410` / 8, `61EE[0]` = −`14F6` ×
+  `4412` / 8; action 8 (`6752` = 8) decays `6162`/`60D6` by `4410`/`440E` and ends the
+  action when all three are under the model's rates. Called first by input (`+04C81`): the
+  steps come from the previous pass's ramps.
+- Keyboard steering `+04467` (WC1's `E:18daa` keyboard part): the keypad scan code `43C0`
+  (47h–51h) chooses two directions; the ramps `440E` (pitch), `4410` (yaw), `4412` (roll)
+  step by 1 toward ±9 a pass, cleared at `+0454C`. Called at `+04B90`.
+- Input `+04C58` calls `+42920` first (when `9389` = 4): the tick reader `+106CD` (the key
+  reader `+10100` through `D112`, the joystick through `D10E`), then `+0FC21` (the event
+  ring), `+42E30` and `+43C8D`.

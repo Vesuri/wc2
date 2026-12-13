@@ -29,6 +29,9 @@ G_DS	equ	1
 	xdef	rt_hle_music_skip
 	xdef	rt_hle_opl_delay
 	xdef	rt_hle_frame_divider
+	xdef	rt_hle_flight_pass,rt_hle_flight_input,rt_hle_flight_world,rt_hle_flight_draw
+	xdef	rt_hle_flight_tail,rt_hle_flight_wait,rt_hle_flight_leave
+	xref	rt_flight_smooth,rt_flight_tick,rt_flight_hold,rt_flight_ready,rt_flight_clock_pass
 	xref	rt_opl_delay_skip
 	xdef	rt_guest_call
 	xdef	rt_hle_pointer_tracked
@@ -525,6 +528,70 @@ rt_hle_music_skip:
 ; is skipped.
 rt_hle_frame_divider:
 	move.w	#1,($7f4a,a3)		; DS:00B4h (the word at off: -1(base, off xor 7FFFh))
+	rts
+
+; HLE flight scheduler rows (annotations/hle.csv flight_*, P7.13 I4, owner decisions D27,
+; D32; src/runtime/flight_clock.c). Without rt_flight_smooth every row is EQ: the
+; flight loop runs as the original. Guest registers kept except where said; DS is a3.
+;
+; flight_pass: the limiter's start with its pushed frame duration (PUSH DS:[00B6h],
+; CALLF), where each pass begins: NE, the start skipped, and the clock takes the game's
+; 60 Hz count DS:D130h and the frame duration DS:00B6h for this pass.
+rt_hle_flight_pass:
+	tst.b	rt_flight_smooth
+	beq.s	.run
+	movem.l	d0-d1/a0-a1,-(a7)
+	moveq	#0,d0
+	move.w	($7f48,a3),d0		; DS:00B6h, a word: (off + 1) xor 7FFFh
+	move.l	d0,-(a7)
+	move.l	(-$5134,a3),-(a7)	; DS:D130h, a long: (off + 3) xor 7FFFh
+	jsr	rt_flight_clock_pass
+	addq.l	#8,a7
+	movem.l	(a7)+,d0-d1/a0-a1
+	andi.b	#$fb,ccr		; NE
+.run:	rts
+
+; flight_input: the input's call (PUSH CS, CALL): NE on a pass with no step, AX = 0 (the
+; loop's MOV DI, AX after it: not -1, no quit).
+rt_hle_flight_input:
+	tst.b	rt_flight_smooth
+	beq.s	.run
+	tst.b	rt_flight_tick
+	bne.s	.eq
+	clr.w	d0
+	andi.b	#$fb,ccr		; NE
+	rts
+.eq:	cmp.w	d0,d0			; EQ
+.run:	rts
+
+; flight_world: the world wrapper's call (PUSH CS, CALL): NE on a pass with no step.
+rt_hle_flight_world:
+	tst.b	rt_flight_smooth
+	beq.s	.run
+	tst.b	rt_flight_tick
+	bne.s	.eq
+	andi.b	#$fb,ccr		; NE
+	rts
+.eq:	cmp.w	d0,d0			; EQ
+.run:	rts
+
+; flight_draw (PUSH CS, CALL) and flight_tail (CALLF): NE on a tick pass that leaves
+; steps queued (rt_flight_hold set: Z clear).
+rt_hle_flight_draw:
+rt_hle_flight_tail:
+	tst.b	rt_flight_smooth
+	beq.s	.run
+	tst.b	rt_flight_hold
+.run:	rts
+
+; flight_wait: the limiter's wait (CALLF): NE with rt_flight_smooth (Z clear).
+rt_hle_flight_wait:
+	tst.b	rt_flight_smooth
+	rts
+
+; flight_leave: the loop's exit, observe only (EQ): the next flight seeds a new epoch.
+rt_hle_flight_leave:
+	clr.b	rt_flight_ready
 	rts
 
 ; HLE opl_delay (annotations/hle.csv, D18): STRAX.DRV's OPL write delay. With
