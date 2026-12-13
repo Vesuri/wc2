@@ -67,7 +67,10 @@ Items are in work order; numbers are identifiers and are not reused.
     fixture windows' burner, brake, pause and comms effects still to confirm, by I4's state
     comparison). I3 done (flight-timing.md "Price": about 19 pictures a second left under D
     on the 68030 model, from 10). I4.1 done (the scheduler: flight-timing.md "The
-    scheduler"; pictures at a 60 ms median in the fight). I4.2 (input per tick) next.
+    scheduler"; pictures at a 60 ms median in the fight). I4.2 done (input once a step,
+    MEASURED). I4.3 in part (the view between steps on a copy, the world's rotation kept;
+    open: actions other than none, the field-rate steering preview). I4.4 (the
+    draw-coupled clocks' owners) next, then I4.5 (modal rebase).
     Acceptance: each step's gate in the plan; I6 E the owner's play-test.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
     stored to video memory and no frame presented" (`tests/host_run.py`, the present check

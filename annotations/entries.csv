@@ -174,3 +174,6 @@ WC2.EXE,0x41242,far pointer in data 226C6
 WC2.EXE,0x41287,far pointer in data 22616
 WC2.EXE,0x4128c,far pointer in data 226D6
 WC2.EXE,0x49130,far pointer in data 22B3C
+WC2.EXE,0x04769,"P7.13 I4.3 (D32): the rate map 03CA:0AC9, called far by the flight view (src/runtime/flight_view.c)"
+WC2.EXE,0x0eab1,"P7.13 I4.3 (D32): the sine 0E9B:0101, called far by the flight view (src/runtime/flight_view.c)"
+WC2.EXE,0x0eb0d,"P7.13 I4.3 (D32): the cosine 0E9B:015D, called far by the flight view (src/runtime/flight_view.c)"

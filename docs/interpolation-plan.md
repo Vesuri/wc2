@@ -174,6 +174,14 @@ Gate: the I0 rows recorded by the owner.
    - actions −1, 1 and 3 all previewed ("Afterburner prediction continuity");
    - the steering ramps cleared at flight entry and exit ("Player control state across
      flights").
+   As built (flight-timing.md "The player's view between steps"): the world keeps its
+   own rotation, because its Q8 rounding sets the player's turn rate (a step of 1 turns
+   0.59–1.00 degrees, MEASURED), and each picture draws a copy of the basis turned by the
+   elapsed fraction of the next step, whose steps the guest's rate map gives from the
+   ramps input left (the original's own one-step latency; no field-stamped preview of
+   the steering yet). Owned only with no action (`6752` = −1): actions 1 and 3's
+   counterparts and the field-rate steering preview stay open; the WC1 ramp-reset fix
+   has no counterpart (no state of the port's own carries across flights).
 4. **Owners for the draw-coupled clocks** (from I2): emission by the world counter's
    modulo, message durations per world tick, cockpit indicators by elapsed ticks, and
    drawing's RNG saved and restored around a private visual seed.

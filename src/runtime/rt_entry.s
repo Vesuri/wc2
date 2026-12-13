@@ -32,6 +32,7 @@ G_DS	equ	1
 	xdef	rt_hle_flight_pass,rt_hle_flight_input,rt_hle_flight_world,rt_hle_flight_draw
 	xdef	rt_hle_flight_tail,rt_hle_flight_wait,rt_hle_flight_leave
 	xref	rt_flight_smooth,rt_flight_tick,rt_flight_hold,rt_flight_ready,rt_flight_clock_pass
+	xref	rt_flight_view_on,rt_flight_view_draw,rt_flight_view_restore
 	xref	rt_opl_delay_skip
 	xdef	rt_guest_call
 	xdef	rt_hle_pointer_tracked
@@ -575,23 +576,51 @@ rt_hle_flight_world:
 .eq:	cmp.w	d0,d0			; EQ
 .run:	rts
 
-; flight_draw (PUSH CS, CALL) and flight_tail (CALLF): NE on a tick pass that leaves
-; steps queued (rt_flight_hold set: Z clear).
+; flight_draw (PUSH CS, CALL): NE on a tick pass that leaves steps queued
+; (rt_flight_hold set); else EQ, the draw on the player's view between steps
+; (flight_view.c: a copy of the basis and the camera slot; the guest's own rate map,
+; camera call, cosine and sine run there as the effect capture's guest calls, the
+; registers, state block and rt_r kept by sfx_call).
 rt_hle_flight_draw:
+	tst.b	rt_flight_smooth
+	beq.s	.run
+	tst.b	rt_flight_hold
+	bne.s	.run
+	movem.l	d0-d7/a0-a6,-(a7)
+	lea	rt_flight_view_draw,a3
+	bsr	sfx_call
+	movem.l	(a7)+,d0-d7/a0-a6
+	cmp.w	d0,d0			; EQ
+.run:	rts
+
+; flight_tail (CALLF): NE on a tick pass that leaves steps queued (rt_flight_hold).
 rt_hle_flight_tail:
 	tst.b	rt_flight_smooth
 	beq.s	.run
 	tst.b	rt_flight_hold
 .run:	rts
 
-; flight_wait: the limiter's wait (CALLF): NE with rt_flight_smooth (Z clear).
+; flight_wait: the limiter's wait (CALLF), after the pass tail: the world's basis and
+; camera slot back from a drawn copy (flight_view.c); NE with rt_flight_smooth (Z clear).
 rt_hle_flight_wait:
+	bsr.s	view_restore
 	tst.b	rt_flight_smooth
 	rts
 
-; flight_leave: the loop's exit, observe only (EQ): the next flight seeds a new epoch.
+view_restore:
+	tst.b	rt_flight_view_on
+	beq.s	.none
+	movem.l	d0-d1/a0-a1,-(a7)
+	jsr	rt_flight_view_restore
+	movem.l	(a7)+,d0-d1/a0-a1
+.none:	rts
+
+; flight_leave: the loop's exit, observe only (EQ): the next flight seeds a new epoch;
+; a drawn copy's state back (as flight_wait).
 rt_hle_flight_leave:
+	bsr.s	view_restore
 	clr.b	rt_flight_ready
+	cmp.w	d0,d0			; EQ
 	rts
 
 ; HLE opl_delay (annotations/hle.csv, D18): STRAX.DRV's OPL write delay. With

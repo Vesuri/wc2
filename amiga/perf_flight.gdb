@@ -4,7 +4,9 @@
 # SUPERTM.DRV's entry 2, one per object, docs/feasibility.md) at each of the next
 # FRAMES visits to the flight frame label R_0813C (reference/milestones.csv m4),
 # one gdb stop per frame and per object, outside any capture, then a 100-field
-# instruction profile. @FRAMES@ and @OUT@ are filled by tools/perf_flight.py.
+# instruction profile. From the second frame it also counts the guest's input (R_04C58)
+# and world wrapper (R_04168) runs, against the scheduler's steps (CALLS, docs/
+# flight-timing.md). @FRAMES@ and @OUT@ are filled by tools/perf_flight.py.
 set pagination off
 set confirm off
 break *rt_stop
@@ -26,21 +28,45 @@ printf "WINDOW_MARK field %u presents %u\n", amiga_frames, amiga_presents
 set $obj = 0
 break *STM_0153E
 break *R_0813C
+break *R_04C58
+break *R_04168
+set $inp = 0
+set $wld = 0
 set $n = 0
 while $n < @FRAMES@
   continue
   if $pc == (unsigned int) &R_0813C
     printf "FRAME %d field %u objects %d\n", $n, amiga_frames, $obj
     if $n == 1
+      printf "VIEW_START copies %u\n", rt_flight_view_pictures
       printf "CLOCK_START field %u last %u issued %u dropped %u rebases %u pictures %u period %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8]
     end
     set $obj = 0
     set $n = $n + 1
   else
-    set $obj = $obj + 1
+    if $pc == (unsigned int) &R_04C58
+      if $n >= 2
+        set $inp = $inp + 1
+      end
+    else
+      if $pc == (unsigned int) &R_04168
+        if $n >= 2
+          set $wld = $wld + 1
+        end
+      else
+        set $obj = $obj + 1
+      end
+    end
   end
 end
 delete
+printf "CALLS input %d world %d\n", $inp, $wld
+printf "VIEW copies %u\n", rt_flight_view_pictures
+set $k = 0
+while $k < 64
+  printf "VIEWLOG %u %u %d %d %d %d %d %d\n", rt_flight_view_log[$k].issued, rt_flight_view_log[$k].debt, rt_flight_view_log[$k].world[0], rt_flight_view_log[$k].world[1], rt_flight_view_log[$k].world[2], rt_flight_view_log[$k].copy[0], rt_flight_view_log[$k].copy[1], rt_flight_view_log[$k].copy[2]
+  set $k = $k + 1
+end
 printf "CLOCK_END field %u last %u issued %u dropped %u rebases %u pictures %u period %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8]
 printf "PROFILE_START field %u\n", amiga_frames
 monitor profile 100 "" "@OUT@"

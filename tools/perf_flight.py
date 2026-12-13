@@ -174,6 +174,32 @@ def main() -> int:
               f"{res['clock']['count_hz']} Hz), {res['clock']['dropped']} steps dropped, "
               f"{res['clock']['pictures']} pictures; frame duration {res['clock']['period']}, "
               f"{res['clock']['steps_per_due']} steps run per step due")
+        if res["clock"]["period"] != (6, 6):    # D27's setting: the route's two Alt+keypad + presses
+            (out / "frames.json").write_text(json.dumps(res, indent=1) + "\n")
+            sys.exit(f"perf_flight: the window's frame duration is {res['clock']['period']}, not 6: "
+                     "the route's Alt+keypad + presses did not both take")
+    calls = [x.split() for x in lines if x.startswith("CALLS ")]
+    if calls and "clock" in res:
+        res["calls"] = {"input": int(calls[0][2]), "world": int(calls[0][4])}
+        print(f"input ran {res['calls']['input']} times, the world {res['calls']['world']}, "
+              f"over {res['clock']['issued']} steps")
+    view = [int(x.split()[2]) for x in lines if x.startswith(("VIEW_START ", "VIEW "))]
+    if len(view) == 2 and "clock" in res:
+        res["view_copies"] = view[1] - view[0]
+        print(f"{res['view_copies']} of {res['clock']['pictures']} pictures drew the player's view between steps")
+        log = sorted((tuple(map(int, x.split()[1:])) for x in lines if x.startswith("VIEWLOG ")
+                      and x.split()[1] != "0"), key=lambda r: (r[0], r[1]))
+        # within one step's pictures (the same steps run, debt rising) the copy's forward
+        # vector moves away from the world's, which stays put
+        moved = still = 0
+        for a, b in zip(log, log[1:]):
+            if a[0] == b[0] and b[1] > a[1] and a[2:5] == b[2:5]:
+                da = sum((x - y) ** 2 for x, y in zip(a[5:], a[2:5]))
+                db = sum((x - y) ** 2 for x, y in zip(b[5:], b[2:5]))
+                moved += db > da
+                still += db <= da
+        res["view_turning"] = {"further": moved, "not": still}
+        print(f"within a step, {moved} later pictures turned further than the one before, {still} not")
     (out / "frames.json").write_text(json.dumps(res, indent=1) + "\n")
     print(f"{args.scene}: {len(iv)} frame intervals from the mark: median {res['median_ms']} ms, "
           f"mean {res['mean_ms']} ms, {res['min_ms']}-{res['max_ms']} ms, {res['window_fields']} "

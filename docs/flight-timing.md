@@ -204,6 +204,59 @@ The route's autopilot (`a`, before the window mark) runs its own world-and-draw 
 input, about 300 counts without a pass: the clock drops those 50 steps as a stall. I4.5
 gives the modal loops a rebase of their own.
 
+## Input per step (I4.2)
+
+Input runs once per world step: the scheduler lets the input call run only on a pass
+with a step, and a held pass (a step past the first of a batch) runs input and the world
+again, so input and the world run in step as in the original (one input a step). MEASURED
+in the fight fixture (`tools/perf_flight.py --scene fight`, gdb at `R_04C58` and `R_04168`
+from the window's second frame): input 39 runs and the world 39 over the clock's 39 steps,
+against 58 pictures. Keys pressed between steps wait in the game's own event ring
+(`+0FC21`, read by input) and the BIOS buffer, as on the PC (DERIVED); the keypad code
+`43C0` comes from that read each input.
+
+The game's frame duration `DS:00B6h` starts at 4 (a 15 Hz world, speed-plan.md); the
+fixtures set 6 (D27) by two Alt+keypad + presses, and one run read 5 (12 Hz, a press not
+taken, cause not found): `tools/perf_flight.py` now prints the window's frame duration.
+
+## The player's view between steps (I4.3, D32)
+
+The renderer on a copy (`src/runtime/flight_view.c`, the math
+`src/runtime/flight_view_math.c`): before a drawn pass's draw (`flight_draw`) the player's
+basis is turned by the elapsed fraction (the clock's debt over the frame duration) of the
+next step's rotation, the camera slot refreshed from it by the world's own camera call
+(1850:002A, which only copies the player's pose into slot 67), and both put back after
+the tail (`flight_wait`, and the loop's exit). The next step's angular steps come from
+the guest's rate map (`+04769`) run on saved state: input runs it first, from the ramps
+the previous input's steering left, so the ramps already fix the next step's steps
+(DERIVED); the preview needs no input. Each step's angle is atan2 of the guest's own sine
+and cosine of the step (`+0EAB1`, `+0EB0D`, a table of cosines in 1/256 at DS:0BD4h by
+whole degrees): a step of 1 turns 0.90 degrees, not 1. The guest routines run as the
+effect capture's guest calls (far calls on the guest's stack, `annotations/entries.csv`
+rows for their dispatch entries; guest-calls.csv entries are unavailable under the EMS
+guard). Owned: the player in no action (`6752` = −1) and no recorder playback.
+
+MEASURED, the turn fixture on the 68030 model (`tools/perf_flight.py --scene turn`, left
+held across the window): 48 of 58 pictures drew a copy (the rest at a step or with no
+turn due); of consecutive copies within one step, 12 of 12 turned further from the
+world's unchanged forward vector than the one before, each between the world's vectors
+at its step and the next (at 2/6 of a step, x 101 between 113 and 80, 102 by the
+fraction); input and the world 37 runs over 37 steps.
+
+The world keeps its own rotation (WC1 turned its player itself; here the guest's Q8
+rotation is the authority): its rounding biases small steps, MEASURED over 40 steps from
+a turned start (`tests/test_flight_view.py`'s oracle): a step of 1 turns 0.59–1.00
+degrees by axis and sense, 5 turns 0.97–0.98 of its 4.93, 30 within 0.3%. A rotation
+done by the port would change the player's turn rate; the copy keeps the world exact and
+shows at most the rounding's difference at a step (the jump: 3.97/256 an axis, 6.64/256
+all three, against the guest's own rebuild noise of 1.98).
+
+Rotation conventions (MEASURED, `tools/guest_call.py` on the axis routines): the step at
+`60D6` turns (`506E`, `53B6`), `6162` (`53B6`, `4D26`), `61EE` (`4D26`, `506E`), each
+pair (a, b) to (a cos − b sin, b cos + a sin), in that order, the rebuild `+0CE36` after
+each keeping `53B6` (`4D26` = `506E` × `53B6`, `506E` = `53B6` × `4D26`, normalised by
+the approximate `+0C74E`: lengths 254–258).
+
 ## The player's controls (I4.3; DERIVED, the listing)
 
 - Rate mapping `+04769` (WC1's `E:0742`): the player's angular steps `60D6[0]` = model rate
