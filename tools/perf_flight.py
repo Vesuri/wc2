@@ -55,11 +55,9 @@ ROUTE = ("uBUTTONS.V00:esc*10,d300:my-20,uCAMPAIGN.S00:lmb,d3:esc*10,fOPTIONS.V0
 # 68030 model (2026-11-24): the first flight frame 8 frames after the Esc, 4 or fewer
 # objects a frame before the autopilot; the autopilot held 30 fields 301 frames after
 # the Esc drops out at Nav 1 after about 60 frames, and its next 190 frames draw 8 to 13.
-# Both scenes set the frame duration to 6 ticks first (D27): Alt+keypad + (PC 4Eh, raw
-# 5Eh) twice from the default 4, WC2.EXE+05060's `+1` to 03CA:011B; the game showed
-# "7/60th SEC FRAME DURATION" 3 frames later (MEASURED 2026-12-07, the frame dumped).
-# The presses fall inside the waits, the totals unchanged.
-PACE = "n20:alt+$5e,n10:alt+$5e,"
+# The frame duration is 6 ticks from the start (D33, src/runtime/machine.c); the route
+# once pressed Alt+keypad + twice here (D27), and these no-motion steps keep its timing.
+PACE = "n20:mx+0,n10:mx+0,"
 # The single-mission launch: no keys until MESSAGE.V00's open, the plain route's anchor.
 DEBUG_ROUTE = "fMESSAGE.V00:mx+0"
 DEBUG_ARGS = "Origin s1 m0 l"
@@ -174,10 +172,10 @@ def main() -> int:
               f"{res['clock']['count_hz']} Hz), {res['clock']['dropped']} steps dropped, "
               f"{res['clock']['pictures']} pictures; frame duration {res['clock']['period']}, "
               f"{res['clock']['steps_per_due']} steps run per step due")
-        if res["clock"]["period"] != (6, 6):    # D27's setting: the route's two Alt+keypad + presses
+        if res["clock"]["period"] != (6, 6):    # D33's start value
             (out / "frames.json").write_text(json.dumps(res, indent=1) + "\n")
             sys.exit(f"perf_flight: the window's frame duration is {res['clock']['period']}, not 6: "
-                     "the route's Alt+keypad + presses did not both take")
+                     "the start value (machine.c) or an Alt+keypad press changed it")
     calls = [x.split() for x in lines if x.startswith("CALLS ")]
     if calls and "clock" in res:
         res["calls"] = {"input": int(calls[0][2]), "world": int(calls[0][4])}

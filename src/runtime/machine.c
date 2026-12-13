@@ -204,6 +204,18 @@ static void exec_root(uint16_t psp_seg)
         wr16(a, rd16(a) + load);
     }
     plat_close(f);
+#ifndef WC2_SYNC
+    /* Owner decision D33: the port starts each game with the frame duration (DGROUP
+     * 1976h:00B6h, the flight limiter's ticks a pass, speed-plan.md) at 6, a 10 Hz world
+     * (D27's 7/60), in place of the program's initial 4; only the Alt+keypad handler
+     * changes it after (WC2.EXE+03DDA). Sync images (host lockstep, replay) keep the
+     * reference's 4. */
+    uint32_t frame_duration = lin(load + 0x1976, 0x00B6);
+    if (rd16(frame_duration) != 4) {
+        rt_stop("WC2.EXE frame duration not 4", rd16(frame_duration), 0);
+    }
+    wr16(frame_duration, 6);
+#endif
     /* reference EXEC register state */
     rt_r.ax = 0; rt_r.bx = 0; rt_r.cx = 0x00ff; rt_r.dx = psp_seg;
     rt_r.si = HW(0x14); rt_r.di = HW(0x10); rt_r.bp = 0x091c; rt_r.sp = HW(0x10);

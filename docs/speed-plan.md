@@ -22,6 +22,7 @@ WC2's own (P7.3, 2026-11-25, MEASURED unless marked); SWOTL's §1 history is at 
   at the median Nav 1 fight frame on the 50 MHz 68030 model: the original's correct game
   speed ("World rate" below). The limiter: `WC2.EXE+10642` sets a minimum of `DS:00B6` ticks of its 60 Hz
   timer at each frame start, which `+10636` waits out at the end; `DS:00B6` starts at 4
+  (the program's; the port's production image starts it at 6, D33, `src/runtime/machine.c`)
   and Alt+keypad +/− changes it from 1 to 19 ("%d/60th SEC FRAME DURATION." with
   `DS:00B6`+1, so the default reads 5/60; MEASURED by reading, 4 ticks a frame MEASURED). At
   12000 cycles every flight frame waits in it ([feasibility.md](feasibility.md)

@@ -215,9 +215,11 @@ against 58 pictures. Keys pressed between steps wait in the game's own event rin
 (`+0FC21`, read by input) and the BIOS buffer, as on the PC (DERIVED); the keypad code
 `43C0` comes from that read each input.
 
-The game's frame duration `DS:00B6h` starts at 4 (a 15 Hz world, speed-plan.md); the
-fixtures set 6 (D27) by two Alt+keypad + presses, and one run read 5 (12 Hz, a press not
-taken, cause not found): `tools/perf_flight.py` now prints the window's frame duration.
+The program's frame duration `DS:00B6h` starts at 4 (a 15 Hz world, speed-plan.md); the
+port's production image starts it at 6 (D33: `src/runtime/machine.c` after the load, a
+loud stop unless it read 4; sync images keep 4). The fixtures once set 6 by two
+Alt+keypad + presses, and one run read 5 (a press not taken); `tools/perf_flight.py`
+fails unless the window's frame duration is 6.
 
 ## The player's view between steps (I4.3, D32)
 
