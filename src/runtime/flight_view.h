@@ -29,6 +29,19 @@ int32_t flight_angle(int32_t s, int32_t c);
  * its basis kept (no rebuild), so a picture at a step's start is the guest's own basis. */
 void flight_turn(flight_basis *out, const flight_basis *in, const int32_t angle[3]);
 
+/* The steering preview (design.md D33): of the keys the guest's steering routine
+ * (WC2.EXE+04467) acts on, flight_steer_key (its tables 03CA:0A78h and 0A6Ah: the rolls
+ * ',' '.' Ins Del and the keypad's directions; keypad 5 left out, it re-centres the mouse),
+ * those the next input's key read posts a press or repeat event for, in its order
+ * (ascending scan codes): held[i] and count[i] are the key's DS:D184h and DS:CFECh bytes,
+ * rep is DS:A318h + DS:A319h (signed bytes). The key reader (WC2.EXE+10100) posts for a
+ * held key (bit 40h, not 80h) when its count is 0 (a press) or rep <= count (a repeat).
+ * The keys go to pick; their number is returned. */
+#define FLIGHT_STEER_KEYS 12
+extern const uint8_t flight_steer_key[FLIGHT_STEER_KEYS];
+int flight_steer_keys(const uint8_t held[FLIGHT_STEER_KEYS], const uint8_t count[FLIGHT_STEER_KEYS],
+                      int rep, uint8_t pick[FLIGHT_STEER_KEYS]);
+
 void flight_from_q8(flight_basis *b, const int32_t q8[9]);
 void flight_to_q8(int32_t q8[9], const flight_basis *b);
 #endif

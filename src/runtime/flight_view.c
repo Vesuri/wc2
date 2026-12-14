@@ -3,8 +3,9 @@
  * rt_entry.s) the player's basis (slot 0, DS:4D26h, 506Eh, 53B6h) is turned by the
  * fraction of the next world step that has elapsed (the clock's debt over the frame
  * duration, src/runtime/flight_clock.c), the steps of that step from the guest's own
- * rate map (WC2.EXE+04769, run on saved state: the steps input will set from the ramps
- * it left), and the camera slot refreshed from it (the world's camera call, 1850:002A);
+ * rate map (WC2.EXE+04769) run on saved state after the steering preview (D33: the
+ * guest's steering routine WC2.EXE+04467 for each key the next input's key read posts
+ * an event for, flight_steer_keys), the steps the next input will set, and the camera slot refreshed from it (the world's camera call, 1850:002A);
  * the draw and the pass tail see the copy; the flight_wait row puts the authoritative
  * basis and the camera slot back. The world's own rotation stays the authority (the
  * original's rounding: tests/test_flight_view.py). The guest routines run as the effect
@@ -78,6 +79,37 @@ static int call(uint16_t seg, uint16_t ip, uint16_t ret_seg, uint16_t ret_ip,
 #define COS 0x0E9B, 0x015D, 0x0BD7, 0x0AE6      /* +0EB0D from the axis rotation's +0C851 */
 #define SIN 0x0E9B, 0x0101, 0x0BD7, 0x0AF6      /* +0EAB1 from +0C861 */
 #define CAMERA 0x1850, 0x002A, 0x03CA, 0x04E6   /* the stub cell from the world wrapper's +04181 */
+#define STEER 0x03CA, 0x07C7, 0x03CA, 0x0EF3    /* +04467 from the event loop's +04B90 */
+
+/* what the preview and the rate map write: the ramps DS:440Eh, 4410h, 4412h, DS:00DCh,
+ * the action DS:6752h and the steps; the key codes DS:43C0h, 43C1h */
+static const uint16_t preview_at[8] = {0x440E, 0x4410, 0x4412, 0x00DC, 0x6752, 0x60D6, 0x6162, 0x61EE};
+
+/* The steering the next input will run (D33): for each key its key read posts a press
+ * or repeat event for, the event loop's 43C0h = the key and the steering call, 43C1h the
+ * code input copied at its start (+04853). Not in view 4 (DS:9389h, input's other
+ * path) or with the keypad mapped (DS:D174h, the key reader skips those keys). */
+static int steer(void)
+{
+    if (rd16(D(0x9389)) == 4 || rd16(D(0xD174)) != 0)
+        return 1;
+    uint8_t held[FLIGHT_STEER_KEYS], count[FLIGHT_STEER_KEYS], pick[FLIGHT_STEER_KEYS];
+    for (int i = 0; i < FLIGHT_STEER_KEYS; i++) {
+        held[i] = rd8(D(0xD184 + flight_steer_key[i]));
+        count[i] = rd8(D(0xCFEC + flight_steer_key[i]));
+    }
+    int rep = (int8_t)rd8(D(0xA318)) + (int8_t)rd8(D(0xA319));
+    int n = flight_steer_keys(held, count, rep, pick);
+    uint8_t last = rd8(D(0x43C0));
+    uint32_t r;
+    for (int i = 0; i < n; i++) {
+        wr8(D(0x43C1), last);
+        wr8(D(0x43C0), pick[i]);
+        if (!call(STEER, 0, 0, &r))
+            return 0;
+    }
+    return 1;
+}
 
 /* Each step's angle as the guest's rotation turns it: atan2 of its sine and cosine. */
 static int trig(void)
@@ -105,18 +137,20 @@ void rt_flight_view_draw(void)
     uint32_t debt = rt_flight_clock.debt, period = rt_flight_clock.period, r;
     if (debt == 0 || period == 0)
         return;                     /* at the step: the world's own basis */
-    uint16_t rate_kept[4];          /* what the rate map writes: DS:6752h, 60D6h, 6162h, 61EEh */
-    rate_kept[0] = rd16(D(0x6752));
-    for (int k = 0; k < 3; k++)
-        rate_kept[k + 1] = rd16(D(steps_at[k]));
-    if (!call(RATE, 0, 0, &r))
-        return;
+    uint16_t kept_w[8];
+    for (int k = 0; k < 8; k++)
+        kept_w[k] = rd16(D(preview_at[k]));
+    uint8_t code[2] = {rd8(D(0x43C0)), rd8(D(0x43C1))};
+    int ok = steer() && call(RATE, 0, 0, &r);
     int16_t step[3];
     for (int k = 0; k < 3; k++)
         step[k] = (int16_t)rd16(D(steps_at[k]));
-    wr16(D(0x6752), rate_kept[0]);
-    for (int k = 0; k < 3; k++)
-        wr16(D(steps_at[k]), rate_kept[k + 1]);
+    for (int k = 0; k < 8; k++)
+        wr16(D(preview_at[k]), kept_w[k]);
+    wr8(D(0x43C0), code[0]);
+    wr8(D(0x43C1), code[1]);
+    if (!ok)
+        return;
     int32_t turn[3];
     int any = 0;
     for (int k = 0; k < 3; k++) {

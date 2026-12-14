@@ -229,14 +229,34 @@ basis is turned by the elapsed fraction (the clock's debt over the frame duratio
 next step's rotation, the camera slot refreshed from it by the world's own camera call
 (1850:002A, which only copies the player's pose into slot 67), and both put back after
 the tail (`flight_wait`, and the loop's exit). The next step's angular steps come from
-the guest's rate map (`+04769`) run on saved state: input runs it first, from the ramps
-the previous input's steering left, so the ramps already fix the next step's steps
-(DERIVED); the preview needs no input. Each step's angle is atan2 of the guest's own sine
+the guest's rate map (`+04769`) run on saved state after the steering preview (D33,
+below). Each step's angle is atan2 of the guest's own sine
 and cosine of the step (`+0EAB1`, `+0EB0D`, a table of cosines in 1/256 at DS:0BD4h by
 whole degrees): a step of 1 turns 0.90 degrees, not 1. The guest routines run as the
 effect capture's guest calls (far calls on the guest's stack, `annotations/entries.csv`
 rows for their dispatch entries; guest-calls.csv entries are unavailable under the EMS
 guard). Owned: the player in no action (`6752` = −1) and no recorder playback.
+
+The steering preview (D33, WC1's field-rate control preview): input runs the event
+routine `+04846` before the rate map, and its keyboard steering `+04467` moves the ramps
+once for each press or repeat event the key read `+10100` posts (DERIVED, the listing).
+So the next step's steps follow from the keys held now: each picture, for each key of the
+steering's (the rolls `,` `.` Ins Del and the keypad's directions) that is held
+(`D184` bit 40h) with a repeat count `CFEC` of 0 or at least `A318` + `A319`, ascending,
+the guest's steering runs on saved state with `43C0` the key and `43C1` the code input saw
+last (`flight_steer_keys`); then the rate map; the ramps, `DC`, the action, the steps and
+both codes are put back. Not previewed, the original's one-step delay kept: a release
+(input clears the ramps when no steering device is active), keypad 5 (it re-centres the
+mouse), the mouse and the joystick, view 4 and the keypad mapped to the stick (`D174`).
+MEASURED (`tests/test_flight_steer.py`, m5f's snapshot): the preview's ramps equal the
+original input's in 468 cases (one or two held keys, repeat counts 0–2, start ramps,
+Shift; 12 more call an overlay and cannot run there), and with the saved state put back
+the machine is unchanged but for 512 bytes of stack; 5 of 5 plants caught. Turn fixture,
+one run each, the preview against a build without it: the jump at a step (the last
+copy's forward vector against the world's at the next step) mean 2.93 degrees, at most
+6.37, against 3.22 and 7.87 (29 and 32 steps; 7.71 and 7.29 with no copy at all): a held
+key's ramp sits at 8–9, so the preview mostly matters as a key goes down; the rest of
+the jump is the step's time after the last picture.
 
 MEASURED, the turn fixture on the 68030 model (`tools/perf_flight.py --scene turn`, left
 held across the window): 48 of 58 pictures drew a copy (the rest at a step or with no
@@ -264,11 +284,15 @@ the approximate `+0C74E`: lengths 254–258).
 - Rate mapping `+04769` (WC1's `E:0742`): the player's angular steps `60D6[0]` = model rate
   `14F4` × ramp `440E` / 8, `6162[0]` = −`14F2` × `4410` / 8, `61EE[0]` = −`14F6` ×
   `4412` / 8; action 8 (`6752` = 8) decays `6162`/`60D6` by `4410`/`440E` and ends the
-  action when all three are under the model's rates. Called first by input (`+04C81`): the
-  steps come from the previous pass's ramps.
-- Keyboard steering `+04467` (WC1's `E:18daa` keyboard part): the keypad scan code `43C0`
-  (47h–51h) chooses two directions; the ramps `440E` (pitch), `4410` (yaw), `4412` (roll)
-  step by 1 toward ±9 a pass, cleared at `+0454C`. Called at `+04B90`.
+  action when all three are under the model's rates. Called by input (`+04C81`) after
+  the event routine `+04846` (`+04C7A`): the steps come from this input's ramps.
+- Keyboard steering `+04467` (WC1's `E:18daa` keyboard part): the scan code `43C0` (the
+  keypad's 47h–53h, `,` `.`; tables 03CA:0A78h, 0A6Ah) chooses one or two directions; the
+  ramps `440E` (pitch), `4410` (yaw), `4412` (roll) step by 1 toward ±9 (Shift: to ±9),
+  an opposite ramp to 0; keypad 5 clears them and re-centres the mouse (`+0454C`). Called
+  by the event routine `+04846` for each press (type 4) and repeat (type 6) event
+  (`+04B90`); the key reader `+10100` posts a press for a newly held key and a repeat when
+  its count reaches `A318` + `A319` (input sets both to 1).
 - Input `+04C58` calls `+42920` first (when `9389` = 4): the tick reader `+106CD` (the key
   reader `+10100` through `D112`, the joystick through `D10E`), then `+0FC21` (the event
   ring), `+42E30` and `+43C8D`.

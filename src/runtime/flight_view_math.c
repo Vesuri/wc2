@@ -82,3 +82,21 @@ void flight_to_q8(int32_t q8[9], const flight_basis *b)
     for (int k = 0; k < 9; k++)
         q8[k] = (b->v[k / 3][k % 3] + 32) >> 6;
 }
+
+const uint8_t flight_steer_key[FLIGHT_STEER_KEYS] = {
+    0x33, 0x34, 0x47, 0x48, 0x49, 0x4B, 0x4D, 0x4F, 0x50, 0x51, 0x52, 0x53
+};
+
+int flight_steer_keys(const uint8_t held[FLIGHT_STEER_KEYS], const uint8_t count[FLIGHT_STEER_KEYS],
+                      int rep, uint8_t pick[FLIGHT_STEER_KEYS])
+{
+    int n = 0;
+    for (int i = 0; i < FLIGHT_STEER_KEYS; i++) {
+        if ((held[i] & 0xC0) != 0x40)
+            continue;
+        if (count[i] != 0 && rep > count[i])
+            continue;
+        pick[n++] = flight_steer_key[i];
+    }
+    return n;
+}
