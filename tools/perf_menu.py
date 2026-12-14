@@ -31,6 +31,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import socket
 import statistics
 import subprocess
@@ -101,9 +102,22 @@ def main() -> int:
     for k in ("CPU", "FAST_KB", "FAST_MEMORY"):
         env.pop(k, None)
     with (out / "gdb.log").open("w") as log:
-        r = subprocess.run(["nice", "-n", "10", "bash", str(ROOT / "amiga/debug.sh"), "",
-                            str(out / "fixture.gdb"), str(args.exe.resolve())], env=env, stdout=log,
-                           stderr=subprocess.STDOUT, timeout=args.timeout, cwd=ROOT / "amiga")
+        # its own process group (tests/amiga_replay.py's): on a time limit or an error the
+        # group goes, the emulator and gdb with it (a plain run's timeout killed only the
+        # shell and left both running)
+        proc = subprocess.Popen(["nice", "-n", "10", "bash", str(ROOT / "amiga/debug.sh"), "",
+                                 str(out / "fixture.gdb"), str(args.exe.resolve())], env=env, stdout=log,
+                                stderr=subprocess.STDOUT, cwd=ROOT / "amiga", start_new_session=True)
+        try:
+            r = subprocess.CompletedProcess(proc.args, proc.wait(timeout=args.timeout))
+        except BaseException:
+            os.killpg(proc.pid, signal.SIGTERM)
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+            raise
     lines = (out / "gdb.log").read_text().splitlines()
     shutil.rmtree(run, ignore_errors=True)
     if r.returncode or "WC2_PERF_OK" not in lines:
