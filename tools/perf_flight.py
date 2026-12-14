@@ -101,6 +101,8 @@ def main() -> int:
     ap.add_argument("--keep-capture", action="store_true",
                     help="keep the capture (for tools/cost_meter.py --calibrate)")
     ap.add_argument("--timeout", type=int, default=7200)
+    ap.add_argument("--tooltypes", default="",
+                    help="more tool types, space separated (ORIGINALFRAMES: the original pass)")
     ap.add_argument("--launch", choices=("debug", "plain"), default="debug",
                     help="debug: WC2 Origin s1 m0 l (default); plain: the keyed route")
     args = ap.parse_args()
@@ -121,7 +123,7 @@ def main() -> int:
         port = s.getsockname()[1]
     env = dict(os.environ, DEBUG_PORT=str(port), FSUAE_PORT_PINNED="1", FSUAE_RUN=os.path.relpath(run, ROOT / "amiga"), FSUAE_CLAIM_STRICT="1",
                AMIGA_CPU=args.cpu, AMIGA_SETUP=f"a1200-0{args.cpu[3:5]}", JOY0="none", JOY1="none",
-               WC2_ELF=str(args.elf.resolve()), WC2_WORKBENCH="1", WC2_TOOLTYPES=f"KEYS={keys}",
+               WC2_ELF=str(args.elf.resolve()), WC2_WORKBENCH="1", WC2_TOOLTYPES=f"{args.tooltypes} KEYS={keys}".strip(),
                EXTRA_ARGS="--uae_mmu_model=0")
     if args.launch == "debug":
         env.update(WC2_GAME_ARGS=DEBUG_ARGS, WC2_STAGE=DEBUG_STAGE)
@@ -141,6 +143,7 @@ def main() -> int:
         sys.exit(f"perf_flight: no window (exit {r.returncode}); see {out / 'gdb.log'}")
     frames = [x.split() for x in lines if x.startswith("FRAME ")]
     fields, objects = [int(f[3]) for f in frames], [int(f[5]) for f in frames]
+    actions = sorted({int(f[7]) for f in frames})    # the player's action DS:6752h at each frame
     mark = next(int(x.split()[2]) for x in lines if x.startswith("WINDOW_MARK "))
     iv = [b - a for a, b in zip(fields, fields[1:])]
     # The pictures: the frames that drew objects (counted since the previous visit).
@@ -202,7 +205,7 @@ def main() -> int:
     print(f"{args.scene}: {len(iv)} frame intervals from the mark: median {res['median_ms']} ms, "
           f"mean {res['mean_ms']} ms, {res['min_ms']}-{res['max_ms']} ms, {res['window_fields']} "
           f"fields; {len(div)} between frames that drew: median {res['drawn_median_ms']} ms, mean "
-          f"{res['drawn_mean_ms']} ms; objects a frame {min(objects)}-{max(objects)}")
+          f"{res['drawn_mean_ms']} ms; objects a frame {min(objects)}-{max(objects)}; the player's actions {actions}")
     if capture.exists():
         rep = subprocess.run([sys.executable, str(ROOT / "tools/profile_report.py"), str(capture),
                               str(args.elf), "--count", "R_0813C"], capture_output=True, text=True)

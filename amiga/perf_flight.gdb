@@ -13,6 +13,8 @@ break *rt_stop
 commands
   silent
   x/s *(char **)($sp+4)
+  printf "STOP_ARGS %x %x\n", *(unsigned int *)($sp+8), *(unsigned int *)($sp+12)
+  bt 8
   quit 1
 end
 break Wc2::handBack
@@ -36,7 +38,8 @@ set $n = 0
 while $n < @FRAMES@
   continue
   if $pc == (unsigned int) &R_0813C
-    printf "FRAME %d field %u objects %d\n", $n, amiga_frames, $obj
+    set $ds = *(unsigned short *)(rt_guest + 1)
+    printf "FRAME %d field %u objects %d action %d\n", $n, amiga_frames, $obj, *(short *)(rt_guest - ($ds * 16 + 0x6752) - 1)
     if $n == 1
       printf "VIEW_START copies %u\n", rt_flight_view_pictures
       printf "CLOCK_START field %u last %u issued %u dropped %u rebases %u pictures %u period %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8]

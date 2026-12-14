@@ -235,7 +235,8 @@ and cosine of the step (`+0EAB1`, `+0EB0D`, a table of cosines in 1/256 at DS:0B
 whole degrees): a step of 1 turns 0.90 degrees, not 1. The guest routines run as the
 effect capture's guest calls (far calls on the guest's stack, `annotations/entries.csv`
 rows for their dispatch entries; guest-calls.csv entries are unavailable under the EMS
-guard). Owned: the player in no action (`6752` = −1) and no recorder playback.
+guard), under `rt_irq_mask`: unmasked, a CIA tick between C setting the call's target and
+the call ran IRQ0's handler in its place (upstream.md, P7.13 `sfx_call` row). Owned: the player in no action (`6752` = −1) and no recorder playback.
 
 The steering preview (D33, WC1's field-rate control preview): input runs the event
 routine `+04846` before the rate map, and its keyboard steering `+04467` moves the ramps

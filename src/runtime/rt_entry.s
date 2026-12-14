@@ -692,7 +692,13 @@ rt_hle_sfx_start_done:
 	cmp.w	d7,d7
 	rts
 
+; rt_irq_mask is held across the C call: the CIA tick's IRQ0 (rt_irq0_ready) must
+; not run over it, since its rt_irq0_enter rewrites rt_deliver_cs/ip/code, which C
+; sets for rt_guest_call (a tick between the two entered IRQ0's handler on C's
+; frame: STRAX.DRV's IRET popped a FLAGS word with TF, MEASURED in the flight
+; fixture); it is posted instead and runs at the guest code's next poll point.
 sfx_call:
+	addq.b	#1,rt_irq_mask
 	bsr	save_regs
 	lea	-32(a7),a7
 	movea.l	a7,a0
@@ -707,17 +713,20 @@ sfx_call:
 	move.l	(a1)+,(a0)+
 	jsr	(a3)
 	movea.l	rt_guest,a6
+	move.b	9(a6),d1		; G_IRQ: a tick posted during the call stays posted
 	movea.l	a7,a0
 	move.l	(a0)+,1(a6)
 	move.l	(a0)+,5(a6)
 	move.l	(a0)+,9(a6)
 	move.l	(a0)+,13(a6)
+	or.b	d1,9(a6)
 	lea	rt_r,a1
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	lea	32(a7),a7
+	subq.b	#1,rt_irq_mask
 	rts
 
 ; TF set by POPF/IRET: d7 = IP of the instruction.
