@@ -11,7 +11,7 @@ on saved state. The oracle is the original's event routine (WC2.EXE+04846: the d
 poll, the key read +10100 posting press and repeat events, the event loop calling the
 steering for each). For each case (a held key or two, a repeat count of 0, 1 or 2, start
 ramps, Shift or none, the code input saw last) both start from the snapshot with the
-same key state; the ramps DS:440Eh, 4410h, 4412h they leave must be equal, and with the
+same key state and action (none, and the burner's 1, which the view also owns); the ramps DS:440Eh, 4410h, 4412h they leave must be equal, and with the
 words and codes flight_view.c saves put back the preview must leave the machine as it
 found it, but for the 512 bytes of stack below the caller's SP (isolation).
 
@@ -45,7 +45,7 @@ RAMPS = (0x440E, 0x4410, 0x4412)
 # what flight_view.c saves and restores around the preview and the rate map
 STACK_USE = 0x200                    # bytes below SP the guest calls may use
 KEPT_WORDS = (0x440E, 0x4410, 0x4412, 0x00DC, 0x6752, 0x60D6, 0x6162, 0x61EE)
-MIN_CASES = 300
+MIN_CASES = 600
 N_KEYS = 12
 
 PLANTS = {
@@ -109,7 +109,7 @@ def fresh():
 
 
 def guest(case, mouse):
-    held, count, ramps, mods, last = case
+    held, count, ramps, mods, last, action = case
     g = fresh()
     g.mouse = mouse
     g.w16(0xA354, 0)                    # the device poll due (its next time passed)
@@ -124,6 +124,7 @@ def guest(case, mouse):
         g.w16(a, v)
     g.w16(0xD148, mods)
     g.w8(0x43C0, last)
+    g.w16(0x6752, action)
     return g
 
 
@@ -172,15 +173,16 @@ def cases():
         for count in (0, 1, 2):
             for ramps in ((0, 0, 0), (5, -3, 2), (9, 9, 9), (-9, -9, -9)):
                 for mods in (0, 0x60):
-                    yield (held, count, ramps, mods, 0x48 if count else 0x9E)
+                    for action in (0xFFFF, 1):      # none, the burner (the view owns both)
+                        yield (held, count, ramps, mods, 0x48 if count else 0x9E, action)
 
 
 class Oracle:
     def __init__(self):
-        g = guest(([], 0, (0, 0, 0), 0, 0x9E), (0, 0))
+        g = guest(([], 0, (0, 0, 0), 0, 0x9E, 0xFFFF), (0, 0))
         g.call("WC2.EXE+04846", ())
         self.mouse = g.centre
-        rest = original(([], 0, (0, 0, 0), 0, 0x9E), self.mouse)
+        rest = original(([], 0, (0, 0, 0), 0, 0x9E, 0xFFFF), self.mouse)
         assert rest == (0, 0, 0), f"the mouse at the original's centre {self.mouse} still steers: {rest}"
         self.want, self.skipped = [], 0
         for case in cases():
@@ -198,8 +200,8 @@ def check(lib, keys, oracle):
     for case, want in oracle.want:
         got = preview(lib, keys, case, oracle.mouse)
         if got != want:
-            held, count, ramps, mods, last = case
-            failures.append(f"keys {[hex(k) for k in held]} count {count} ramps {ramps} mods {mods:#x}: "
+            held, count, ramps, mods, last, action = case
+            failures.append(f"keys {[hex(k) for k in held]} count {count} ramps {ramps} mods {mods:#x} action {action:#x}: "
                             f"the original {want}, the preview {got}")
     return failures
 

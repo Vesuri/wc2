@@ -182,8 +182,10 @@ Gate: the I0 rows recorded by the owner.
    read will post an event for, from the key state now, on saved state; MEASURED equal to
    the original input's ramps in 468 cases). WC1's field-stamped input history has no
    counterpart: WC2's keys reach input through its own event ring, which keeps them for
-   the next step. Not previewed: releases, the mouse and the joystick. Owned only with no
-   action (`6752` = −1): actions 1 and 3's counterparts stay open; the WC1 ramp-reset fix
+   the next step. Not previewed: releases, the mouse and the joystick. Owned with no action
+   (`6752` = −1) or the burner's 1, which the guest's rate map, rotation and steering
+   treat as none (MEASURED); the brake sets no action (MEASURED: WC1's action 3 has no
+   counterpart). Other actions keep the world's pictures. The WC1 ramp-reset fix
    has no counterpart (no state of the port's own carries across flights).
 4. **Owners for the draw-coupled clocks** (from I2): emission by the world counter's
    modulo, message durations per world tick, cockpit indicators by elapsed ticks, and

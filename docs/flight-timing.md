@@ -236,7 +236,16 @@ whole degrees): a step of 1 turns 0.90 degrees, not 1. The guest routines run as
 effect capture's guest calls (far calls on the guest's stack, `annotations/entries.csv`
 rows for their dispatch entries; guest-calls.csv entries are unavailable under the EMS
 guard), under `rt_irq_mask`: unmasked, a CIA tick between C setting the call's target and
-the call ran IRQ0's handler in its place (upstream.md, P7.13 `sfx_call` row). Owned: the player in no action (`6752` = −1) and no recorder playback.
+the call ran IRQ0's handler in its place (upstream.md, P7.13 `sfx_call` row). Owned: the player in no action (`6752` = −1) or the burner's (1) and no recorder playback.
+The burner's action 1 (MEASURED, the burner scene: Tab held sets `6752` to 1; the brake
+scene leaves it −1) changes only what the second mouse or stick button does in input
+(`+04909`, `+04AD8`): the rate map and slot 0's rotation give the same steps and basis
+under it as under none, and the steering preview the original input's ramps
+(`tests/test_flight_view.py`, 15 cases, action 8 changing the steps as the positive
+control; `tests/test_flight_steer.py`, 936 cases under both). Other actions (8, the rate
+map's damping; 9, which the rotation tests) keep the world's own pictures. Turning
+under the burner is not seen in a fixture: the key script holds one key at a time
+(only Alt, Ctrl and Shift chord).
 
 The steering preview (D33, WC1's field-rate control preview): input runs the event
 routine `+04846` before the rate map, and its keyboard steering `+04467` moves the ramps

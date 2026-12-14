@@ -13,7 +13,9 @@
  * dispatch rows (annotations/entries.csv), rt_guest_call (rt_entry.s's sfx_call keeps
  * the guest registers and state block around).
  *
- * Owned: the scheduler on, the player in no action (DS:6752h = -1) and no recorder
+ * Owned: the scheduler on, the player in no action (DS:6752h = -1) or the burner's
+ * (1: the rate map, the rotation and the keyboard steering treat it as none,
+ * tests/test_flight_view.py, test_flight_steer.py) and no recorder
  * playback (DS:8FCBh = 0); else the pictures draw the world's own state. */
 #include "runtime.h"
 #include "flight_view.h"
@@ -132,7 +134,8 @@ void rt_flight_view_draw(void)
         return;
     if (!trig_done && !trig())
         return;
-    if (rd16(D(0x6752)) != 0xFFFF || rd16(D(0x8FCB)) != 0)
+    uint16_t action = rd16(D(0x6752));
+    if ((action != 0xFFFF && action != 1) || rd16(D(0x8FCB)) != 0)
         return;
     uint32_t debt = rt_flight_clock.debt, period = rt_flight_clock.period, r;
     if (debt == 0 || period == 0)

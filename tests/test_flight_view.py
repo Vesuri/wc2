@@ -18,6 +18,8 @@ start basis (the identity and four the guest's own rotation made):
   5 of 256 an axis and 7 the three, the jump a picture shows at a step;
 - the fractions 0/6..6/6 turn monotonically, keep each vector's length to within 1 of
   256, and 6/6 is the whole step.
+- under the burner's action 1 (which the view owns) the guest's rate map and rotation
+  give what they give under none; action 8 changes the steps (the positive control).
 Pass: FLIGHT_VIEW_DONE.
 
 --sabotage: the plants, each of which must fail: the pairs' order swapped, the sine's
@@ -130,6 +132,33 @@ class Oracle:
 AXIS_JUMP, WHOLE_JUMP = 5, 7
 
 
+def burner_as_none():
+    """The view owns the burner's action 1 (src/runtime/flight_view.c): the guest's rate map
+    (WC2.EXE+04769) and slot 0's rotation (+47C06) must give the same steps and basis
+    under it as under none (-1); action 8 must not (the positive control: the rate map's
+    own branch). A fresh snapshot each run."""
+    def run(action, ramps, steps):
+        g = Guest(SNAP)
+        g.w16(0x6752, action)
+        for a, v in zip((0x440E, 0x4410, 0x4412), ramps):
+            g.w16(a, v & 0xFFFF)
+        g.call("WC2.EXE+04769", ())
+        got = tuple(g.r16(a, signed=True) for a in STEP_ADDR)
+        if steps is not None:
+            for a, v in zip(STEP_ADDR, steps):
+                g.w16(a, v & 0xFFFF)
+        g.call("WC2.EXE+47C06", (0,))
+        return got, tuple(g.r32(b + 4 * j) for b in VECTORS for j in range(3))
+    failures = []
+    for ramps in ((0, 0, 0), (5, -3, 2), (9, 9, 9), (-9, 4, -7), (1, -1, 0)):
+        for steps in (None, (3, -2, 1), (20, 15, -10)):
+            if run(0xFFFF, ramps, steps) != run(1, ramps, steps):
+                failures.append(f"action 1 differs from none: ramps {ramps} steps {steps}")
+    if run(8, (5, -3, 2), None)[0] == run(0xFFFF, (5, -3, 2), None)[0]:
+        failures.append("action 8's steps equal none's: the comparison sees no action")
+    return failures
+
+
 def length(q, k):
     return sum(x * x for x in q[3 * k:3 * k + 3]) ** 0.5
 
@@ -203,7 +232,7 @@ def main() -> int:
                 missed += not caught
             print(f"FLIGHT_VIEW_SABOTAGE {len(PLANTS) - missed} of {len(PLANTS)} caught")
             return 1 if missed else 0
-        failures = check(build(text, tmp), oracle)
+        failures = burner_as_none() + check(build(text, tmp), oracle)
     for f in failures[:20]:
         print("FAIL", f)
     if failures:

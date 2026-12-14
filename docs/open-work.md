@@ -68,8 +68,8 @@ Items are in work order; numbers are identifiers and are not reused.
     comparison). I3 done (flight-timing.md "Price": about 19 pictures a second left under D
     on the 68030 model, from 10). I4.1 done (the scheduler: flight-timing.md "The
     scheduler"; pictures at a 60 ms median in the fight). I4.2 done (input once a step,
-    MEASURED). I4.3 in part (the view between steps on a copy, the world's rotation kept;
-    the keyboard steering preview, D33; open: actions other than none). The production
+    MEASURED). I4.3 done (the view between steps on a copy, the world's rotation kept, with no
+    action and under the burner; the keyboard steering preview, D33). The production
     image starts at the frame duration 6 (D33). I4.4 (the
     draw-coupled clocks' owners) next, then I4.5 (modal rebase).
     Acceptance: each step's gate in the plan; I6 E the owner's play-test.
