@@ -43,6 +43,7 @@ while $n < @FRAMES@
     if $n == 1
       printf "VIEW_START copies %u\n", rt_flight_view_pictures
       printf "STEPWORK_START %u\n", rt_flight_step_works
+      printf "GEOMETRY_START %u\n", rt_flight_geometries
       printf "CLOCK_START field %u last %u issued %u dropped %u rebases %u pictures %u period %u modal %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8], ((unsigned int *)&rt_flight_clock)[9]
     end
     set $obj = 0
@@ -67,6 +68,7 @@ delete
 printf "CALLS input %d world %d\n", $inp, $wld
 printf "VIEW copies %u\n", rt_flight_view_pictures
 printf "STEPWORK %u\n", rt_flight_step_works
+printf "GEOMETRY %u\n", rt_flight_geometries
 set $k = 0
 while $k < 64
   printf "VIEWLOG %u %u %d %d %d %d %d %d\n", rt_flight_view_log[$k].issued, rt_flight_view_log[$k].debt, rt_flight_view_log[$k].world[0], rt_flight_view_log[$k].world[1], rt_flight_view_log[$k].world[2], rt_flight_view_log[$k].copy[0], rt_flight_view_log[$k].copy[1], rt_flight_view_log[$k].copy[2]

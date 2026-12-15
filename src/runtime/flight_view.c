@@ -206,4 +206,5 @@ void rt_flight_view_restore(void)
         for (int j = 0; j < 3; j++)
             wr32(lin(saved_ds, kept[v] + 4 * j), saved[v][j]);
     rt_flight_view_on = 0;
+    rt_flight_stale = 1;            /* the projections are the copy's (flight_predict.c) */
 }

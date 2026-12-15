@@ -180,3 +180,4 @@ WC2.EXE,0x0eb0d,"P7.13 I4.3 (D32): the cosine 0E9B:015D, called far by the fligh
 WC2.EXE,0x04467,"P7.13 I4.3 (D33): the keyboard steering 03CA:07C7, called far by the flight view's steering preview (src/runtime/flight_view.c)"
 WC2.EXE,0x0806a,"P7.13 I4.4 (D32): the message expiry and comms script 073C:0CAA, called far once a world step by the draw-coupled clocks' owner (src/runtime/flight_tick.c)"
 WC2.EXE,0x08ef3,"P7.13 I4.4 (D32): the nav refresh 073C:1B33, called far once a world step by the draw-coupled clocks' owner (src/runtime/flight_tick.c)"
+WC2.EXE,0x0de57,"P7.13 I5.1 (D32): the geometry 0BD7:20E7, called far before the next input after a picture drawn from a staged pose (src/runtime/flight_predict.c)"

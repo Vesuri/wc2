@@ -74,7 +74,9 @@ Items are in work order; numbers are identifiers and are not reused.
     owners: flight-timing.md "The draw-coupled clocks"). I4.5 done (a modal loop inside
     input rebases with no catch-up: flight-timing.md "Modal states"). I4's gate passed
     (`tools/flight_state_check.py`: flight-timing.md "I4's gate"). I5 (renderer-only
-    prediction) next.
+    prediction) in steps I5.1–I5.6 (the plan's "WC2's form"): I5.1 done (the projections
+    the world reads rebuilt from its own state after a staged picture: flight-timing.md
+    "The geometry for the world"); I5.2 (snapshot and cuts) next.
     Acceptance: each step's gate in the plan; I6 E the owner's play-test.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
     stored to video memory and no frame presented" (`tests/host_run.py`, the present check

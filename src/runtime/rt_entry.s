@@ -36,6 +36,7 @@ G_DS	equ	1
 	xref	rt_flight_clock_input,rt_flight_input_at,rt_flight_worlds
 	xref	rt_flight_view_on,rt_flight_view_draw,rt_flight_view_restore
 	xref	rt_flight_step_work,rt_flight_seeds,rt_flight_seeds_leave,rt_flight_drawing
+	xref	rt_flight_stale,rt_flight_geometry
 	xref	rt_opl_delay_skip
 	xdef	rt_guest_call
 	xdef	rt_hle_pointer_tracked
@@ -566,9 +567,22 @@ rt_hle_flight_input:
 	clr.w	d0
 	andi.b	#$fb,ccr		; NE
 	rts
-.eq:	move.l	(-$5134,a3),rt_flight_input_at	; DS:D130h
+.eq:	bsr	flight_geometry
+	move.l	(-$5134,a3),rt_flight_input_at	; DS:D130h
 	cmp.w	d0,d0			; EQ
 .run:	rts
+
+; Before input or the world on a step, and at the loop's exit: the world-read projections
+; rebuilt from the world's own state after a picture drawn from a staged pose
+; (flight_predict.c, interpolation-plan I5.1).
+flight_geometry:
+	tst.b	rt_flight_stale
+	beq.s	.none
+	movem.l	d0-d7/a0-a6,-(a7)
+	lea	rt_flight_geometry,a3
+	bsr	sfx_call
+	movem.l	(a7)+,d0-d7/a0-a6
+.none:	rts
 
 ; flight_world: the world wrapper's call (PUSH CS, CALL): NE on a pass with no step; on a
 ; step, first the input call's length to the clock (rt_flight_clock_input: an input call
@@ -592,6 +606,7 @@ rt_hle_flight_world:
 	jsr	rt_flight_clock_input
 	addq.l	#4,a7
 	movem.l	(a7)+,d0-d1/a0-a1
+	bsr	flight_geometry		; the loop skips input with DS:8FCBh or 7D52h set
 	cmp.w	d0,d0			; EQ
 	rts
 
@@ -656,6 +671,7 @@ view_restore:
 ; its own random seeds; a drawn copy's state back (as flight_wait).
 rt_hle_flight_leave:
 	bsr.s	view_restore
+	bsr	flight_geometry
 	movem.l	d0-d1/a0-a1,-(a7)
 	jsr	rt_flight_seeds_leave
 	movem.l	(a7)+,d0-d1/a0-a1

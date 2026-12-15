@@ -81,6 +81,7 @@ must change is what runs per drawn frame, because D draws more often than it ste
 | W-06 the divider | `DS:00B2`/`00B4` at `+056C8` (draw every second pass on a slow speed test) | frame skip | closed by D31 (pinned to 1) | unchanged |
 | W-07 comms branch | `8FCB` ≠ 0: position += velocity directly at `+47AFA` | alternate motion | closed with FR-01 (the same step form) | world at 10 Hz |
 | W-08 effect starts | `sfx_start` and the FM driver's starts from world code (the emission and death paths reach STRAX.DRV's OPL write delay) | event a step | closed with FR-22: once per event, at ticks under D | unchanged |
+| W-09 the engine flames | `+2E032` from the render `+056E6` (`1764:00CA`): class-7 objects allocated in free slots through the constructor `+2A57C` for the ships on screen; `+2E265` (`1764:0070`) walks them (WC1's `E:2914c`) | allocation a drawn frame | MEASURED (Unicorn, m5f's world snapshot: a draw turned toward ship slot 1 allocated class 7, model `2Bh`, lifetime 5 in free slot 13); open to I5.3 | renderer-only attachments: taken back after every picture (WC1's flames), no picture keeps one or takes a free gameplay slot |
 
 ## Gate (I2)
 

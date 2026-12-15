@@ -319,6 +319,8 @@ extern uint8_t rt_flight_drawing;    /* flight_tick.c: the scheduled draw and pa
 void rt_flight_step_work(void);      /* flight_tick.c: the draw's world work, once a step */
 void rt_flight_seeds(int visual);    /* flight_tick.c: the draw's own random seeds in or out */
 void rt_flight_seeds_leave(void);    /* flight_tick.c: out, and seeded anew next flight */
+extern uint8_t rt_flight_stale;      /* flight_predict.c: the last picture drew a staged pose */
+void rt_flight_geometry(void);       /* flight_predict.c: the world-read projections rebuilt */
 extern uint8_t rt_opl_delay_skip;    /* 1: HLE opl_delay skips STRAX.DRV's OPL settle wait (D18) */
 extern uint16_t rt_deliver_cs, rt_deliver_ip;
 extern void *rt_deliver_code;

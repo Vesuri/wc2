@@ -314,8 +314,13 @@ no clock: the gauges `+0744C` (`BD70`–`BD74` recomputed each call), the draw f
 (reset each call), the root's call count `0E94` and `0AB0` (no reader).
 
 Not owned here: the render's world work, which runs a picture until I5.5 moves it to the
-step: the effect slots `+47127` (W-01: `43D4`–`4403`, slots 40–54, spawns) and the
-spawning `+2E032`, `+2E265`; and the draw's presentation state, which I5 restores: the
+step: the effect slots `+47127` (`1850:0025`; W-01: `43D4`–`4403`, slots 40–54, spawns);
+the engine flames, which I5.3 takes back after every picture (WC1's renderer-only class-7
+attachments, `E:2914c`): `+2E032` (`1764:00CA`) allocates class-7 objects in free slots
+through the constructor `+2A57C` for the ships on screen (MEASURED, m5f's world snapshot
+under Unicorn: a draw turned toward ship slot 1 put class 7, model `2Bh`, lifetime 5 in
+free slot 13, slot 69's basis its scratch), `+2E265` (`1764:0070`) walks the class-7 slots
+(`+2E277`); and the draw's presentation state, which I5 restores: the
 geometry `+0DE57` and draw list `+0E7E1`, `+0E902` outputs (`0B71`–`0BB4`, `122A`–`127D`,
 `46E0`–`4A7F`). Both draw on the draw's own seeds.
 
@@ -421,6 +426,36 @@ comparator's plants are each caught on these dumps (`--sabotage`): a position by
 slot 1, the congruential generator's state, a class word of slot 10. Not yet located: the
 state map has no rows for energy, shields, armour or targets. They are among the "other"
 ranges, which the tool lists but does not gate (I2's classification).
+
+## The geometry for the world (I5.1, D32)
+
+The draw's per-slot projection arrays (`2 × slot` plus `4768` screen x or `8001h` off
+screen, `47F4` y, `4880`, the long at `4A24`) are read outside the draw: by the world step
+(lifecycle `+47548`, class dispatch `+4813C`, pilot `+48706`, targeting `+4156E`) and by
+input's shared routines (DERIVED, the listing and `tools/call_tree.py`'s closures, each cut
+at the other roots of the pass). Every writer of them in the draw is the geometry
+`+0DE57`'s, apart from the allocations of W-01 and of the engine flames (W-09, class 7,
+which the geometry skips). A picture drawn from a staged pose (I4.3's turned view, I5's
+predictions) leaves them computed from that pose, so the runtime rebuilds them
+(`src/runtime/flight_predict.c`): the geometry, called far (`entries.csv` row `+0DE57`;
+return site the render's `+056DC`), on the world's own state from the `flight_input` row on
+a step, from the `flight_world` row when the loop skipped input (`8FCB` or `7D52` set), and
+from `flight_leave`, only after a picture drew a staged pose (WC1: "Geometry is rebuilt from
+restored poses before edge commands and loop exit").
+
+Checks:
+- `tests/test_flight_geometry.py` (`make t-flight-geometry`, plants
+  `t-sab-flight-geometry`), on the original's code under Unicorn from m5f's world snapshot:
+  a draw with the player's basis turned by the guest's yaw (60 steps, bringing ship slot 1
+  on screen), the basis and camera slot put back, then the rebuild, leaves `4768`, `47F4`,
+  `4880` and `4A24` of the 28 slots occupied at the world's exit outside 40–54 equal to an
+  unturned draw's; the turned draw had changed screen x of slots 1 and 10. The rebuild left
+  out, or run before the restore, is caught. The turned draw also allocated an engine flame
+  (class 7) in free slot 13: I5.3's restore.
+- The turn scene on the 68030 model (MEASURED, `tools/perf_flight.py --scene turn`): 41
+  rebuilds after 44 staged pictures over 44 steps (none twice in a step). The geometry's
+  self share of the profile 1.99% over 44 calls (the draws' and the rebuilds'); the
+  rebuild's price against no rebuild is to be measured with I5.3's A/B.
 
 ## The player's controls (I4.3; DERIVED, the listing)
 

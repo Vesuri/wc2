@@ -196,7 +196,7 @@ Gate: the I0 rows recorded by the owner.
    polling) and the nav refresh run once a step; the cockpit's toggles, counts and the
    comms portrait's sequence and frame advance on a step's first picture only; the draw
    and the tail run on their own copies of the three generators. The render's world work
-   (W-01, `+2E032`) stays a picture until I5.5.
+   (W-01, `+47127`) stays a picture until I5.5, its engine flames (`+2E032`) until I5.3.
 5. **Modal states rebase without catch-up:** pause, comms, autopilot, landing, ejection,
    view changes. A shared reset at every rebase invalidates all prediction state ("Prediction
    state at scene boundaries").
@@ -252,6 +252,67 @@ m1b–m6 (`make check-run`; m1's known end check, open-work 41, is no flight mil
    spawn") are built in.
 5. **Draw-side work moved to the world tick** when the draw path does world work (WC1:
    debris regeneration, engine flames, hazard field maintenance; I2 lists WC2's).
+
+WC2's form (2026-12-15; DERIVED from the listing and `tools/call_tree.py` unless marked):
+
+- The draw's outputs read outside it are the per-slot projection arrays (`2 × slot` plus
+  `4768` screen x or `8001h` off screen, `47F4` y, `4880`, and the long at `4A24`), read by
+  the world (lifecycle `+47548`, class dispatch `+4813C`, pilot `+48706`, targeting
+  `+4156E`) and by input's shared routines. Every writer of them in the draw is in the
+  geometry `+0DE57`'s closure except the allocations of W-01 (`+47127`) and of the engine
+  flames (`+2E032`, class 7, which the geometry skips); the draw pass's `490C`/`4998`
+  and the draw list's `0B71`–`0BB4`, `122A`–`127D` have no reader outside the draw. On
+  m5f's world snapshot (Unicorn, `tools/guest_call.py`), the world step then the geometry
+  alone (`callf 0BD7:20E7`, no arguments, no RNG in its closure) leaves `4768`, `47F4`,
+  `4880` and `4A24` equal to the world step then the whole draw on every slot (MEASURED).
+  I4.3's turned view already feeds these arrays from a staged camera.
+- The engine flames are WC1's class-7 attachments (`E:2914c`): the render's `+2E032`
+  (`1764:00CA`) allocates them in free slots through the constructor `+2A57C` for the ships
+  on screen, `+2E265` (`1764:0070`) walks them. MEASURED (Unicorn, m5f's world snapshot): a
+  draw turned toward ship slot 1 put class 7, model `2Bh`, lifetime 5 in free slot 13, with
+  slot 69's basis as scratch. Under the scheduler every picture allocates them, extra ones
+  too, into gameplay slots.
+- Each world step passes the `flight_draw` row (`+05999`) after its world call, held
+  passes included: the snapshot point (WC1's common world exit).
+- The other objects' axis rotations are `0BD7:11AF`, `11E0`, `1211` (`+0CF1F`, `+0CF50`,
+  `+0CF81`), each `(angle, slot)`, called by `+47C06` in that order for `60D6[]`, `6162[]`,
+  `61EE[]`, each followed by the damping `0BD7:20AB`, which the staging leaves out.
+
+Steps:
+
+- **I5.1 Geometry for the world.** Before the next input after a picture drawn from a
+  staged pose (I4.3's turned view or a prediction), the geometry guest call on the restored
+  state, and at the loop's exit; none after a picture drawn from the world's own state.
+  Check: Unicorn, a staged draw then the rebuild leaves the world-read arrays equal to the
+  unstaged draw's; a plant leaving the rebuild out is caught.
+  As built: `src/runtime/flight_predict.c` (`rt_flight_geometry`, `entries.csv` row for
+  `+0DE57`), called from the `flight_input` and `flight_world` rows on a step (the loop
+  skips input when `8FCB` or `7D52` is set) and from `flight_leave`, after a picture whose
+  view copy was drawn (`rt_flight_stale`, set by `view_restore`).
+  `tests/test_flight_geometry.py` (`make t-flight-geometry`, plants `t-sab-flight-geometry`):
+  from m5f's world snapshot, a draw with the player's basis turned by the guest's yaw
+  (60 steps, bringing ship slot 1 on screen), the basis and camera slot put back and the
+  rebuild run leaves `4768`, `47F4`, `4880`, `4A24` of the 28 occupied slots outside 40–54
+  equal to the unturned draw's (the turned draw changed screen x of slots 1 and 10); the
+  rebuild left out, or run before the restore, is caught (MEASURED).
+- **I5.2 Snapshot and cuts** at each step's `flight_draw` row, after the step's work: per
+  slot class, model, lifetime, action and pose, WC1's rules (a first snapshot or another
+  rebase generation, a view change, a changed class, model or action, a lifetime reload, a
+  jump of more than four prior displacements plus 25,600 (100 km in 8 fraction bits), an
+  overflow). Unit check on the rules, plants per rule.
+- **I5.3 Translation and restore:** position + trunc(velocity × debt / period) with the
+  split quotient, for the predictable slots that move by their velocity (classes 4 and up,
+  DERIVED from the per-slot loop), the player's slot included (its jump cuts every slot's);
+  the camera slot refreshed by the world's camera call; the positions put back exactly in
+  `view_restore`, with what the draw allocated (the engine flames' slots: class, model,
+  lifetime, pose and projection fields, and slot 69's scratch basis), so no picture keeps a
+  flame or takes a free gameplay slot (WC1's flames). W-01's slots 40–54 stay unstaged
+  until I5.5.
+- **I5.4 Rotation** of the other predictable slots by trunc(step × debt / period) through
+  the guest's axis rotations (the basis rebuild kept), the bases saved and put back.
+- **I5.5 W-01 to the step:** the effect slots' work (`1850:0025`, `+47127`) once a step on
+  the draw's seeds, a picture drawing its result; slots 40–54 then staged too.
+- **I5.6 Gate** below.
 
 Acceptance: 120 consecutive staged pictures from each of two captures (held fire, held
 turn):

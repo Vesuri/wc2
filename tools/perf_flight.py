@@ -230,6 +230,13 @@ def main() -> int:
                 still += db <= da
         res["view_turning"] = {"further": moved, "not": still}
         print(f"within a step, {moved} later pictures turned further than the one before, {still} not")
+    geo = [int(x.split()[1]) for x in lines if x.startswith(("GEOMETRY_START ", "GEOMETRY "))]
+    if len(geo) == 2 and "view_copies" in res:
+        # interpolation-plan I5.1: the world-read projections rebuilt before the step after
+        # a picture drawn from a staged pose, at most one a step
+        res["geometry_rebuilds"] = geo[1] - geo[0]
+        print(f"{res['geometry_rebuilds']} geometry rebuilds after {res['view_copies']} staged pictures, "
+              f"over {res['clock']['issued']} steps")
     (out / "frames.json").write_text(json.dumps(res, indent=1) + "\n")
     print(f"{args.scene}: {len(iv)} frame intervals from the mark: median {res['median_ms']} ms, "
           f"mean {res['mean_ms']} ms, {res['min_ms']}-{res['max_ms']} ms, {res['window_fields']} "
