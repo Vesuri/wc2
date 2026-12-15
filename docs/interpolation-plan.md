@@ -196,7 +196,7 @@ Gate: the I0 rows recorded by the owner.
    polling) and the nav refresh run once a step; the cockpit's toggles, counts and the
    comms portrait's sequence and frame advance on a step's first picture only; the draw
    and the tail run on their own copies of the three generators. The render's world work
-   (W-01, `+47127`) stays a picture until I5.5, its engine flames (`+2E032`) until I5.3.
+   (W-01, `+47127`) stays a picture until I5.3, its engine flames (`+2E032`) until I5.4.
 5. **Modal states rebase without catch-up:** pause, comms, autopilot, landing, ejection,
    view changes. A shared reset at every rebase invalidates all prediction state ("Prediction
    state at scene boundaries").
@@ -217,7 +217,7 @@ Acceptance (WC1's):
   lockstep holds to the original under DOSBox-X at 6 ticks a frame) for positions,
   velocities, classes, actions, energy, shields, armour and targets, its residuals
   recorded; the gameplay RNG and every slot between the port's own schedules (WC1's
-  method), whose differences are W-01's world work a picture until I5.5. The draw's
+  method), whose differences are W-01's world work a picture until I5.3. The draw's
   private seeds take the original's draw draws out of the world's sequence, so the RNG
   is not compared with the original's. `tools/flight_state_check.py`.
 - The host lockstep with the option off passes on the milestones the seams' code reaches.
@@ -300,18 +300,37 @@ Steps:
   rebase generation, a view change, a changed class, model or action, a lifetime reload, a
   jump of more than four prior displacements plus 25,600 (100 km in 8 fraction bits), an
   overflow). Unit check on the rules, plants per rule.
-- **I5.3 Translation and restore:** position + trunc(velocity × debt / period) with the
+  As built: `src/runtime/flight_predict_math.c` (`flight_continues`, `flight_scale`, pure,
+  host-compiled), the snapshot `rt_flight_snapshot` at the end of the step's work
+  (`flight_tick.c`), history dropped at `flight_leave`. WC1's later "Afterburner prediction
+  continuity" built in: actions −1 and 1 (WC1's −1, 1, 3; WC2's brake sets none) do not
+  cut. `tests/test_flight_predict.py` (`make t-flight-predict`, plants
+  `t-sab-flight-predict`): the scale exact against an independent oracle over 21,000+
+  cases with the longword extremes, the rules over 4,041 cases on both sides of every bound
+  (608 continue); 11 of 11 plants caught. Fight scene, 68030 (MEASURED): a snapshot each of
+  42 steps, 812 of 979 occupied slot-steps continue; over the flight's 335 steps the cuts
+  fall on classes 3 (1,008), 4 (465, W-01's recycled effect slots), 2 (14), 12 (10) and
+  14 (1).
+- **I5.3 W-01 to the step** (WC1's `timing_scene_tick`: "project authoritative geometry
+  then run its native routine with the private rendering RNG"): in the step's work, after
+  the `43C5` count and in the original's order before the messages, the geometry on the
+  world's own state, then the effect slots' work (`1850:0025`, `+47127`) on the draw's own
+  seeds; the render's call skipped in the scheduled draw (a row, as I4.4's), so a picture
+  draws the step's result. Before the restore below, since a picture's restore would
+  otherwise take back W-01's lasting work (MEASURED need: the constructor `+2A57C`'s static
+  closure writes about 100 per-slot arrays, so the restore cannot be narrowed to the
+  flames' fields by reading the code). Check: Unicorn, the step's W-01 equals the
+  original draw's on the same state and seeds; the fight's effect slots against I4's gate.
+- **I5.4 Translation and restore:** position + trunc(velocity × debt / period) with the
   split quotient, for the predictable slots that move by their velocity (classes 4 and up,
   DERIVED from the per-slot loop), the player's slot included (its jump cuts every slot's);
-  the camera slot refreshed by the world's camera call; the positions put back exactly in
-  `view_restore`, with what the draw allocated (the engine flames' slots: class, model,
-  lifetime, pose and projection fields, and slot 69's scratch basis), so no picture keeps a
-  flame or takes a free gameplay slot (WC1's flames). W-01's slots 40–54 stay unstaged
-  until I5.5.
-- **I5.4 Rotation** of the other predictable slots by trunc(step × debt / period) through
-  the guest's axis rotations (the basis rebuild kept), the bases saved and put back.
-- **I5.5 W-01 to the step:** the effect slots' work (`1850:0025`, `+47127`) once a step on
-  the draw's seeds, a picture drawing its result; slots 40–54 then staged too.
+  the camera slot refreshed by the world's camera call; before the draw the per-slot state
+  saved whole (WC1 phase 10's bulk save of poses, allocation metadata and projection
+  fields), put back exactly after the pass tail, which takes back the staged poses and
+  the engine flames (no picture keeps a flame or takes a free gameplay slot: WC1's
+  flames, W-09).
+- **I5.5 Rotation** of the other predictable slots by trunc(step × debt / period) through
+  the guest's axis rotations (the basis rebuild kept).
 - **I5.6 Gate** below.
 
 Acceptance: 120 consecutive staged pictures from each of two captures (held fire, held

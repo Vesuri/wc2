@@ -321,6 +321,8 @@ void rt_flight_seeds(int visual);    /* flight_tick.c: the draw's own random see
 void rt_flight_seeds_leave(void);    /* flight_tick.c: out, and seeded anew next flight */
 extern uint8_t rt_flight_stale;      /* flight_predict.c: the last picture drew a staged pose */
 void rt_flight_geometry(void);       /* flight_predict.c: the world-read projections rebuilt */
+void rt_flight_snapshot(void);       /* flight_predict.c: a world step's state kept, the cuts */
+void rt_flight_predict_leave(void);  /* flight_predict.c: no history into the next flight */
 extern uint8_t rt_opl_delay_skip;    /* 1: HLE opl_delay skips STRAX.DRV's OPL settle wait (D18) */
 extern uint16_t rt_deliver_cs, rt_deliver_ip;
 extern void *rt_deliver_code;

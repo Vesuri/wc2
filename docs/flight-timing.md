@@ -313,9 +313,9 @@ no clock: the gauges `+0744C` (`BD70`–`BD74` recomputed each call), the draw f
 (`+09CD0`), the light display cache `B184` (`+07C36`), the list builders `71BC`, `C6C8`
 (reset each call), the root's call count `0E94` and `0AB0` (no reader).
 
-Not owned here: the render's world work, which runs a picture until I5.5 moves it to the
+Not owned here: the render's world work, which runs a picture until I5.3 moves it to the
 step: the effect slots `+47127` (`1850:0025`; W-01: `43D4`–`4403`, slots 40–54, spawns);
-the engine flames, which I5.3 takes back after every picture (WC1's renderer-only class-7
+the engine flames, which I5.4 takes back after every picture (WC1's renderer-only class-7
 attachments, `E:2914c`): `+2E032` (`1764:00CA`) allocates class-7 objects in free slots
 through the constructor `+2A57C` for the ships on screen (MEASURED, m5f's world snapshot
 under Unicorn: a draw turned toward ship slot 1 put class 7, model `2Bh`, lifetime 5 in
@@ -363,10 +363,10 @@ the clock rebases at the return with no catch-up. The pass's own step still runs
 pass draws. Every rebase (a flight's first pass, a stall over 60 counts, a modal loop) goes
 through one function, `rebase()`, whose count `rt_flight_clock.rebases` is the prediction
 state's generation: what I5 stages for one generation is not used in another (WC1's
-"Prediction state at scene boundaries"). Nothing in the port carries across pictures yet:
-the view's copy (I4.3) is made from the world at each picture and put back at its tail,
-and the draw's private seeds (I4.4) are not prediction state. View changes need no reset
-until I5 keeps history (I5.4's cuts).
+"Prediction state at scene boundaries"). The view's copy (I4.3) is made from the world at
+each picture and put back at its tail, and the draw's private seeds (I4.4) are not
+prediction state. I5.2's snapshot history is valid within one rebase generation and one
+view: a snapshot from another generation or view continues no slot ("Snapshot and cuts").
 
 Checks:
 - `tests/test_flight_clock.py`: modal loops of 30 and 240 counts every 10 s (12 rebases,
@@ -403,7 +403,7 @@ at the same step. The comparison is by the state map above: per slot (position, 
 basis, class, model, angular steps, action, lifetime, the spawn stamp `C432`), the three
 generators, and every other byte below the stack as ranges.
 - **The gate (normal against fast):** the gameplay RNG must be equal at every tick, and
-  every slot equal but W-01's residual (I5.5).
+  every slot equal but W-01's residual (I5.3).
 - **W-01's residual:** the render's world work a picture recycles slots 40–54 and spawns
   through `1764:00A2`, which stamps `C432` with `43C3`. W-01's spawns therefore fall on
   different ticks under different picture rates. Once a spawn stamp outside 40–54
@@ -451,11 +451,30 @@ Checks:
   `4880` and `4A24` of the 28 slots occupied at the world's exit outside 40–54 equal to an
   unturned draw's; the turned draw had changed screen x of slots 1 and 10. The rebuild left
   out, or run before the restore, is caught. The turned draw also allocated an engine flame
-  (class 7) in free slot 13: I5.3's restore.
+  (class 7) in free slot 13: I5.4's restore.
 - The turn scene on the 68030 model (MEASURED, `tools/perf_flight.py --scene turn`): 41
   rebuilds after 44 staged pictures over 44 steps (none twice in a step). The geometry's
   self share of the profile 1.99% over 44 calls (the draws' and the rebuilds'); the
-  rebuild's price against no rebuild is to be measured with I5.3's A/B.
+  rebuild's price against no rebuild is to be measured with I5.4's A/B.
+
+## Snapshot and cuts (I5.2, D32)
+
+At the end of each world step's work (`flight_tick.c`, the `flight_draw` row, held passes
+too) the runtime keeps every slot's position, velocity, class, model, lifetime and action
+(`src/runtime/flight_predict.c`). A slot is predictable until the next step when it
+continues the previous snapshot's object and motion (`flight_predict_math.c`, WC1's rules):
+the same class and model, no lifetime reload (signed, −1 permanent), the same action or
+two of the thrust actions −1 and 1, and per axis a displacement within four prior velocities
+plus 25,600 (100 km) of the prior velocity, without overflow; and the snapshots are of one
+rebase generation of the clock (flights, stalls, modal loops), one view (`9389`) and one
+DGROUP. The history ends at the loop's exit.
+
+Checks: `tests/test_flight_predict.py` (`make t-flight-predict`, plants
+`t-sab-flight-predict`; 11 plants, one a rule, each caught). Fight scene, 68030 (MEASURED,
+`tools/perf_flight.py --scene fight`): a snapshot each of the window's 42 steps, 812 of
+979 occupied slot-steps continued; over the flight's 335 steps the cuts were class 3
+(1,008), 4 (465: W-01's effect slots, recycled every picture until I5.3), 2 (14), 12 (10),
+14 (1).
 
 ## The player's controls (I4.3; DERIVED, the listing)
 

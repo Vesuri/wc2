@@ -36,7 +36,7 @@ G_DS	equ	1
 	xref	rt_flight_clock_input,rt_flight_input_at,rt_flight_worlds
 	xref	rt_flight_view_on,rt_flight_view_draw,rt_flight_view_restore
 	xref	rt_flight_step_work,rt_flight_seeds,rt_flight_seeds_leave,rt_flight_drawing
-	xref	rt_flight_stale,rt_flight_geometry
+	xref	rt_flight_stale,rt_flight_geometry,rt_flight_predict_leave
 	xref	rt_opl_delay_skip
 	xdef	rt_guest_call
 	xdef	rt_hle_pointer_tracked
@@ -674,6 +674,7 @@ rt_hle_flight_leave:
 	bsr	flight_geometry
 	movem.l	d0-d1/a0-a1,-(a7)
 	jsr	rt_flight_seeds_leave
+	jsr	rt_flight_predict_leave
 	movem.l	(a7)+,d0-d1/a0-a1
 	clr.b	rt_flight_ready
 	cmp.w	d0,d0			; EQ

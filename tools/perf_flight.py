@@ -237,6 +237,14 @@ def main() -> int:
         res["geometry_rebuilds"] = geo[1] - geo[0]
         print(f"{res['geometry_rebuilds']} geometry rebuilds after {res['view_copies']} staged pictures, "
               f"over {res['clock']['issued']} steps")
+    snap = [list(map(int, x.split()[1:4])) for x in lines if x.startswith(("SNAPSHOT_START ", "SNAPSHOT "))]
+    if len(snap) == 2 and "clock" in res:
+        # interpolation-plan I5.2: a snapshot a step, its occupied slots and those that
+        # continue the previous step's object and motion (the predictable ones)
+        n, occ, cont = (b - a for a, b in zip(snap[0], snap[1]))
+        res["snapshots"] = {"steps": n, "occupied": occ, "continued": cont}
+        print(f"{n} snapshots over {res['clock']['issued']} steps: {cont} of {occ} occupied slots "
+              f"continued their motion")
     (out / "frames.json").write_text(json.dumps(res, indent=1) + "\n")
     print(f"{args.scene}: {len(iv)} frame intervals from the mark: median {res['median_ms']} ms, "
           f"mean {res['mean_ms']} ms, {res['min_ms']}-{res['max_ms']} ms, {res['window_fields']} "

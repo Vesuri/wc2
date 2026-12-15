@@ -57,6 +57,7 @@ void rt_flight_step_work(void)
         run(NAV, &entry, 1);
     }
     ++rt_flight_step_works;
+    rt_flight_snapshot();           /* after the step's work: I5.2 */
 }
 
 /* rt_entry.s: visual 1 before the scheduled draw, 0 after the pass tail and at the loop's
