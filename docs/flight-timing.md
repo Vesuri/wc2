@@ -473,8 +473,31 @@ Checks: `tests/test_flight_predict.py` (`make t-flight-predict`, plants
 `t-sab-flight-predict`; 11 plants, one a rule, each caught). Fight scene, 68030 (MEASURED,
 `tools/perf_flight.py --scene fight`): a snapshot each of the window's 42 steps, 812 of
 979 occupied slot-steps continued; over the flight's 335 steps the cuts were class 3
-(1,008), 4 (465: W-01's effect slots, recycled every picture until I5.3), 2 (14), 12 (10),
+(1,008), 4 (465: W-01's effect slots, respawned at every run of W-01; 461 with W-01 once a step,
+I5.3), 2 (14), 12 (10),
 14 (1).
+
+## W-01 at the step (I5.3, D32)
+
+The render's world work `+47127` (W-01: the effect slots 40–54 recycled and spawned, the
+class-4 slots cleared, the zone list on entry `43C5 % 20`) runs once a world step, in the
+step's work (`flight_tick.c`) in the render's order: the `43C5` count, the geometry on the
+world's own state, then W-01; the render's call `+056E1` is skipped in the scheduled draw
+(row `flight_moved`, as I4.4's), so a picture draws the step's result. W-01 runs on a third
+set of the three generators' states (the congruential, the shift register, `rand`), its
+own, seeded from the game's at the flight's first step and advanced by nothing else, as
+WC1's scene tick runs on its private rendering generator: on the pictures' set (I4.4) its
+spawns followed the number of pictures drawn.
+
+Checks: `tests/test_flight_draw_clocks.py` (18 rows, 18 plants caught). I4's gate on the
+fire scene (MEASURED, `tools/flight_state_check.py --scene fire`, 279 world steps,
+pictures 311 at 68030 and 487 at 68040): the effect slots 40–54 equal between the
+schedules at every compared tick (I4's gate: 8 slots differed, from ticks 10–60; on the
+pictures' generator set 8 still did, from ticks 10–40). Left: the recycle band (slots
+13–39, 55–60), whose allocations the engine flames reorder (I5.4). Fight scene (MEASURED,
+`tools/perf_flight.py --scene fight`): 48 snapshots over 48 steps, 934 of 1,122 occupied
+slot-steps continued; W-01's class-4 cuts are unchanged (it respawns its slots each run). Against the original's
+own pass the band still differs (the original runs W-01 on the game's generators).
 
 ## The player's controls (I4.3; DERIVED, the listing)
 

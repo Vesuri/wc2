@@ -31,15 +31,22 @@
 uint8_t rt_flight_stale;            /* the last picture drew a staged pose */
 uint32_t rt_flight_geometries;      /* rebuilds run (diagnostic) */
 
+/* The geometry on the world's own state now: the step's work (flight_tick.c, before the
+ * effect slots' work, as the render orders them: I5.3) and the rebuild below. */
+void rt_flight_geometry_now(void)
+{
+    uint32_t r;
+    rt_flight_stale = 0;
+    if (!rt_flight_guest(GEOMETRY, 0, 0, &r))
+        rt_stop("flight geometry: no dispatch row", 0x0BD720E7u, 0);
+}
+
 /* rt_entry.s (by sfx_call): the world-read projections from the world's own state. */
 void rt_flight_geometry(void)
 {
     if (!rt_flight_stale)
         return;
-    rt_flight_stale = 0;
-    uint32_t r;
-    if (!rt_flight_guest(GEOMETRY, 0, 0, &r))
-        rt_stop("flight geometry: no dispatch row", 0x0BD720E7u, 0);
+    rt_flight_geometry_now();
     ++rt_flight_geometries;
 }
 

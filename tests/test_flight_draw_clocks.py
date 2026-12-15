@@ -12,9 +12,9 @@ picture with a world step (fresh) and one without (extra), both inside the sched
 
 - flight_count and flight_moved: the scheduled draw and pass tail, run whole from the
   snapshot in both modes, never increment the draw counter DS:43C5h and never enter the
-  message expiry WC2.EXE+0806A, the subsystem faults +2C032 or the nav refresh +08EF3
-  (the world step runs them, flight_tick.c); the original draw and tail (no rows) do each
-  (the positive control).
+  message expiry WC2.EXE+0806A, the subsystem faults +2C032, the nav refresh +08EF3 or the
+  effect slots' work +47127 (W-01, interpolation-plan I5.3) (the world step runs them,
+  flight_tick.c); the original draw and tail (no rows) do each (the positive control).
 - flight_fresh and flight_frame: each row's range run alone from the snapshot's state
   (the registers its instructions read set): fresh, it changes the machine (the positive
   control); extra, it changes nothing but the stack below SP, and flight_frame leaves
@@ -39,7 +39,7 @@ import uc as U  # noqa: E402
 SNAP = ROOT / "tmp/pc-runs/i1-m5f-world/trace/snap-m5f-0"
 SERVICES = ("flight_count", "flight_moved", "flight_fresh", "flight_frame")
 DRAW, TAIL = "WC2.EXE+05739", "WC2.EXE+0BB84"
-MOVED = ("WC2.EXE+0806A", "WC2.EXE+2C032", "WC2.EXE+08EF3")
+MOVED = ("WC2.EXE+0806A", "WC2.EXE+2C032", "WC2.EXE+08EF3", "WC2.EXE+47127")
 STACK_USE = 0x200                    # bytes below SP a range's calls may use
 # registers a range's instructions read, where the snapshot's would not exercise it: the
 # two toggles' stores get the stored byte's opposite
@@ -174,7 +174,7 @@ def check(m):
 def main():
     _listing()
     table = rows()
-    assert len(table) == 17, f"{len(table)} rows of the draw-coupled clocks"
+    assert len(table) == 18, f"{len(table)} rows of the draw-coupled clocks"
     m = Machine(table)
     if "--sabotage" in sys.argv:
         missed = []

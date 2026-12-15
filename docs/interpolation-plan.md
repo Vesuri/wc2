@@ -314,8 +314,9 @@ Steps:
 - **I5.3 W-01 to the step** (WC1's `timing_scene_tick`: "project authoritative geometry
   then run its native routine with the private rendering RNG"): in the step's work, after
   the `43C5` count and in the original's order before the messages, the geometry on the
-  world's own state, then the effect slots' work (`1850:0025`, `+47127`) on the draw's own
-  seeds; the render's call skipped in the scheduled draw (a row, as I4.4's), so a picture
+  world's own state, then the effect slots' work (`1850:0025`, `+47127`) on its own
+  generator states (as built: on the pictures' states its spawns followed the picture
+  count); the render's call skipped in the scheduled draw (a row, as I4.4's), so a picture
   draws the step's result. Before the restore below, since a picture's restore would
   otherwise take back W-01's lasting work (MEASURED need: the constructor `+2A57C`'s static
   closure writes about 100 per-slot arrays, so the restore cannot be narrowed to the
