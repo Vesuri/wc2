@@ -68,12 +68,16 @@ DEBUG_STAGE = "GAMEDAT/STARTGLB.000=GAMEDAT/TEMPGLOB.000"
 # profile (*400: 400 fields; the script takes its next step only after a held key's
 # release, so a hold before the mark would move the mark) or pressed once: Space fire,
 # left turn, Tab ($42) afterburner, Backspace ($41) brake, P pause, C then 1 comms; and
-# the autopilot's fly-by (A from quiet flight, the mark one frame later).
+# the autopilot's fly-by (A from quiet flight, the mark one frame later). pause: the
+# game's pause (WC2.EXE+50950, a key wait inside input) took the first P in 1 of 5 runs
+# and the second in the others (MEASURED, 2026-12-15, held 5 and 10 fields), so a third
+# key, Enter, ends a pause the second P began; either pause lasts about 45 fields, under
+# the clock's 60-count stall (interpolation-plan I4.5).
 FIGHT = PACE + "n270:mx+0,n1:a*30,n100:shot,d1:"
 SCENES = {"quiet": PACE + "n170:shot", "fight": PACE + "n270:mx+0,n1:a*30,n100:shot",
           "fire": FIGHT + "space*400", "turn": FIGHT + "left*400",
           "burner": FIGHT + "$42*400", "brake": FIGHT + "$41*400",
-          "pause": FIGHT + "p", "comms": FIGHT + "c,d10:1",
+          "pause": FIGHT + "p*10,d45:p*10,d45:enter", "comms": FIGHT + "c,d10:1",
           "autopilot": PACE + "n170:a*30,n1:shot"}
 
 
@@ -187,7 +191,8 @@ def main() -> int:
                                    / max(1, (b["last"] - a["last"]) & 0xFFFFFFFF), 4)}
         print(f"world {res['clock']['world_hz']} Hz over {span} fields (the 60 Hz count at "
               f"{res['clock']['count_hz']} Hz), {res['clock']['dropped']} steps dropped, "
-              f"{res['clock']['pictures']} pictures; frame duration {res['clock']['period']}, "
+              f"{res['clock']['pictures']} pictures, {res['clock']['rebases']} rebases "
+              f"({res['clock']['modal']} after a modal loop); frame duration {res['clock']['period']}, "
               f"{res['clock']['steps_per_due']} steps run per step due")
         if res["clock"]["period"] != (6, 6):    # D33's start value
             (out / "frames.json").write_text(json.dumps(res, indent=1) + "\n")

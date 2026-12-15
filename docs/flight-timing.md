@@ -201,8 +201,8 @@ was recorded; not reproduced in the two runs since; the fixture now prints the f
 duration at both ends of its window.
 
 The route's autopilot (`a`, before the window mark) runs its own world-and-draw loop inside
-input, about 300 counts without a pass: the clock drops those 50 steps as a stall. I4.5
-gives the modal loops a rebase of their own.
+input, about 300 counts without a pass: the clock drops those steps (since I4.5 as a
+modal loop: "Modal states").
 
 ## Input per step (I4.2)
 
@@ -335,6 +335,51 @@ Checks:
   - the presentation state and the render's world work named above;
   - `0E94`.
   Over 40 pictures, the game's three seeds were the same before and after every picture.
+
+## Modal states (I4.5, D32)
+
+The game's modal loops run inside its input call `+04C58`, which then returns to the pass
+(MEASURED, `tools/perf_flight.py` scenes with a gdb probe at the `flight_input` and
+`flight_world` rows, 2026-12-15):
+- the pause, `P`: `+50950` waits in a loop for a key (`05B6:079A`, the key read `+10930`)
+  and draws nothing; its input call took 52 and 63 counts in two runs;
+- the autopilot's fly-by, `A`: its own world and draw about 120 times (above).
+
+Every other input call in the pause window took 0 counts (41 of 41). The comms menu (`C`)
+is no modal loop: its window ran 0.99 steps for each step due (I4.4's measurements).
+Landing and ejection end the flight loop (INFERRED: they leave through input's −1), where
+`flight_leave` clears the clock and the next flight seeds its epoch.
+
+The rule (`src/runtime/flight_clock.c` `rt_flight_clock_input`): `flight_input` records the
+60 Hz count where a step's input call begins, and `flight_world` hands the clock the count
+where it returned. An input call longer than a frame duration of counts ran a modal loop.
+Its time is modal, never world time: the steps it would owe are dropped (counted), and
+the clock rebases at the return with no catch-up. The pass's own step still runs, and the
+pass draws. Every rebase (a flight's first pass, a stall over 60 counts, a modal loop) goes
+through one function, `rebase()`, whose count `rt_flight_clock.rebases` is the prediction
+state's generation: what I5 stages for one generation is not used in another (WC1's
+"Prediction state at scene boundaries"). Nothing in the port carries across pictures yet:
+the view's copy (I4.3) is made from the world at each picture and put back at its tail,
+and the draw's private seeds (I4.4) are not prediction state. View changes need no reset
+until I5 keeps history (I5.4's cuts).
+
+Checks:
+- `tests/test_flight_clock.py`: modal loops of 30 and 240 counts every 10 s (12 rebases,
+  each loop's time dropped, the steps run equal to the nominal steps outside them), and an
+  input call of exactly a frame duration on every pass (no rebase). Its plants include no
+  modal rule and a modal rule at any length; both are caught.
+- The pause scene with the probe, on the 68030 model. Before the rule (`cb6991b`): the
+  input call took 51 counts, under the stall; the next pass found 9 steps due, ran 4 back
+  to back (the batch) and dropped 5. With the rule: the input call took 63 counts, one
+  modal rebase, 11 steps dropped, and the next passes ran one step per frame duration.
+  The fly-by also rebased as modal.
+- The committed pause scene (`tools/perf_flight.py --scene pause`, which reports the clock's
+  modal rebases): over its 40 frames, one rebase, through the modal rule, with 9 steps
+  dropped and the 50-field pause between two frames. Input and the world ran 27 times over
+  27 steps, about the steps the count held outside the pause (0.74 steps run for each step
+  due over the whole window, the pause included). The game took the first `P` in 1 of 5
+  runs and the second in the others (held 5 and 10 fields), so the scene ends a pause
+  either key began, with Enter.
 
 ## The player's controls (I4.3; DERIVED, the listing)
 

@@ -71,7 +71,9 @@ Items are in work order; numbers are identifiers and are not reused.
     MEASURED). I4.3 done (the view between steps on a copy, the world's rotation kept, with no
     action and under the burner; the keyboard steering preview, D33). The production
     image starts at the frame duration 6 (D33). I4.4 done (the draw-coupled clocks'
-    owners: flight-timing.md "The draw-coupled clocks"). I4.5 (modal rebase) next.
+    owners: flight-timing.md "The draw-coupled clocks"). I4.5 done (a modal loop inside
+    input rebases with no catch-up: flight-timing.md "Modal states"). I4's gate next: its
+    acceptance against the original, then I5.
     Acceptance: each step's gate in the plan; I6 E the owner's play-test.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
     stored to video memory and no frame presented" (`tests/host_run.py`, the present check

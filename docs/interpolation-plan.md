@@ -200,6 +200,13 @@ Gate: the I0 rows recorded by the owner.
 5. **Modal states rebase without catch-up:** pause, comms, autopilot, landing, ejection,
    view changes. A shared reset at every rebase invalidates all prediction state ("Prediction
    state at scene boundaries").
+   As built (flight-timing.md "Modal states"): the game's modal loops (the pause's key wait,
+   the autopilot's fly-by) run inside its input call, so an input call longer than a frame
+   duration rebases the clock where it returns, its time dropped, with no catch-up; comms
+   is no loop; landing and ejection leave the flight loop. Every rebase goes through one
+   function whose count is the prediction state's generation (I5's snapshots are valid in
+   one generation only). Nothing carries across pictures before I5, so there is nothing
+   else to reset yet.
 
 Acceptance (WC1's):
 - Completed world time within ±1% of nominal for normal, slowed and one-field render

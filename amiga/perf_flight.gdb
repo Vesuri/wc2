@@ -43,7 +43,7 @@ while $n < @FRAMES@
     if $n == 1
       printf "VIEW_START copies %u\n", rt_flight_view_pictures
       printf "STEPWORK_START %u\n", rt_flight_step_works
-      printf "CLOCK_START field %u last %u issued %u dropped %u rebases %u pictures %u period %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8]
+      printf "CLOCK_START field %u last %u issued %u dropped %u rebases %u pictures %u period %u modal %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8], ((unsigned int *)&rt_flight_clock)[9]
     end
     set $obj = 0
     set $n = $n + 1
@@ -72,7 +72,7 @@ while $k < 64
   printf "VIEWLOG %u %u %d %d %d %d %d %d\n", rt_flight_view_log[$k].issued, rt_flight_view_log[$k].debt, rt_flight_view_log[$k].world[0], rt_flight_view_log[$k].world[1], rt_flight_view_log[$k].world[2], rt_flight_view_log[$k].copy[0], rt_flight_view_log[$k].copy[1], rt_flight_view_log[$k].copy[2]
   set $k = $k + 1
 end
-printf "CLOCK_END field %u last %u issued %u dropped %u rebases %u pictures %u period %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8]
+printf "CLOCK_END field %u last %u issued %u dropped %u rebases %u pictures %u period %u modal %u\n", amiga_frames, ((unsigned int *)&rt_flight_clock)[0], ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[5], ((unsigned int *)&rt_flight_clock)[6], ((unsigned int *)&rt_flight_clock)[7], ((unsigned int *)&rt_flight_clock)[8], ((unsigned int *)&rt_flight_clock)[9]
 printf "PROFILE_START field %u\n", amiga_frames
 monitor profile 100 "" "@OUT@"
 printf "PROFILE_END field %u\n", amiga_frames

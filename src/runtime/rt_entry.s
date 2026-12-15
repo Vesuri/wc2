@@ -33,6 +33,7 @@ G_DS	equ	1
 	xdef	rt_hle_flight_tail,rt_hle_flight_wait,rt_hle_flight_leave
 	xdef	rt_hle_flight_count,rt_hle_flight_moved,rt_hle_flight_fresh,rt_hle_flight_frame
 	xref	rt_flight_smooth,rt_flight_tick,rt_flight_hold,rt_flight_ready,rt_flight_clock_pass
+	xref	rt_flight_clock_input,rt_flight_input_at
 	xref	rt_flight_view_on,rt_flight_view_draw,rt_flight_view_restore
 	xref	rt_flight_step_work,rt_flight_seeds,rt_flight_seeds_leave,rt_flight_drawing
 	xref	rt_opl_delay_skip
@@ -555,7 +556,8 @@ rt_hle_flight_pass:
 .run:	rts
 
 ; flight_input: the input's call (PUSH CS, CALL): NE on a pass with no step, AX = 0 (the
-; loop's MOV DI, AX after it: not -1, no quit).
+; loop's MOV DI, AX after it: not -1, no quit); on a step, EQ with the 60 Hz count DS:D130h
+; where the call begins (rt_flight_input_at: a modal loop inside input, flight_clock.c).
 rt_hle_flight_input:
 	tst.b	rt_flight_smooth
 	beq.s	.run
@@ -564,10 +566,13 @@ rt_hle_flight_input:
 	clr.w	d0
 	andi.b	#$fb,ccr		; NE
 	rts
-.eq:	cmp.w	d0,d0			; EQ
+.eq:	move.l	(-$5134,a3),rt_flight_input_at	; DS:D130h
+	cmp.w	d0,d0			; EQ
 .run:	rts
 
-; flight_world: the world wrapper's call (PUSH CS, CALL): NE on a pass with no step.
+; flight_world: the world wrapper's call (PUSH CS, CALL): NE on a pass with no step; on a
+; step, first the input call's length to the clock (rt_flight_clock_input: an input call
+; longer than a frame duration ran a modal loop, and the clock rebases with no catch-up).
 rt_hle_flight_world:
 	tst.b	rt_flight_smooth
 	beq.s	.run
@@ -575,7 +580,12 @@ rt_hle_flight_world:
 	bne.s	.eq
 	andi.b	#$fb,ccr		; NE
 	rts
-.eq:	cmp.w	d0,d0			; EQ
+.eq:	movem.l	d0-d1/a0-a1,-(a7)
+	move.l	(-$5134,a3),-(a7)	; DS:D130h
+	jsr	rt_flight_clock_input
+	addq.l	#4,a7
+	movem.l	(a7)+,d0-d1/a0-a1
+	cmp.w	d0,d0			; EQ
 .run:	rts
 
 ; flight_draw (PUSH CS, CALL): on a pass with a world step, first the draw's and the

@@ -14,8 +14,11 @@ struct flight_clock {
     uint32_t rebases;   /* epochs seeded: flights entered and stalls */
     uint32_t pictures;  /* passes drawn */
     uint32_t period;    /* DS:00B6h at the last pass (diagnostic) */
+    uint32_t modal;     /* rebases after a modal loop inside input (diagnostic) */
 };
 extern struct flight_clock rt_flight_clock;
 extern uint8_t rt_flight_smooth, rt_flight_tick, rt_flight_hold, rt_flight_ready;
+extern uint32_t rt_flight_input_at;
 void rt_flight_clock_pass(uint32_t count, uint16_t period);
+void rt_flight_clock_input(uint32_t count);
 #endif
