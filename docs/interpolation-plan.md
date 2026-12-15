@@ -190,6 +190,13 @@ Gate: the I0 rows recorded by the owner.
 4. **Owners for the draw-coupled clocks** (from I2): emission by the world counter's
    modulo, message durations per world tick, cockpit indicators by elapsed ticks, and
    drawing's RNG saved and restored around a private visual seed.
+   As built (flight-timing.md "The draw-coupled clocks"): the draw counter `43C5`
+   counted by world steps (every reader of it the step's, emission's modulo four
+   included); the message expiry, the random subsystem faults (WC1's fault and repair
+   polling) and the nav refresh run once a step; the cockpit's toggles, counts and the
+   comms portrait's sequence and frame advance on a step's first picture only; the draw
+   and the tail run on their own copies of the three generators. The render's world work
+   (W-01, `+2E032`) stays a picture until I5.5.
 5. **Modal states rebase without catch-up:** pause, comms, autopilot, landing, ejection,
    view changes. A shared reset at every rebase invalidates all prediction state ("Prediction
    state at scene boundaries").

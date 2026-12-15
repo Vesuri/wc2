@@ -31,8 +31,10 @@ G_DS	equ	1
 	xdef	rt_hle_frame_divider
 	xdef	rt_hle_flight_pass,rt_hle_flight_input,rt_hle_flight_world,rt_hle_flight_draw
 	xdef	rt_hle_flight_tail,rt_hle_flight_wait,rt_hle_flight_leave
+	xdef	rt_hle_flight_count,rt_hle_flight_moved,rt_hle_flight_fresh,rt_hle_flight_frame
 	xref	rt_flight_smooth,rt_flight_tick,rt_flight_hold,rt_flight_ready,rt_flight_clock_pass
 	xref	rt_flight_view_on,rt_flight_view_draw,rt_flight_view_restore
+	xref	rt_flight_step_work,rt_flight_seeds,rt_flight_seeds_leave,rt_flight_drawing
 	xref	rt_opl_delay_skip
 	xdef	rt_guest_call
 	xdef	rt_hle_pointer_tracked
@@ -576,20 +578,33 @@ rt_hle_flight_world:
 .eq:	cmp.w	d0,d0			; EQ
 .run:	rts
 
-; flight_draw (PUSH CS, CALL): NE on a tick pass that leaves steps queued
-; (rt_flight_hold set); else EQ, the draw on the player's view between steps
-; (flight_view.c: a copy of the basis and the camera slot; the guest's own rate map,
-; camera call, cosine and sine run there as the effect capture's guest calls, the
-; registers, state block and rt_r kept by sfx_call).
+; flight_draw (PUSH CS, CALL): on a pass with a world step, first the draw's and the
+; tail's world work of that step (flight_tick.c rt_flight_step_work: the draw counter,
+; the messages, the subsystem faults, the nav refresh; interpolation-plan I4.4). Then NE
+; on a tick pass that leaves steps queued (rt_flight_hold set); else EQ, the draw on the
+; player's view between steps (flight_view.c: a copy of the basis and the camera slot;
+; the guest's own rate map, camera call, cosine and sine run there as the effect
+; capture's guest calls, the registers, state block and rt_r kept by sfx_call), with the
+; draw's own random seeds in and rt_flight_drawing set until the pass tail is done.
 rt_hle_flight_draw:
 	tst.b	rt_flight_smooth
 	beq.s	.run
-	tst.b	rt_flight_hold
+	tst.b	rt_flight_tick
+	beq.s	.draw
+	movem.l	d0-d7/a0-a6,-(a7)
+	lea	rt_flight_step_work,a3
+	bsr	sfx_call
+	movem.l	(a7)+,d0-d7/a0-a6
+.draw:	tst.b	rt_flight_hold
 	bne.s	.run
 	movem.l	d0-d7/a0-a6,-(a7)
 	lea	rt_flight_view_draw,a3
 	bsr	sfx_call
+	pea	1.w
+	jsr	rt_flight_seeds
+	addq.l	#4,a7
 	movem.l	(a7)+,d0-d7/a0-a6
+	st	rt_flight_drawing
 	cmp.w	d0,d0			; EQ
 .run:	rts
 
@@ -601,27 +616,66 @@ rt_hle_flight_tail:
 .run:	rts
 
 ; flight_wait: the limiter's wait (CALLF), after the pass tail: the world's basis and
-; camera slot back from a drawn copy (flight_view.c); NE with rt_flight_smooth (Z clear).
+; camera slot back from a drawn copy (flight_view.c), the game's random seeds back
+; (flight_tick.c), the scheduled draw over; NE with rt_flight_smooth (Z clear).
 rt_hle_flight_wait:
 	bsr.s	view_restore
 	tst.b	rt_flight_smooth
 	rts
 
 view_restore:
+	clr.b	rt_flight_drawing
+	movem.l	d0-d1/a0-a1,-(a7)
+	clr.l	-(a7)
+	jsr	rt_flight_seeds
+	addq.l	#4,a7
 	tst.b	rt_flight_view_on
 	beq.s	.none
-	movem.l	d0-d1/a0-a1,-(a7)
 	jsr	rt_flight_view_restore
-	movem.l	(a7)+,d0-d1/a0-a1
-.none:	rts
+.none:	movem.l	(a7)+,d0-d1/a0-a1
+	rts
 
-; flight_leave: the loop's exit, observe only (EQ): the next flight seeds a new epoch;
-; a drawn copy's state back (as flight_wait).
+; flight_leave: the loop's exit, observe only (EQ): the next flight seeds a new epoch and
+; its own random seeds; a drawn copy's state back (as flight_wait).
 rt_hle_flight_leave:
 	bsr.s	view_restore
+	movem.l	d0-d1/a0-a1,-(a7)
+	jsr	rt_flight_seeds_leave
+	movem.l	(a7)+,d0-d1/a0-a1
 	clr.b	rt_flight_ready
 	cmp.w	d0,d0			; EQ
 	rts
+
+; HLE rows of the draw-coupled clocks (annotations/hle.csv, interpolation-plan I4.4,
+; flight_tick.c). In the scheduled draw and pass tail (rt_flight_drawing):
+; flight_count (the render step's INC DS:[43C5h]) and flight_moved (the draw's and the
+; tail's calls of the world step's work) NE: the step ran them; elsewhere EQ.
+rt_hle_flight_count:
+rt_hle_flight_moved:
+	tst.b	rt_flight_drawing
+	rts
+
+; flight_fresh (a cockpit toggle or advance): NE in the scheduled draw and tail of a pass
+; with no world step (the picture repeats the step's); else EQ.
+rt_hle_flight_fresh:
+	tst.b	rt_flight_drawing
+	beq.s	.run
+	tst.b	rt_flight_tick
+	beq.s	.skip
+	cmp.w	d0,d0			; EQ
+.run:	rts
+.skip:	andi.b	#$fb,ccr		; NE
+	rts
+
+; flight_frame (the comms portrait's random frame: its two pushes, the range call and
+; the store to DS:B376h): as flight_fresh, and when skipped AX = DS:B376h, the frame the
+; step's first picture drew.
+rt_hle_flight_frame:
+	bsr.s	rt_hle_flight_fresh
+	beq.s	.run
+	move.w	(-$3378,a3),d0		; DS:B376h, a word: (off + 1) xor 7FFFh
+	andi.b	#$fb,ccr		; NE
+.run:	rts
 
 ; HLE opl_delay (annotations/hle.csv, D18): STRAX.DRV's OPL write delay. With
 ; rt_opl_delay_skip (the Amiga production build) and CX at most 4DACh, NE with

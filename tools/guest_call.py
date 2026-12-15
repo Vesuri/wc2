@@ -7,7 +7,9 @@ snapshot's 1 MiB and its EMS pages (ems.bin, ems.csv: tools/flight_writers.py's 
 convention), a return address at a sentinel, and runs the routine's original bytes to
 that return. The caller sets DS, the state the routine reads (`g.w16`, `g.w32` at DS
 offsets) and reads the outcome back; `g.watch(place)` counts the runs of an instruction.
-Ports: the PIT's channel 0 read back through latches (the FM driver's OPL write delay),
+One EMS page may be mapped at two frame pages (DOSBox-X's one memory, two copies here that
+must agree at every map and at the call's end). Ports: the PIT's channel 0 read back
+through latches (the FM driver's OPL write delay),
 OPL writes and status reads, VGA DAC writes and status reads. An interrupt other than an
 INT 67h map, any other port, a fault, an access outside RAM or the instruction limit is a
 loud stop (GuestStop).
@@ -133,8 +135,10 @@ class Guest:
 
     # --- EMS --------------------------------------------------------------------------
     def _remap(self, pages):
-        if any(p is not None and pages.count(p) > 1 for p in pages):
-            self.stop.append(f"EMS page in two frame pages {pages}")
+        """INT 67h's map: one logical page may sit in two frame pages (DOSBox-X maps them
+        as one memory, Unicorn as two copies): the copies must agree at every map and at
+        the call's end (a write through one copy that the other missed stops the run)."""
+        if not self._aliases_agree():
             return False
         for phys, (old, new) in enumerate(zip(list(self.frame), pages)):
             if old == new:
@@ -142,14 +146,27 @@ class Guest:
             at = 0xE0000 + phys * 0x4000
             if isinstance(old, tuple):
                 self.store[old] = self.e.read(at, 0x4000)
+            self.frame[phys] = None
             if new is None:
-                self.frame[phys] = None
                 continue
-            if new not in self.store:
+            twin = [k for k, x in enumerate(self.frame) if x == new]
+            if twin:
+                self.e.write(at, self.e.read(0xE0000 + twin[0] * 0x4000, 0x4000))
+            elif new in self.store:
+                self.e.write(at, self.store[new])
+            else:
                 self.stop.append(f"EMS page {new} not in ems.bin")
                 return False
-            self.e.write(at, self.store[new])
             self.frame[phys] = new
+        return True
+
+    def _aliases_agree(self):
+        for page in {x for x in self.frame if isinstance(x, tuple)}:
+            copies = {bytes(self.e.read(0xE0000 + k * 0x4000, 0x4000))
+                      for k, x in enumerate(self.frame) if x == page}
+            if len(copies) > 1:
+                self.stop.append(f"EMS page {page} in two frame pages written through one")
+                return False
         return True
 
     def _reg(self, r):
@@ -246,6 +263,8 @@ class Guest:
         pc = self.e.reg_read(U.X86["cs"]) * 16 + self.e.reg_read(U.X86["ip"])
         if not far:
             self.e.write(ret_lin, kept)
+        if not self.stop and not err:
+            self._aliases_agree()
         if self.stop or err or pc != ret_lin:
             raise GuestStop(f"{place}: {self.stop or err} at {self.places.name(pc)} after {self.n} instructions")
         return self._reg("ax") | self._reg("dx") << 16

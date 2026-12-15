@@ -289,6 +289,53 @@ pair (a, b) to (a cos − b sin, b cos + a sin), in that order, the rebuild `+0C
 each keeping `53B6` (`4D26` = `506E` × `53B6`, `506E` = `53B6` × `4D26`, normalised by
 the approximate `+0C74E`: lengths 254–258).
 
+## The draw-coupled clocks (I4.4, D32)
+
+The original draws once a world step; the scheduler draws whenever no step is due, so
+whatever the draw `+05739` and the pass tail `+0BB84` advance a picture would run faster
+than the world (framerate-audit.md FR-15, FR-16, W-02, W-03, W-04). Their owners follow
+the Wing Commander project's phase 9 ("Draw dependencies now have explicit owners"):
+`src/runtime/flight_tick.c`, `rt_entry.s`, 17 `annotations/hle.csv` rows. A picture is
+fresh when a world step ran on its pass, extra when none did. Outside the scheduled draw
+and tail (`ORIGINALFRAMES`, the modal loops inside input) every row runs the original.
+
+| Owner | Places (DERIVED, the listing) | Form |
+|---|---|---|
+| The world step | the draw counter `43C5` (the render step's `inc` `+056D8`); the message expiry and comms script `+0806A` (the draw's call `+05747`: `B17A` a picture, 1751:0025, 1880:0020); the random subsystem faults `+2C032` (the tail's call `+0BB8B`: shift-register trials, `468D`, `67C0`; WC1's fault and repair polling); the nav refresh `+08EF3` of entry `43C3 % 44E1` (the tail's `+0BB90`–`+0BBA5`) | run once a step from the `flight_draw` row, held passes too, in the original's order; rows `flight_count`, `flight_moved` skip them in the scheduled draw and tail |
+| The fresh picture | the light blink's toggle `+07B5E` (`B172`); the HUD blink's toggle `+0A8DE` (`090D`); the HUD's lock count `+0A931` (`092C`, read by the world at `+2D9EA`); the HUD timer `+098E3`, `+099DF` (`46CF`); the panel slide `+083F8`–`+08400` (`B1A2`, `08FE`); the display's picture count `+0B587` (`08F1`); the comms portrait's sequence `+0B6B5`, `+0B708`, `+0B73F`, `+0B756`–`+0B75B`, `+0B778` (`074C`, 1751:0089, 1751:0025) and random frame `+0B82A`–`+0B833` (`B376`) | rows `flight_fresh`, `flight_frame`: skipped on an extra picture, which repeats the step's state (the portrait's frame from `B376`); batched steps coalesce into one advance |
+| The draw's own seeds | the congruential `A904`, the shift register `0B12`, the C library's rand `ABBA` (4 bytes each) | the draw and the tail run on their own copies, seeded from the game's at a flight's first picture and swapped out after the tail |
+
+With `43C5` counted by steps its readers see the original's relation to the update counter
+`43C3` whatever the picture rate: emission `+48147` by modulo 4 (WC1's world modulo four),
+target view `+2896F` by 8, the autopilot light `+07B84` by 4, the HUD blink and the
+portrait by 2 (WC1's world parity), the zone list `+41FAE` by 20. Read and set aside as
+no clock: the gauges `+0744C` (`BD70`–`BD74` recomputed each call), the draw flag `0918`
+(`+09CD0`), the light display cache `B184` (`+07C36`), the list builders `71BC`, `C6C8`
+(reset each call), the root's call count `0E94` and `0AB0` (no reader).
+
+Not owned here: the render's world work, which runs a picture until I5.5 moves it to the
+step: the effect slots `+47127` (W-01: `43D4`–`4403`, slots 40–54, spawns) and the
+spawning `+2E032`, `+2E265`; and the draw's presentation state, which I5 restores: the
+geometry `+0DE57` and draw list `+0E7E1`, `+0E902` outputs (`0B71`–`0BB4`, `122A`–`127D`,
+`46E0`–`4A7F`). Both draw on the draw's own seeds.
+
+Checks:
+- `tests/test_flight_draw_clocks.py` (`make t-flight-draw-clocks`, plants
+  `t-sab-flight-draw-clocks`): the rows emulated on the original's code under Unicorn from
+  m5f's snapshot. The scheduled draw and tail never count `43C5` nor enter `+0806A`,
+  `+2C032`, `+08EF3` (the original's do: the positive control), and each fresh row's range,
+  run alone, changes the machine on a fresh picture and nothing on an extra one. Each of
+  the 17 plants (one row left out) is caught.
+- The fight fixture on the 68030 model (MEASURED): the step's work ran 42 times over the
+  clock's 42 steps, against 58 pictures. The comms scene gave 41 over 41, the turn scene
+  39 over 39.
+- Over 24 pictures of the fight (gdb dumps of DGROUP before the draw and after the tail),
+  the 7 extra pictures changed only:
+  - the draw's own shift register (in place while the draw runs);
+  - the presentation state and the render's world work named above;
+  - `0E94`.
+  Over 40 pictures, the game's three seeds were the same before and after every picture.
+
 ## The player's controls (I4.3; DERIVED, the listing)
 
 - Rate mapping `+04769` (WC1's `E:0742`): the player's angular steps `60D6[0]` = model rate

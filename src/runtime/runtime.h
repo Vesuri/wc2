@@ -312,6 +312,13 @@ extern uint8_t rt_opl_keyon[15];    /* key-on edges, wrapping: 0-8 the channels'
 extern uint32_t rt_opl_keyon_at[10]; /* per source (fm_paula.h FM_SOURCES): rt_irq0_runs at its last key-on edge */
 extern uint8_t rt_music_skip;        /* 1: HLE music_skip skips song starts */
 #include "flight_clock.h"   /* the flight scheduler (P7.13 I4, D27, D32) */
+/* a far routine of the program called from C (flight_view.c); 0 with no dispatch row */
+int rt_flight_guest(uint16_t seg, uint16_t ip, uint16_t ret_seg, uint16_t ret_ip,
+                    const uint16_t *arg, int n, uint32_t *dxax);
+extern uint8_t rt_flight_drawing;    /* flight_tick.c: the scheduled draw and pass tail run */
+void rt_flight_step_work(void);      /* flight_tick.c: the draw's world work, once a step */
+void rt_flight_seeds(int visual);    /* flight_tick.c: the draw's own random seeds in or out */
+void rt_flight_seeds_leave(void);    /* flight_tick.c: out, and seeded anew next flight */
 extern uint8_t rt_opl_delay_skip;    /* 1: HLE opl_delay skips STRAX.DRV's OPL settle wait (D18) */
 extern uint16_t rt_deliver_cs, rt_deliver_ip;
 extern void *rt_deliver_code;

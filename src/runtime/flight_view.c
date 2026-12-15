@@ -52,17 +52,15 @@ static void push(uint16_t v)
  * guest's stack; DX:AX back. Its return address is a real one, the program's ret_seg:
  * ret_ip after one of its own calls of the routine (never run: rt_guest_call returns when
  * the routine's RETF reaches it), so the overlay manager's stubs see a root caller. 0
- * and the view off when it has no dispatch row. */
-static int call(uint16_t seg, uint16_t ip, uint16_t ret_seg, uint16_t ret_ip,
-                const uint16_t *arg, int n, uint32_t *dxax)
+ * when it has no dispatch row. Also the world step's work (flight_tick.c). */
+int rt_flight_guest(uint16_t seg, uint16_t ip, uint16_t ret_seg, uint16_t ret_ip,
+                    const uint16_t *arg, int n, uint32_t *dxax)
 {
     uint16_t cs = (uint16_t)(load_segment + seg), ret_cs = (uint16_t)(load_segment + ret_seg);
     uint16_t sp = rt_r.sp;
     void *code = rt_lookup(cs, ip, 1);
-    if (!code) {
-        view_off = 1;
+    if (!code)
         return 0;
-    }
     while (n--)
         push(arg[n]);
     push(ret_cs);
@@ -74,6 +72,16 @@ static int call(uint16_t seg, uint16_t ip, uint16_t ret_seg, uint16_t ret_ip,
     *dxax = (uint32_t)rt_r.dx << 16 | rt_r.ax;
     rt_r.sp = sp;
     return 1;
+}
+
+/* The view's calls: the view off when a routine has no dispatch row. */
+static int call(uint16_t seg, uint16_t ip, uint16_t ret_seg, uint16_t ret_ip,
+                const uint16_t *arg, int n, uint32_t *dxax)
+{
+    if (rt_flight_guest(seg, ip, ret_seg, ret_ip, arg, n, dxax))
+        return 1;
+    view_off = 1;
+    return 0;
 }
 
 /* the routines, and the return sites of the program's own calls of them */

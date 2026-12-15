@@ -191,13 +191,13 @@ BLOCK_SHARDS ?= 8
 BLOCK_JOBS ?= $(JOBS)
 BLOCK_TESTS = $(foreach k,$(shell seq 0 $$(($(BLOCK_SHARDS)-1))),t-blocks.$(k)-of-$(BLOCK_SHARDS))
 TESTS = t-lint t-decode t-guards t-checks $(BLOCK_TESTS) $(subst /,-of-,$(X86_SHARDS:%=t-x86-%)) $(subst /,-of-,$(SHARDS:%=t-m68k-%)) \
-	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose t-static t-maths t-root t-length t-flight-clock t-flight-view t-flight-steer
+	$(UNIT_TESTS:%=t-unit-%) t-compute-contract t-compute-code-writes t-image-draw t-string t-alloc t-row-blit t-keys t-glyph t-compose t-static t-maths t-root t-length t-flight-clock t-flight-view t-flight-steer t-flight-draw-clocks
 
 test: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(TESTS)
 
 SAB_TESTS = t-sab-x86 t-sab-m68k t-sab-irq t-sab-opl t-sab-input t-sab-c2p-vga \
-	t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose t-sab-static t-sab-maths t-sab-root t-sab-length t-sab-flight-clock t-sab-flight-view t-sab-flight-steer \
+	t-sab-compute-contract t-sab-compute-code-writes t-sab-image-draw t-sab-string t-sab-alloc t-sab-row-blit t-sab-keys t-sab-glyph t-sab-compose t-sab-static t-sab-maths t-sab-root t-sab-length t-sab-flight-clock t-sab-flight-view t-sab-flight-steer t-sab-flight-draw-clocks \
 	t-sab-video-blocks t-sab-replay-visits
 test-sabotage: gen-check
 	@$(MAKE) -s -k -j$(JOBS) $(SAB_TESTS)
@@ -291,6 +291,12 @@ t-flight-steer:
 	$(call RUN,flight-steer,$(PYTHON) tests/test_flight_steer.py)
 t-sab-flight-steer:
 	$(call RUN,sabotage-flight-steer,$(PYTHON) tests/test_flight_steer.py --sabotage)
+# The draw-coupled clocks' rows (interpolation-plan I4.4, flight_count, flight_moved,
+# flight_fresh, flight_frame) on the original's draw and tail on the same snapshot.
+t-flight-draw-clocks:
+	$(call RUN,flight-draw-clocks,$(PYTHON) tests/test_flight_draw_clocks.py)
+t-sab-flight-draw-clocks:
+	$(call RUN,sabotage-flight-draw-clocks,$(PYTHON) tests/test_flight_draw_clocks.py --sabotage)
 # TM.DRV's row blit (row_blit, src/runtime/compute_row_blit.s, design.md D24) against the
 # original on the recorded entries (tools/native_entries.py row-blit TM.DRV+19af 1,20,100
 # --milestones m2) and synthetic blits, both EMS harness modes; plants.
