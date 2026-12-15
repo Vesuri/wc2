@@ -381,6 +381,47 @@ Checks:
   runs and the second in the others (held 5 and 10 fields), so the scene ends a pause
   either key began, with Enter.
 
+## I4's gate: state at equal world ticks
+
+`tools/flight_state_check.py` runs one image and key script in three arms and dumps
+DGROUP whole at the `flight_draw` row's entry the first time the update counter `43C3`
+shows each multiple of 10 (`amiga/flight_state.gdb`: after that world step, before its
+draw, in either mode):
+- normal: the scheduler on the 68030 model;
+- fast: the scheduler on the 68040 model, which draws more pictures a step;
+- original: `ORIGINALFRAMES` on the 68030 model, the original's pass. The host lockstep
+  holds that pass to the original under DOSBox-X.
+
+The flight's keys are timed in world steps: the key script's `sN`, which counts the world
+steps the `flight_world` row lets run (`rt_flight_worlds`), so every arm reads each key
+at the same step. The comparison is by the state map above: per slot (position, velocity,
+basis, class, model, angular steps, action, lifetime, the spawn stamp `C432`), the three
+generators, and every other byte below the stack as ranges.
+- **The gate (normal against fast):** the gameplay RNG must be equal at every tick, and
+  every slot equal but W-01's residual (I5.5).
+- **W-01's residual:** the render's world work a picture recycles slots 40–54 and spawns
+  through `1764:00A2`, which stamps `C432` with `43C3`. W-01's spawns therefore fall on
+  different ticks under different picture rates. Once a spawn stamp outside 40–54
+  differs, every slot either arm spawned since is residual too, because those slots no
+  longer hold the same objects. Slots spawned before that stay strict.
+- **Normal against the original:** recorded, not gated. The draw's private seeds (I4.4)
+  take the original's draw draws out of the world's sequence, so the generators part at
+  once.
+
+MEASURED, 2026-12-15:
+
+| Scene | Ticks | normal against fast | normal against the original |
+|---|---|---|---|
+| quiet (no flight keys) | 0–190 | RNG equal; spawns part at 70 (slot 16); no strict slot differs | `A904` and `0B12` differ from 10; slot 3 (spawned at 0) from 90: position, velocity, basis |
+| fire (autopilot at step 80, fly-by to Nav 1, fire held from step 100) | 0–400 | RNG equal; spawns part at 70; 17 strict slots at 400, among them the player, slot 1 (class C) and slots 10–12 (class 3), all equal | `A904`, `0B12` from 10, `ABBA` from 230; slot 1 position and velocity from 360; slots 11, 12 action from 360, 380; slot 69 basis from 210 |
+
+All three arms ran 279 world steps through the loop to tick 400, the fly-by's 120 inside
+input. The fire scene drew 373 pictures in the normal arm and 554 in the fast one. The
+comparator's plants are each caught on these dumps (`--sabotage`): a position byte of
+slot 1, the congruential generator's state, a class word of slot 10. Not yet located: the
+state map has no rows for energy, shields, armour or targets. They are among the "other"
+ranges, which the tool lists but does not gate (I2's classification).
+
 ## The player's controls (I4.3; DERIVED, the listing)
 
 - Rate mapping `+04769` (WC1's `E:0742`): the player's angular steps `60D6[0]` = model rate

@@ -31,6 +31,7 @@ uint8_t rt_flight_tick = 0;     /* this pass steps the world (input and world ru
 uint8_t rt_flight_hold = 0;     /* this pass skips the draw and the tail (steps queued) */
 uint8_t rt_flight_ready = 0;    /* 0: the next pass seeds the epoch (flight_leave clears it) */
 uint32_t rt_flight_input_at;    /* DS:D130h where this pass's input call began */
+uint32_t rt_flight_worlds;      /* world steps the flight loop ran, either mode (flight_world) */
 
 struct flight_clock rt_flight_clock;
 

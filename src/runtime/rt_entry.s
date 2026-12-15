@@ -33,7 +33,7 @@ G_DS	equ	1
 	xdef	rt_hle_flight_tail,rt_hle_flight_wait,rt_hle_flight_leave
 	xdef	rt_hle_flight_count,rt_hle_flight_moved,rt_hle_flight_fresh,rt_hle_flight_frame
 	xref	rt_flight_smooth,rt_flight_tick,rt_flight_hold,rt_flight_ready,rt_flight_clock_pass
-	xref	rt_flight_clock_input,rt_flight_input_at
+	xref	rt_flight_clock_input,rt_flight_input_at,rt_flight_worlds
 	xref	rt_flight_view_on,rt_flight_view_draw,rt_flight_view_restore
 	xref	rt_flight_step_work,rt_flight_seeds,rt_flight_seeds_leave,rt_flight_drawing
 	xref	rt_opl_delay_skip
@@ -573,20 +573,27 @@ rt_hle_flight_input:
 ; flight_world: the world wrapper's call (PUSH CS, CALL): NE on a pass with no step; on a
 ; step, first the input call's length to the clock (rt_flight_clock_input: an input call
 ; longer than a frame duration ran a modal loop, and the clock rebases with no catch-up).
+; Every world step the row lets run is counted, with the scheduler or without
+; (rt_flight_worlds: the key script's sN steps, amiga_platform.c).
 rt_hle_flight_world:
 	tst.b	rt_flight_smooth
-	beq.s	.run
+	bne.s	.smooth
+	addq.l	#1,rt_flight_worlds
+	cmp.w	d0,d0			; EQ
+	rts
+.smooth:
 	tst.b	rt_flight_tick
 	bne.s	.eq
 	andi.b	#$fb,ccr		; NE
 	rts
-.eq:	movem.l	d0-d1/a0-a1,-(a7)
+.eq:	addq.l	#1,rt_flight_worlds
+	movem.l	d0-d1/a0-a1,-(a7)
 	move.l	(-$5134,a3),-(a7)	; DS:D130h
 	jsr	rt_flight_clock_input
 	addq.l	#4,a7
 	movem.l	(a7)+,d0-d1/a0-a1
 	cmp.w	d0,d0			; EQ
-.run:	rts
+	rts
 
 ; flight_draw (PUSH CS, CALL): on a pass with a world step, first the draw's and the
 ; tail's world work of that step (flight_tick.c rt_flight_step_work: the draw counter,

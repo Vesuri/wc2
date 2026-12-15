@@ -212,10 +212,23 @@ Acceptance (WC1's):
 - Completed world time within ±1% of nominal for normal, slowed and one-field render
   schedules.
 - Pause rebases with no catch-up.
-- Identical input gives matched state at equal world ticks, against the original under
-  DOSBox-X at 6 ticks a frame: positions, velocities, classes, actions, energy, shields,
-  armour, targets, gameplay RNG. Residuals are recorded.
+- Identical input gives matched state at equal world ticks (owner, 2026-12-15, after I4.4's
+  private draw seeds): against the original's pass (`ORIGINALFRAMES`, the pass the host
+  lockstep holds to the original under DOSBox-X at 6 ticks a frame) for positions,
+  velocities, classes, actions, energy, shields, armour and targets, its residuals
+  recorded; the gameplay RNG and every slot between the port's own schedules (WC1's
+  method), whose differences are W-01's world work a picture until I5.5. The draw's
+  private seeds take the original's draw draws out of the world's sequence, so the RNG
+  is not compared with the original's. `tools/flight_state_check.py`.
 - The host lockstep with the option off passes on the milestones the seams' code reaches.
+
+I4's gate as measured (2026-12-15, flight-timing.md "I4's gate"): the clock's schedules
+within one step of nominal (`tests/test_flight_clock.py`) and the fixtures' world at
+0.99–1.0 steps for each step due; the pause rebased with no catch-up (I4.5); over 400
+ticks of the fight with fire held, the two schedules' gameplay RNG and strict slots
+equal and their residual W-01's; against the original's pass, the RNG from tick 10 and
+two ships' state from 360, recorded; the host lockstep with the option off passing on
+m1b–m6 (`make check-run`; m1's known end check, open-work 41, is no flight milestone).
 
 ### I5. Renderer-only prediction (WC1 phase 10)
 

@@ -94,6 +94,47 @@ def check_emulator() -> str:
     return digest
 
 
+
+def launch(out: Path, keys: str, cpu="68030", tooltypes="", exe=ROOT / "amiga/out/Wc2.exe",
+           elf=ROOT / "amiga/out/Wc2.elf", timeout=7200, debug=True) -> subprocess.CompletedProcess:
+    """One fixture run: the image under amiga/debug.sh with OUT/fixture.gdb and the KEYS
+    script, its log OUT/gdb.log (tools/flight_state_check.py runs its arms through this)."""
+    run = out / "run"
+    run.mkdir(parents=True, exist_ok=True)
+    with socket.socket() as s:      # its own gdb stub port: fixtures may run side by side
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = dict(os.environ, DEBUG_PORT=str(port), FSUAE_PORT_PINNED="1", FSUAE_RUN=os.path.relpath(run, ROOT / "amiga"), FSUAE_CLAIM_STRICT="1",
+               AMIGA_CPU=cpu, AMIGA_SETUP=f"a1200-0{cpu[3:5]}", JOY0="none", JOY1="none",
+               WC2_ELF=str(Path(elf).resolve()), WC2_WORKBENCH="1", WC2_TOOLTYPES=f"{tooltypes} KEYS={keys}".strip(),
+               EXTRA_ARGS="--uae_mmu_model=0")
+    if debug:
+        env.update(WC2_GAME_ARGS=DEBUG_ARGS, WC2_STAGE=DEBUG_STAGE)
+    else:
+        env.pop("WC2_GAME_ARGS", None)
+        env.pop("WC2_STAGE", None)
+    for k in ("CPU", "FAST_KB", "FAST_MEMORY"):
+        env.pop(k, None)
+    with (out / "gdb.log").open("w") as log:
+        # its own process group (tests/amiga_replay.py's): on a time limit or an error the
+        # group goes, the emulator and gdb with it (a plain run's timeout killed only the
+        # shell and left both running)
+        proc = subprocess.Popen(["nice", "-n", "10", "bash", str(ROOT / "amiga/debug.sh"), "",
+                                 str(out / "fixture.gdb"), str(Path(exe).resolve())], env=env, stdout=log,
+                                stderr=subprocess.STDOUT, cwd=ROOT / "amiga", start_new_session=True)
+        try:
+            r = subprocess.CompletedProcess(proc.args, proc.wait(timeout=timeout))
+        except BaseException:
+            os.killpg(proc.pid, signal.SIGTERM)
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+            raise
+    shutil.rmtree(run, ignore_errors=True)
+    return r
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", type=Path)
@@ -115,47 +156,16 @@ def main() -> int:
     out = args.out.resolve()
     if (out / "gdb.log").exists():
         sys.exit(f"{out} already measured; never overwrite a measurement")
-    run = out / "run"
-    run.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     capture = out / "profile.bin"
     text = (ROOT / "amiga/perf_flight.gdb").read_text().replace("@FRAMES@", str(args.frames))
     profile_line = f'monitor profile 100 "" "{os.path.relpath(capture, ROOT / "amiga")}"\n'
     text = text.replace('monitor profile 100 "" "@OUT@"\n', "" if args.no_profile else profile_line)
     (out / "fixture.gdb").write_text(text)
     keys = f"{ROUTE if args.launch == 'plain' else DEBUG_ROUTE},{SCENES[args.scene]}"
-    with socket.socket() as s:      # its own gdb stub port: fixtures may run side by side
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    env = dict(os.environ, DEBUG_PORT=str(port), FSUAE_PORT_PINNED="1", FSUAE_RUN=os.path.relpath(run, ROOT / "amiga"), FSUAE_CLAIM_STRICT="1",
-               AMIGA_CPU=args.cpu, AMIGA_SETUP=f"a1200-0{args.cpu[3:5]}", JOY0="none", JOY1="none",
-               WC2_ELF=str(args.elf.resolve()), WC2_WORKBENCH="1", WC2_TOOLTYPES=f"{args.tooltypes} KEYS={keys}".strip(),
-               EXTRA_ARGS="--uae_mmu_model=0")
-    if args.launch == "debug":
-        env.update(WC2_GAME_ARGS=DEBUG_ARGS, WC2_STAGE=DEBUG_STAGE)
-    else:
-        env.pop("WC2_GAME_ARGS", None)
-        env.pop("WC2_STAGE", None)
-    for k in ("CPU", "FAST_KB", "FAST_MEMORY"):
-        env.pop(k, None)
-    with (out / "gdb.log").open("w") as log:
-        # its own process group (tests/amiga_replay.py's): on a time limit or an error the
-        # group goes, the emulator and gdb with it (a plain run's timeout killed only the
-        # shell and left both running)
-        proc = subprocess.Popen(["nice", "-n", "10", "bash", str(ROOT / "amiga/debug.sh"), "",
-                                 str(out / "fixture.gdb"), str(args.exe.resolve())], env=env, stdout=log,
-                                stderr=subprocess.STDOUT, cwd=ROOT / "amiga", start_new_session=True)
-        try:
-            r = subprocess.CompletedProcess(proc.args, proc.wait(timeout=args.timeout))
-        except BaseException:
-            os.killpg(proc.pid, signal.SIGTERM)
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                os.killpg(proc.pid, signal.SIGKILL)
-                proc.wait()
-            raise
+    r = launch(out, keys, cpu=args.cpu, tooltypes=args.tooltypes, exe=args.exe, elf=args.elf,
+               timeout=args.timeout, debug=args.launch == "debug")
     lines = (out / "gdb.log").read_text().splitlines()
-    shutil.rmtree(run, ignore_errors=True)
     if r.returncode or "WC2_PERF_OK" not in lines:
         print("\n".join(lines[-15:]))
         sys.exit(f"perf_flight: no window (exit {r.returncode}); see {out / 'gdb.log'}")

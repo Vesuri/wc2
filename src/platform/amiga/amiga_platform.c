@@ -659,6 +659,9 @@ void plat_sb_block(uint32_t linear, uint32_t length, uint32_t rate)
  * for a screen that is polling rather than for a time the host load moves;
  * kN: N guest keyboard polls after the previous step (rt_key_polls: a prompt
  * that reads keys, as pN for a screen that reads the mouse); dN: N frames after the previous step;
+ * sN: N world steps of the flight loop after the previous step (rt_flight_worlds,
+ * counted with the scheduler or without: a key at the same world step in every build,
+ * the flight state check's identical input, interpolation-plan I4's gate);
  * tN: N CIA ticks after the previous step (the guest timer's rate: a reference
  * milestone's WC2.EXE+fd10#N counts, reference/milestones.csv); nN: N frames the
  * guest publishes after the previous step (plat_present calls, amiga_presents: the
@@ -695,6 +698,7 @@ static ULONG step_frame = 0;    /* amiga_frames at the previous step */
 static ULONG step_polls = 0;    /* rt_key_polls at the previous step */
 static ULONG step_ticks = 0;    /* amiga_ticks at the previous step */
 static ULONG step_presents = 0; /* amiga_presents at the previous step */
+static ULONG step_worlds = 0;   /* rt_flight_worlds at the previous step */
 extern volatile uint32_t amiga_presents;
 #define SCRIPT_REPEAT 60
 static ULONG repeat_frame = 0;  /* amiga_frames at a u step's last press */
@@ -890,6 +894,7 @@ static void script_skip(const char *p)
     step_polls = rt_key_polls;
     step_ticks = amiga_ticks;
     step_presents = amiga_presents;
+    step_worlds = rt_flight_worlds;
 }
 
 static void key_script_step(void)
@@ -956,6 +961,7 @@ static void key_script_step(void)
         if (kind == 'p' ? amiga_mouse_reads - step_reads < when :
                 kind == 'k' ? rt_key_polls - step_polls < when :
                 kind == 't' ? amiga_ticks - step_ticks < when :
+                kind == 's' ? rt_flight_worlds - step_worlds < when :
                 kind == 'n' ? amiga_presents - step_presents < when :
                 kind == 'd' ? amiga_frames - step_frame < when : amiga_frames < when) {
             return;
@@ -966,6 +972,7 @@ static void key_script_step(void)
     step_polls = rt_key_polls;
     step_ticks = amiga_ticks;
     step_presents = amiga_presents;
+    step_worlds = rt_flight_worlds;
     const char *name = *p == ':' ? ++p : p;
     while (*p > ' ' && *p != ',') {
         ++p;
