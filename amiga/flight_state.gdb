@@ -30,7 +30,7 @@ while $done == 0
     if $t % @EVERY@ == 0 && $t <= @LAST@
       set $lo = (unsigned int) rt_guest - ($ds * 16 + 0xFFFF)
       eval "dump binary memory @DIR@/t%u.bin %u %u", $t, $lo, $lo + 0x10000
-      printf "DUMP tick %u field %u worlds %u issued %u pictures %u ds %x\n", $t, amiga_frames, rt_flight_worlds, ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[7], $ds
+      printf "DUMP tick %u field %u worlds %u issued %u pictures %u ds %x step repeats %u\n", $t, amiga_frames, rt_flight_worlds, ((unsigned int *)&rt_flight_clock)[4], ((unsigned int *)&rt_flight_clock)[7], $ds, amiga_step_repeats
     end
     if $t >= @LAST@
       set $done = 1

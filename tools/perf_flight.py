@@ -237,6 +237,11 @@ def main() -> int:
         res["geometry_rebuilds"] = geo[1] - geo[0]
         print(f"{res['geometry_rebuilds']} geometry rebuilds after {res['view_copies']} staged pictures, "
               f"over {res['clock']['issued']} steps")
+    back = [int(x.split()[1]) for x in lines if x.startswith(("RESTORE_START ", "RESTORE "))]
+    if len(back) == 2 and "clock" in res:
+        # interpolation-plan I5.4: every scheduled picture's slot writes taken back
+        res["restores"] = back[1] - back[0]
+        print(f"{res['restores']} pictures' slot writes taken back, of {res['clock']['pictures']} pictures")
     snap = [list(map(int, x.split()[1:4])) for x in lines if x.startswith(("SNAPSHOT_START ", "SNAPSHOT "))]
     if len(snap) == 2 and "clock" in res:
         # interpolation-plan I5.2: a snapshot a step, its occupied slots and those that

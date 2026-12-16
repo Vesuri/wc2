@@ -78,7 +78,9 @@ Items are in work order; numbers are identifiers and are not reused.
     the world reads rebuilt from its own state after a staged picture: flight-timing.md
     "The geometry for the world"); I5.2 done (the snapshot and WC1's cuts each step:
     flight-timing.md "Snapshot and cuts"); I5.3 done (W-01 once a step: flight-timing.md
-    "W-01 at the step"); I5.4 (translation and restore) next.
+    "W-01 at the step"); I5.4's restore done (every scheduled picture's slot writes taken
+    back, and a held key's typematic repeat once a catch-up step: flight-timing.md "The
+    restore", "Input per step"); I5.4's translation next.
     Acceptance: each step's gate in the plan; I6 E the owner's play-test.
 41. Lockstep m1's end check (P5, found 2026-12-04): `t-host-m1` fails only on "64000 pixels
     stored to video memory and no frame presented" (`tests/host_run.py`, the present check

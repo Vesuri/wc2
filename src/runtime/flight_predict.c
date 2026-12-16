@@ -50,6 +50,61 @@ void rt_flight_geometry(void)
     ++rt_flight_geometries;
 }
 
+/* I5.4, the restore (WC1 phase 10's bulk pose backup): a scheduled picture's writes to the
+ * slots are taken back. Before the draw (rt_entry.s's flight_draw row, before the player's
+ * view is staged) the per-slot arrays DS:46DCh-67DDh (the projections, models, bases,
+ * positions, velocities, lifetimes, classes, actions: every slot field a picture writes)
+ * and the spawn stamps DS:C432h (2 x slot) are kept whole; after the pass tail (view_restore)
+ * they are put back exactly, which takes back the staged poses, the draw's projections and
+ * the engine flames it allocates in free slots (W-09: no picture keeps a flame or takes a
+ * gameplay slot). MEASURED (tmp scratch probe, fire scene, 68040, 40 pictures): the pass
+ * tail writes none of these bytes, the draw nothing else of the slots'. */
+#define SLOTS_AT 0x46DC
+#define SLOTS_N 0x2102
+#define STAMPS_AT 0xC432
+#define STAMPS_N (2 * SLOTS)
+typedef uint32_t __attribute__((may_alias)) word32;
+static uint32_t keep[(SLOTS_N + STAMPS_N) / 4 + 1];
+static uint16_t keep_ds;
+static uint8_t kept;
+uint32_t rt_flight_restores;        /* pictures taken back (diagnostic) */
+
+static void copy(uint8_t *to, const uint8_t *from, uint32_t n)
+{
+    word32 *t = (word32 *)to;
+    const word32 *f = (const word32 *)from;
+    for (; n >= 4; n -= 4)
+        *t++ = *f++;
+    to = (uint8_t *)t;
+    from = (const uint8_t *)f;
+    while (n--)
+        *to++ = *from++;
+}
+
+/* rt_entry.s (flight_draw): a scheduled picture follows. */
+void rt_flight_slots_keep(void)
+{
+    uint8_t *k = (uint8_t *)keep;
+    keep_ds = G_DS;
+    copy(k, rt_span(lin(keep_ds, SLOTS_AT), SLOTS_N), SLOTS_N);
+    copy(k + SLOTS_N, rt_span(lin(keep_ds, STAMPS_AT), STAMPS_N), STAMPS_N);
+    kept = 1;
+}
+
+/* rt_entry.s (view_restore: flight_wait, flight_leave): after the pass tail. The
+ * projections are the world's again, so no rebuild is due (I5.1). */
+void rt_flight_slots_back(void)
+{
+    if (!kept)
+        return;
+    const uint8_t *k = (const uint8_t *)keep;
+    copy(rt_span_w(lin(keep_ds, SLOTS_AT), SLOTS_N), k, SLOTS_N);
+    copy(rt_span_w(lin(keep_ds, STAMPS_AT), STAMPS_N), k + SLOTS_N, STAMPS_N);
+    kept = 0;
+    rt_flight_stale = 0;
+    ++rt_flight_restores;
+}
+
 static flight_slot snap[SLOTS];
 static uint8_t snap_valid;
 static uint16_t snap_view, snap_ds;

@@ -77,6 +77,7 @@ HARNESS = r'''
 extern "C" {
 #include "runtime.h"
 uint32_t plat_mouse(int32_t *, int32_t *);
+void plat_key_step(void);
 uint16_t rt_key_ring[RT_KEY_RING];
 uint8_t rt_irq_ring[RT_IRQ_RING];
 unsigned rt_key_tail, rt_irq_tail, raises;
@@ -143,6 +144,34 @@ static void repeat(uint8_t ntsc) {
     printf("repeat %u Hz: first %u fields, %u\n", hz, first, n);
     assert(first == (ntsc ? 35u : 29u) && n == 11);   // 580 and 583 ms
     amiga_ntsc = 0;
+}
+// A world step's repeat (plat_key_step): none for the press's own step or within the
+// delay, none after a repeat of the fields', one for a step with none since the last,
+// none once the key is up.
+static void step_repeat() {
+    amiga_ntsc = 0;
+    edge(0x77, 0x1c, 9);
+    unsigned k = rt_key_tail;
+    plat_key_step();
+    assert(rt_key_tail == k);
+    plat_key_step();
+    assert(rt_key_tail == k);
+    for (unsigned f = 0; rt_key_tail == k; ++f) {
+        assert(f < 40);
+        Input::verticalBlank();
+    }
+    k = rt_key_tail;
+    plat_key_step();
+    assert(rt_key_tail == k && depth == 0);
+    plat_key_step();
+    assert(rt_key_tail == k + 1 && rt_key_ring[k % RT_KEY_RING] == 0x1c && depth == 0);
+    plat_key_step();
+    assert(rt_key_tail == k + 2);
+    edge(0x76, 0x9c, 0x89);
+    k = rt_key_tail;
+    plat_key_step();
+    assert(rt_key_tail == k);
+    puts("step repeat: ok");
 }
 static void mouse(unsigned counters, unsigned buttons, int dx, int dy) {
     joy = counters;
@@ -238,6 +267,7 @@ int main() {
     edge(0x61, 0x14b, 9); edge(0x60, 0x1cb, 0x89);
     edge(0x3f, 0x2a, 9); edge(0x3e, 0xaa, 0x89);
     repeat(0); repeat(1);
+    step_repeat();
     // Both wrap directions, then every combination of three hardware buttons.
     mouse(0x0302, 0, 8, 9);
     mouse(0xfcfe, 1, -4, -7);
@@ -303,6 +333,11 @@ if __name__ == '__main__':
         run(source.replace(posting, '#if 1\n    rt_irq_ring'), False, False)
         run(source.replace(posting, '#if 0\n    rt_irq_ring'), False, True)
         for old, new in [('(code >> 1) | (code << 7)', '(code << 1) | (code >> 7)'),
+                         ('            post(rawToScan[repeatKey]);\n            repeatSeen = true;\n',
+                          '            post(rawToScan[repeatKey]);\n'),
+                         ('repeatKey != 0xff && !repeatDelay && !repeatSeen', 'repeatKey != 0xff && !repeatSeen'),
+                         ('        post(rawToScan[repeatKey]);\n        repeatPhase = 0;\n        ++amiga_step_repeats;',
+                          '        repeatPhase = 0;\n        ++amiga_step_repeats;'),
                          ('#endif\n    Input::sample();\n', '#endif\n'),
                          ('(int8_t)(x - mouseCounterX)', '(int16_t)(x - mouseCounterX)'),
                          ('(pins & (1 << 10) ? 0 : 2)', '(pins & (1 << 10) ? 0 : 4)'),

@@ -42,6 +42,7 @@ static const uint8_t cursorRaw[4] = {0x4c, 0x4d, 0x4f, 0x4e};
 extern "C" {
 volatile uint32_t amiga_mouse_reads = 0;    // plat_mouse calls: the guest's INT 33h requests
 volatile uint32_t amiga_unmapped_keys = 0;  // raw keys with no PC scan code
+volatile uint32_t amiga_step_repeats = 0;   // repeats plat_key_step posted (diagnostic)
 }
 
 static struct Library* ciaaBase = 0;
@@ -49,6 +50,7 @@ static bool spEnabled = false;
 static uint8_t repeatKey = 0xff;
 static uint16_t repeatDelay = 0;
 static uint16_t repeatPhase = 0;
+static bool repeatSeen = false;     // the held key's make since the last plat_key_step
 static uint8_t mouseCounterX = 0;
 static uint8_t mouseCounterY = 0;
 static int32_t mouseDX = 0;
@@ -104,6 +106,7 @@ void Input::key(uint8_t raw, bool up)
         repeatKey = raw;
         repeatDelay = REPEAT_DELAY_FIELDS;
         repeatPhase = 0;
+        repeatSeen = true;
     }
     Enable();
 }
@@ -271,6 +274,7 @@ void Input::verticalBlank()
         } else if ((repeatPhase += REPEAT_RATE_TENTHS) >= FIELD_TENTHS) {
             repeatPhase -= FIELD_TENTHS;
             post(rawToScan[repeatKey]);
+            repeatSeen = true;
         }
     }
 }
@@ -312,6 +316,22 @@ extern "C" uint32_t plat_mouse(int32_t* dx, int32_t* dy)
     Enable();
     ++amiga_mouse_reads;
     return buttons;
+}
+
+// The PC's repeats (10.9 a second) fall between the original's world steps (10 a
+// second), and the game reads a held key (fire) from them; a catch-up step run a field or
+// two after the previous one gets a repeat of its own (interpolation-plan I4.2), the
+// cadence going on from it.
+extern "C" void plat_key_step(void)
+{
+    Disable();
+    if (repeatKey != 0xff && !repeatDelay && !repeatSeen) {
+        post(rawToScan[repeatKey]);
+        repeatPhase = 0;
+        ++amiga_step_repeats;
+    }
+    repeatSeen = false;
+    Enable();
 }
 
 extern "C" void amiga_key(int raw, int up)

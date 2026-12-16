@@ -322,6 +322,9 @@ void rt_flight_seeds_leave(void);    /* flight_tick.c: out, and seeded anew next
 extern uint8_t rt_flight_stale;      /* flight_predict.c: the last picture drew a staged pose */
 void rt_flight_geometry(void);       /* flight_predict.c: the world-read projections rebuilt */
 void rt_flight_geometry_now(void);   /* flight_predict.c: the geometry on the world's state, now */
+void rt_flight_slots_keep(void);     /* flight_predict.c: the slots kept before a picture (I5.4) */
+void rt_flight_slots_back(void);     /* flight_predict.c: and put back after its pass tail */
+extern uint32_t rt_flight_restores;
 void rt_flight_snapshot(void);       /* flight_predict.c: a world step's state kept, the cuts */
 void rt_flight_predict_leave(void);  /* flight_predict.c: no history into the next flight */
 extern uint8_t rt_opl_delay_skip;    /* 1: HLE opl_delay skips STRAX.DRV's OPL settle wait (D18) */

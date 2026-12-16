@@ -499,7 +499,7 @@ class Host:
         self.stall = 300                  # CPU seconds without progress (run's watchdog)
         self.stubs = {self.syms[n]: n for n in ("plat_alloc", "plat_free", "plat_open", "plat_create", "plat_read", "plat_write",
                                                 "plat_delete", "plat_seek",
-                                                "plat_calendar_date", "plat_file_stamp", "plat_close", "plat_dir_names", "plat_file_info", "plat_timer_rate", "plat_pit_count", "plat_mouse", "plat_present", "plat_palette",
+                                                "plat_calendar_date", "plat_file_stamp", "plat_close", "plat_dir_names", "plat_file_info", "plat_timer_rate", "plat_pit_count", "plat_mouse", "plat_key_step", "plat_present", "plat_palette",
                                                 "plat_service", "plat_vga_status", "plat_dsp_status", "plat_sb_block",
                                                 "plat_log", "plat_console",
                                                 "plat_sfx_cached", "plat_sfx_wanted", "plat_sfx_captured", "plat_exit")}
@@ -1254,6 +1254,8 @@ class Host:
             res = 0
         elif n == "plat_sfx_wanted":
             res = 1
+        elif n == "plat_key_step":      # the scheduled flight pass only; lockstep runs the original's
+            raise AssertionError("plat_key_step outside the scheduled flight pass")
         elif n == "plat_sfx_captured":
             if self.sfx_plant == "restore":     # a DGROUP byte the restore missed:
                 ds = self.sfx_entry[1]          # the capture's slot 31 flags

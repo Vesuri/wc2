@@ -22,6 +22,7 @@
 	xdef	plat_dsp_status
 	xdef	plat_sb_block
 	xdef	plat_mouse
+	xdef	plat_key_step
 	xdef	plat_present
 	xdef	plat_palette
 	xdef	plat_service
@@ -79,6 +80,8 @@ plat_dsp_status:	nop
 plat_sb_block:	nop
 	rts
 plat_mouse:	nop
+	rts
+plat_key_step:	nop
 	rts
 plat_present:	nop
 	rts

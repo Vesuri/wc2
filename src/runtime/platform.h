@@ -57,6 +57,9 @@ void plat_sb_block(uint32_t linear, uint32_t length, uint32_t rate);
 /* Mouse counts since the last call (right and down positive) and the
  * buttons held (bit 0 left, 1 right, 2 middle). */
 uint32_t plat_mouse(int32_t *dx, int32_t *dy);
+/* Before a world step's input in the scheduled flight pass (interpolation-plan I4.2): a
+ * key held past its typematic delay has repeated at least once since the previous call. */
+void plat_key_step(void);
 /* Publish rectangles of the 320x200 chunky frame (pixels, ends exclusive, x0
  * and x1 multiples of 32); the rest of the frame is unchanged. window is the
  * host address of the frame's first pixel, guest memory being reversed

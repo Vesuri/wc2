@@ -215,6 +215,20 @@ against 58 pictures. Keys pressed between steps wait in the game's own event rin
 (`+0FC21`, read by input) and the BIOS buffer, as on the PC (DERIVED); the keypad code
 `43C0` comes from that read each input.
 
+A held key reaches input as the keyboard's typematic repeats (the port's PC defaults: 500
+ms, then 10.9 a second, `src/platform/amiga/Input.cpp`): input reads fire as held only when
+a make arrived since its last call (`43C0` = `39h`; `B9h` when none: `+048A0`–`+048BC`,
+DERIVED). On the PC the repeats fall between the original's steps (100 ms apart); a
+catch-up step run a field or two after the previous one saw none and read held fire as up
+(MEASURED, fire scene, 68030: `43C0` `B9h` at steps 1–2 fields after the one before, the
+gun's refire `66F8` a step late and the player's shots parting from the 68040 run at tick
+283). Before each step's input the `flight_input` row calls `plat_key_step`: a key held
+past its delay that has not repeated since the previous step's input repeats once, the
+cadence going on from it (WC1: "Catch-up samples current held state"). Checks:
+`tests/test_amiga_input.py` (its step repeat, three plants); I4's gate below (fire scene,
+MEASURED: 19 step repeats at 68030 and 18 at 68040 over 279 steps, the steps 4–7 fields
+apart; the input codes equal at every compared tick).
+
 The program's frame duration `DS:00B6h` starts at 4 (a 15 Hz world, speed-plan.md); the
 port's production image starts it at 6 (D33: `src/runtime/machine.c` after the load, a
 loud stop unless it read 4; sync images keep 4). The fixtures once set 6 by two
@@ -441,7 +455,10 @@ predictions) leaves them computed from that pose, so the runtime rebuilds them
 return site the render's `+056DC`), on the world's own state from the `flight_input` row on
 a step, from the `flight_world` row when the loop skipped input (`8FCB` or `7D52` set), and
 from `flight_leave`, only after a picture drew a staged pose (WC1: "Geometry is rebuilt from
-restored poses before edge commands and loop exit").
+restored poses before edge commands and loop exit"). Since I5.4 the restore puts the
+world's projections back after every scheduled picture, so no rebuild is due (turn scene,
+MEASURED: 0 rebuilds after 47 staged pictures); the rebuild stays for a staged picture
+without the restore.
 
 Checks:
 - `tests/test_flight_geometry.py` (`make t-flight-geometry`, plants
@@ -498,6 +515,30 @@ pictures' generator set 8 still did, from ticks 10–40). Left: the recycle band
 `tools/perf_flight.py --scene fight`): 48 snapshots over 48 steps, 934 of 1,122 occupied
 slot-steps continued; W-01's class-4 cuts are unchanged (it respawns its slots each run). Against the original's
 own pass the band still differs (the original runs W-01 on the game's generators).
+
+## The restore (I5.4, D32)
+
+A scheduled picture's writes to the slots are taken back (WC1 phase 10's bulk pose backup,
+`src/runtime/flight_predict.c`): before the draw (the `flight_draw` row, before the
+player's view is staged) the per-slot arrays `46DC`–`67DD` (the projections, models, bases,
+positions, velocities, lifetimes, classes, actions) and the spawn stamps `C432` (`2 ×
+slot`) are kept whole, 8,590 bytes; after the pass tail (`view_restore`: the
+`flight_wait` and `flight_leave` rows) they are put back exactly. That takes back the
+staged poses, the picture's projections and the engine flames (W-09), which the render
+allocates in free slots each picture: no picture keeps a flame or takes a gameplay slot.
+
+What a picture writes (MEASURED, a scratch probe dumping DGROUP before each scheduled
+picture, at the pass tail and after it; fire scene, 68040, 80 and 40 pictures): in the slot
+arrays only the bytes above and the spawn stamps; the pass tail none of them; outside them
+the draw's scratch, the HUD's and the text's state, the timer and the seeds (the
+pictures' own, I4.4).
+
+Checks: I4's gate (fire scene, MEASURED: every slot equal between the 68030 and 68040
+schedules at all 29 compared ticks to 400, the spawns outside the band never parting; I5.3
+left the recycle band 13–39, 55–60 parting from tick 70, the engine flames' allocations).
+`tools/perf_flight.py` (MEASURED, 68030): every picture taken back (58 of 58, turn and
+fight); `rt_flight_slots_back` 0.64–0.66% of the profile, the keep under 0.5%; the
+geometry's rebuilds 0 (41 before, I5.1).
 
 ## The player's controls (I4.3; DERIVED, the listing)
 

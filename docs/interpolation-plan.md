@@ -329,7 +329,10 @@ Steps:
   saved whole (WC1 phase 10's bulk save of poses, allocation metadata and projection
   fields), put back exactly after the pass tail, which takes back the staged poses and
   the engine flames (no picture keeps a flame or takes a free gameplay slot: WC1's
-  flames, W-09).
+  flames, W-09). As built, the restore first: `46DC`–`67DD` and the spawn stamps `C432`
+  (MEASURED: every slot byte a picture writes); its gate exposed I4.2's catch-up input (a
+  held key read as up on a step a field after the previous one), fixed by a typematic
+  repeat once a step (`plat_key_step`).
 - **I5.5 Rotation** of the other predictable slots by trunc(step × debt / period) through
   the guest's axis rotations (the basis rebuild kept).
 - **I5.6 Gate** below.
